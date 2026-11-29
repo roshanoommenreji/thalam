@@ -1,0 +1,355 @@
+# Thalam as it IS today (2026-11-29, origin/main 2829a63), in Melam's K1 schema.
+#
+# Draft for G-truth (Melam WP-20, Adopt by hand). Built from the code, not from the docs: a part
+# that the docs promise and the code does not have is NOT here (see ../drift-report.md, item 1).
+# The pilot's own docs/architecture/architecture.toml is untouched and stays the source for its
+# dashboard. Conversion (C12 step 2): architecture.* -> system.*, azure.* + infra.* -> platform.*,
+# the pilot's devops.* kept. Pilot node kinds map: source/model/target/platform -> external,
+# service -> component, surface -> actor.
+#
+# Marks: "UNCONFIRMED" = taken from a document or from Terraform, not seen running.
+# No address, e-mail, account or resource name is written here (K1 rule 5).
+
+[meta]
+project = "Thalam"
+baseline = "ARCH-1.0-draft"
+
+# ═══ SYSTEM: what the code is made of, and what imports what ═══════════════════════════════════
+
+[[system.node]]
+id = "release-manager"
+label = "Release manager"
+kind = "actor"
+definition = "Roshan, the only user. Runs make targets on the laptop; no gateway or chat exists yet."
+col = 0
+row = 0
+
+[[system.node]]
+id = "catalog-files"
+label = "Backstage catalog files"
+kind = "external"
+definition = "catalog-info.yaml documents (kinds Component and Group) under <company>/catalog/. UNCONFIRMED as a live source: the fixture folder evals/company/ does not exist yet (SPEC-002 Task 9)."
+col = 0
+row = 1
+
+[[system.node]]
+id = "company-files"
+label = "Release manifests, Jira-shaped files, calendar"
+kind = "external"
+definition = "<company>/releases/*.yaml, jira/versions.json, jira/search.json and calendar.yaml. Read from a folder passed to the reader; no real Jira or ServiceNow read exists in the code."
+col = 1
+row = 1
+
+[[system.node]]
+id = "collector"
+label = "Collector (reader half)"
+sub = "C01"
+kind = "component"
+definition = "Reads the company files with hardened parsers, checks every rule, collects every problem with its file and field, and turns the result into a pure Graph. The loader that writes to Postgres (load.py) does not exist yet."
+owns = ["services/collector/"]
+provides = ["K5", "K6", "K7"]
+uses = ["K4", "K8"]
+col = 1
+row = 2
+
+[[system.node]]
+id = "release-store"
+label = "Release store"
+sub = "C02"
+kind = "component"
+definition = "The seven-table schema (models and migration 0001), the life-cycle rules, one SQLAlchemy engine per role, settings by name, the two database roles and their grants, and the Postgres compose file."
+owns = [
+  "migrations/",
+  "alembic.ini",
+  "compose.yaml",
+  "services/conftest.py",
+  "services/shared/thalam_shared/__init__.py",
+  "services/shared/thalam_shared/db.py",
+  "services/shared/thalam_shared/env.py",
+  "services/shared/thalam_shared/lifecycle.py",
+  "services/shared/thalam_shared/models.py",
+  "services/shared/thalam_shared/py.typed",
+  "services/shared/tests/test_bootstrap.py",
+  "services/shared/tests/test_db.py",
+  "services/shared/tests/test_db_guard.py",
+  "services/shared/tests/test_db_roles.py",
+  "services/shared/tests/test_env.py",
+  "services/shared/tests/test_migrations.py",
+  "scripts/ops/db-roles.sql",
+  "scripts/ops/db_roles.py",
+]
+provides = ["K1", "K2", "K3", "K4"]
+col = 2
+row = 3
+
+[[system.node]]
+id = "graph-queries"
+label = "Graph queries"
+sub = "C03"
+kind = "component"
+definition = "Pure functions over one frozen snapshot: upstream, downstream, prod version, must-ship-before, release order. No database, no I/O. Reading the snapshot from Postgres (graph_read.py) and the ask CLI do not exist yet."
+owns = [
+  "services/shared/thalam_shared/graph.py",
+  "services/shared/tests/test_graph.py",
+]
+provides = ["K8"]
+uses = ["K4"]
+col = 0
+row = 3
+
+[[system.node]]
+id = "postgres"
+label = "Postgres (release graph)"
+kind = "store"
+definition = "Postgres 16 with pgvector, in Docker on 127.0.0.1, one volume. Holds seven tables. pgvector is installed but no table uses a vector column (UNCONFIRMED purpose). Nothing writes to it except migrations and test fixtures today."
+col = 2
+row = 4
+
+[[system.node]]
+id = "dashboard"
+label = "Progress dashboard"
+sub = "C05"
+kind = "component"
+definition = "Generates docs/dashboard.html from ROADMAP.md, specs, labs, ADRs, git, architecture.toml and saved copies of Jira and Azure. Reads the pilot's own architecture.toml, so it is coupled to that file's current shape."
+owns = ["scripts/tracking/"]
+uses = ["K10", "K11"]
+col = 4
+row = 1
+
+[[system.node]]
+id = "repo-checks"
+label = "Repo checks"
+sub = "C04"
+kind = "guard"
+definition = "Stdlib scripts that guard the repo: spec-to-test coverage (the covers tag), commit-message rules, read-only sandbox checks, the compose-file test, the budget-wiring test."
+owns = ["scripts/dev/"]
+provides = ["K10"]
+col = 4
+row = 3
+
+# Edges: only what the code does today. Each "data" edge is an import or a file read that exists.
+
+[[system.edge]]
+from = "catalog-files"
+to = "collector"
+label = "read_catalog: safe_load_all, strict names"
+kind = "data"
+
+[[system.edge]]
+from = "company-files"
+to = "collector"
+label = "read_company: manifests, Jira shapes, calendar"
+kind = "data"
+
+[[system.edge]]
+from = "collector"
+to = "graph-queries"
+label = "to_graph builds a Graph (imports thalam_shared.graph)"
+kind = "data"
+
+[[system.edge]]
+from = "collector"
+to = "release-store"
+label = "imports lifecycle: states, allowed moves, Event"
+kind = "data"
+
+[[system.edge]]
+from = "graph-queries"
+to = "release-store"
+label = "imports lifecycle.NOT_IN_FLIGHT"
+kind = "data"
+
+[[system.edge]]
+from = "release-store"
+to = "postgres"
+label = "alembic upgrade, db-roles.sql (as the owner role)"
+kind = "write"
+
+[[system.edge]]
+from = "release-manager"
+to = "release-store"
+label = "make migrate, make db-roles, make db-up"
+kind = "control"
+
+[[system.edge]]
+from = "repo-checks"
+to = "collector"
+label = "spec_coverage reads the covers tags in its tests"
+kind = "control"
+
+[[system.edge]]
+from = "dashboard"
+to = "repo-checks"
+label = "imports scripts/dev/spec_coverage.py"
+kind = "data"
+
+# ═══ PLATFORM: where it runs and what guards it ════════════════════════════════════════════════
+
+[[platform.node]]
+id = "laptop"
+label = "The laptop"
+kind = "actor"
+definition = "Windows, Git Bash, uv, make, Docker Desktop. The only place anything runs: no staging, no prod, no deployed service exists."
+col = 0
+row = 0
+
+[[platform.node]]
+id = "docker-postgres"
+label = "Postgres in Docker"
+kind = "store"
+definition = "compose.yaml: one service, the pgvector image pinned by digest, bound to loopback, credentials from .env that must be set, nothing built. make db-up and make db-down."
+col = 1
+row = 1
+
+[[platform.node]]
+id = "github"
+label = "GitHub repo"
+kind = "external"
+definition = "Public repository. Ruleset on main: pull request only, squash only, linear history, five required checks. The rules are in .github/rulesets/main.json; the live ruleset was not read here (UNCONFIRMED)."
+col = 3
+row = 0
+
+[[platform.node]]
+id = "ci-and-rules"
+label = "CI, hooks and repo rules"
+sub = "C07"
+kind = "guard"
+definition = "ci.yml (lint, test with a Postgres service, secrets), codeql.yml (python, actions), dependabot, the gitleaks config, the Claude Code permission file, Makefile, pyproject, uv.lock and .env.example. The Makefile and .env.example have no single owner in practice: see the drift report."
+owns = [
+  ".github/",
+  ".gitleaks.toml",
+  ".claude/settings.json",
+  ".env.example",
+  ".gitattributes",
+  ".gitignore",
+  "Makefile",
+  "pyproject.toml",
+  "uv.lock",
+]
+provides = ["K9", "K10"]
+col = 3
+row = 1
+
+[[platform.node]]
+id = "azure-guardrails"
+label = "Azure guardrails"
+sub = "C06"
+kind = "guard"
+definition = "Terraform module and environment, guardrails.json (every number once), policy JSON, the brake runbook, and the scripts that park, sweep and plan. Parked by default: make foundry-up creates the Claude deployment only when every guardrail holds."
+owns = [
+  "infra/",
+  "scripts/ops/az_fakes.py",
+  "scripts/ops/azure_cli.py",
+  "scripts/ops/azure_sweep.py",
+  "scripts/ops/foundry_park.py",
+  "scripts/ops/test_azure_sweep.py",
+  "scripts/ops/test_foundry_park.py",
+  "scripts/ops/test_tf.py",
+  "scripts/ops/tf.py",
+]
+provides = ["K11"]
+col = 1
+row = 3
+
+[[platform.node]]
+id = "azure-account"
+label = "Azure subscription (Foundry, policy, budgets)"
+kind = "external"
+definition = "UNCONFIRMED: a resource group, a Foundry account and project, an Azure Policy assignment, two budgets, an Automation account with the brake runbook, a nightly schedule and an action group. Declared in infra/ and recorded as applied in Lab 00 and the 2026-11-22 journal. Azure was not queried here."
+col = 1
+row = 4
+
+[[platform.node]]
+id = "claude-deployment"
+label = "Claude deployment (parked)"
+kind = "external"
+definition = "Claude Haiku 5.5 on Microsoft Foundry, capacity 1, cap 3. Created and deleted by make foundry-up and foundry-down. No code calls it except check_sandboxes.py (a token count). UNCONFIRMED whether it exists right now: it is parked by default."
+col = 3
+row = 4
+
+[[platform.node]]
+id = "brake"
+label = "Brake runbook"
+kind = "executor"
+definition = "Automation runbook (brake_runbook.py) that deletes the Claude deployment when a budget alert fires and every night. The only automated writer in the system today. UNCONFIRMED live; tested offline."
+col = 2
+row = 4.5
+
+[[platform.edge]]
+from = "laptop"
+to = "docker-postgres"
+label = "make db-up"
+kind = "control"
+
+[[platform.edge]]
+from = "laptop"
+to = "azure-guardrails"
+label = "make guardrails-plan, guardrails-apply, foundry-up, foundry-down, azure-sweep"
+kind = "control"
+
+[[platform.edge]]
+from = "azure-guardrails"
+to = "azure-account"
+label = "terraform apply (Roshan's go)"
+kind = "write"
+
+[[platform.edge]]
+from = "azure-guardrails"
+to = "claude-deployment"
+label = "foundry_park up and down"
+kind = "write"
+
+[[platform.edge]]
+from = "brake"
+to = "claude-deployment"
+label = "DELETE on budget alert and nightly"
+kind = "write"
+
+[[platform.edge]]
+from = "laptop"
+to = "github"
+label = "git push, pull request"
+kind = "data"
+
+[[platform.edge]]
+from = "github"
+to = "ci-and-rules"
+label = "runs ci.yml and codeql.yml"
+kind = "control"
+
+# ═══ DEVOPS: how a change reaches main (as built; no CD exists) ════════════════════════════════
+
+[[devops.flow]]
+id = "pr-to-main"
+title = "From a story branch to main"
+trigger = "Roshan or Claude finishes a story on a type/THL-n-slug branch."
+outcome = "A squash-merged commit on main with lint, test, secrets and both CodeQL checks green. Nothing is deployed: there is no release pipeline yet."
+lanes = [["dev", "Roshan or Claude"], ["hooks", "Local hooks"], ["gh", "GitHub"], ["ci", "CI checks"]]
+steps = [
+  { from = "dev", to = "hooks", kind = "call", label = "git commit", note = "pre-commit scans for secrets; commit-msg checks type, length and the THL key (scripts/dev/check_commits.py). Installed by make hooks, so only where someone ran it." },
+  { from = "dev", to = "gh", kind = "call", label = "push, open PR", note = "One short-lived branch per story." },
+  { from = "gh", to = "ci", kind = "call", label = "run checks", note = "lint, test (Postgres service, THALAM_REQUIRE_DB=1), secrets (whole history), codeql python, codeql actions." },
+  { from = "ci", to = "gh", kind = "return", label = "all green", note = "The ruleset needs the five checks and zero approvals." },
+  { from = "dev", to = "gh", kind = "write", label = "squash merge", note = "The SPEC-002 plan lets Claude merge its own PR once the five checks are green, on Roshan's approval of the plan. Melam would make Roshan the merger of every PR." },
+]
+
+[[devops.environment]]
+id = "local"
+name = "local"
+where = "The laptop: a uv environment plus Postgres in Docker Compose."
+runs = "Every test, make migrate and make db-roles. Database tests skip locally without Postgres and fail in CI."
+gets = "Any branch."
+
+[[devops.environment]]
+id = "ci"
+name = "ci"
+where = "GitHub Actions on ubuntu-24.04, with a Postgres 16 service container from the same digest as compose."
+runs = "Every pull request and every push to main."
+gets = "Every PR head."
+
+[[devops.environment]]
+id = "azure-guardrails"
+name = "azure guardrails"
+where = "One Azure resource group holding the Foundry account, the policy, the budgets and the brake. UNCONFIRMED live."
+runs = "Terraform apply by hand through make guardrails-apply; the brake runs nightly and on a budget alert."
+gets = "Only what Roshan applies. There is no staging and no prod environment: Phase 7 plans them."

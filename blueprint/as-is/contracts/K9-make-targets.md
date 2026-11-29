@@ -1,0 +1,46 @@
+# K9: make targets (the developer command line)
+
+> **Live: frozen from day one.** Draft for G-truth. Provider: C07 `ci-and-rules` (the `Makefile`),
+> which calls scripts owned by C02, C04, C05 and C06. This is the pilot's only CLI today: CI calls
+> `make lint`, and Lab 00 and the plans tell Roshan to type the rest. Confidence: high (read from
+> the Makefile; no target was run). `SHELL := /bin/bash`; the default goal is `help`.
+
+| Target | Does | Needs | Reads `.env`? |
+|---|---|---|---|
+| `help` | lists targets from their `##` comments | | no |
+| `sync` | `uv sync --locked --all-extras` | | no |
+| `lint` | `ruff check services scripts infra migrations`, then `mypy --strict` on services, scripts/dev, ops, tracking and the guardrails module | sync | no |
+| `test` | `pytest -q`, then `scripts/dev/spec_coverage.py` | sync | no (database tests skip without Postgres) |
+| `hooks` | installs the pre-commit and commit-msg hooks | | no |
+| `secrets-scan` | `gitleaks git --config .gitleaks.toml --redact` over the whole history; fails if gitleaks is missing | gitleaks | no |
+| `sandboxes` | read-only access proof for Jira, ServiceNow, Slack, Foundry (`check_sandboxes.py`) | `.env` | yes, in Python |
+| `db-up` | `docker compose up -d --wait postgres` | Docker, `.env` | compose reads it |
+| `db-down` | `docker compose down` (the volume stays) | Docker | no |
+| `migrate` | `alembic upgrade head` as the owner | `db-up` | in Python |
+| `db-roles` | `scripts/ops/db_roles.py` (K2), after every `migrate` | `migrate` | in Python |
+| `guardrails-plan` | `tf.py plan`: changes nothing | az login, `.env` | in Python |
+| `guardrails-apply` | `tf.py apply`: **creates Azure resources, Roshan's go** | a saved plan | in Python |
+| `foundry-up` | `foundry_park.py up`: creates the Claude deployment only if every guardrail holds | | in Python |
+| `foundry-down` | `foundry_park.py down`: deletes every deployment on the account (always allowed) | | in Python |
+| `foundry-status` | up or parked | | in Python |
+| `azure-sweep` | `azure_sweep.py $(ARGS)`: read-only exit gate, fails on anything billable left behind | | in Python |
+| `dashboard` | `dashboard.py`: rebuild `docs/dashboard.html` | | no |
+| `dashboard-azure` | read Azure again (read-only), then rebuild | az login | no |
+
+## Rules that hold
+
+1. The Makefile never sources `.env` into a shell (K3). Scripts read the names they need.
+2. Targets that create or delete cloud resources (`guardrails-apply`, `foundry-up`) are in
+   `.claude/settings.json`'s `ask` list; `foundry-down`, `azure-sweep`, `guardrails-plan` are allowed.
+3. `.claude/settings.json` also allows and asks for targets the Makefile does not have
+   (`up`, `down`, `nuke`, `lab-up`): stale, see the drift report.
+
+## Planned, not live (so not frozen)
+
+`load` (SPEC-002 Task 8) and `ask Q="..."` (Task 11), with exit codes 0, 3 (answered with blockers),
+2 (bad input) and 1 (Postgres unreachable). They become part of this contract when they merge.
+
+## Change rule
+
+Renaming or removing a target is an ACR; adding one is free. CI depends on `lint` and on
+`uv sync --locked --all-extras` by name.

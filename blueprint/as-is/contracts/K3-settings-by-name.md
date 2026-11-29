@@ -1,0 +1,39 @@
+# K3: settings by name (`.env` and the environment)
+
+> **Live: frozen from day one.** Draft for G-truth. Provider: C02 `release-store`
+> (`services/shared/thalam_shared/env.py`), plus `.env.example`, which is the list of every name.
+> Confidence: high. No `.env` was opened: only the code and `.env.example` were read.
+
+`setting(name, env_file=ENV_FILE) -> str`:
+1. returns `os.environ[name]` when it is non-empty;
+2. else reads `.env` at the repo root (UTF-8 with or without a BOM), parses `KEY=value` lines
+   (optional `export `, quotes, a trailing ` # comment`), and returns that one name only;
+3. else raises `MissingSetting(name)` (a `KeyError`; `args[0]` is the name). An empty value counts as unset.
+
+Nothing sources `.env` into a shell. The Makefile never exports it. A caller asks for the names it needs.
+
+## Names the code reads today
+
+| Name | Reader | Meaning |
+|---|---|---|
+| `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `db.py`, `migrations/env.py`, `compose.yaml` | the owner connection |
+| `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD` | `db.py`, `db_roles.py` | K2 role passwords |
+| `THALAM_REQUIRE_DB` | `services/conftest.py` | `1` turns a skipped database test into a failure (CI sets it) |
+| `JIRA_SANDBOX_CLOUD_ID`, `JIRA_SANDBOX_EMAIL`, `JIRA_READ_TOKEN`, `SERVICENOW_BASE_URL`, `SERVICENOW_READ_USER`, `SERVICENOW_READ_PASSWORD`, `SLACK_BOT_TOKEN`, `ANTHROPIC_FOUNDRY_RESOURCE`, `ANTHROPIC_FOUNDRY_API_KEY`, `LLM_HOSTED_MODEL` | `scripts/dev/check_sandboxes.py` | read-only sandbox checks |
+| `ANTHROPIC_FOUNDRY_RESOURCE`, `LLM_HOSTED_MODEL`, `THALAM_ALERT_EMAIL`, `CLAUDE_ORGANIZATION_NAME`, `CLAUDE_COUNTRY_CODE`, `CLAUDE_INDUSTRY` | `scripts/ops/foundry_park.py`, `tf.py` | Azure guardrails; `tf.py` passes them to Terraform as `TF_VAR_*`, and `ARM_SUBSCRIPTION_ID` comes from `az account show` |
+
+`.env.example` also lists names nothing reads yet (`LLM_LOCAL_*`, `LLM_MONTHLY_TOKEN_BUDGET_USD`,
+`LANGFUSE_*`, `OTEL_*`, `JIRA_WRITE_TOKEN`, `SERVICENOW_WRITE_*`, `SLACK_APP_TOKEN`): placeholders for
+phases not built. They stay in the file; they are not part of the live contract until code reads them.
+
+## Rules that hold
+
+1. `.env` is gitignored; `.env.example` holds placeholders only. No real address, tenant, account or
+   token in any committed file (CLAUDE.md rule 6; gitleaks enforces it).
+2. A value is never printed. `database_url` builds a `URL` object; engines use `hide_parameters=True`.
+3. Use `127.0.0.1`, not `localhost`: on Windows `localhost` tries `::1` first and costs 5 s a connection.
+
+## Change rule
+
+A new name is added to `.env.example` in the same change as the code that reads it. Renaming or
+removing a name above is an ACR.
