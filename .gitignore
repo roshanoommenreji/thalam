@@ -82,3 +82,6 @@ docs/azure-snapshot.json
 
 # ─── claude code local overrides ───────────────────────────
 .claude/settings.local.json
+
+# Melam local state (events, generated graph, lane briefs)
+.melam/
