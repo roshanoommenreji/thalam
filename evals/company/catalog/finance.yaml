@@ -1,0 +1,29 @@
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: finance
+  description: Money in, money recorded.
+spec:
+  type: team
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ledger-svc
+  description: The general ledger.
+spec:
+  type: service
+  lifecycle: production
+  owner: group:finance
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payments-gw
+  description: Card and wallet payments.
+spec:
+  type: service
+  lifecycle: production
+  owner: group:finance
+  dependsOn:
+    - component:ledger-svc

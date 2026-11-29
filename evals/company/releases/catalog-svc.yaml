@@ -1,0 +1,12 @@
+component: catalog-svc
+releases:
+  - version: 2.5.0
+    window: [2026-11-04, 2026-11-04]
+    events:
+      - planned 2026-10-20T10:00:00+05:30
+      - scoped 2026-10-22T10:00:00+05:30
+      - ready 2026-10-29T10:00:00+05:30
+      - change_approved 2026-10-30T15:00:00+05:30
+      - deploying 2026-11-04T09:00:00+05:30
+      - verifying 2026-11-04T09:30:00+05:30
+      - released 2026-11-04T11:00:00+05:30

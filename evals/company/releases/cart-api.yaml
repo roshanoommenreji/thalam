@@ -1,0 +1,19 @@
+component: cart-api
+releases:
+  - version: 2.2.0
+    window: [2026-11-02, 2026-11-02]
+    events:
+      - planned 2026-10-16T10:00:00+05:30
+      - scoped 2026-10-19T10:00:00+05:30
+      - ready 2026-10-27T10:00:00+05:30
+      - change_approved 2026-10-28T15:00:00+05:30
+      - deploying 2026-11-02T09:00:00+05:30
+      - verifying 2026-11-02T09:30:00+05:30
+      - released 2026-11-02T11:00:00+05:30
+  - version: 2.3.0
+    window: [2026-12-08, 2026-12-08]
+    needs:
+      pricing-svc: ">=1.8.0"
+      catalog-svc: ">=2.5.0"
+    events:
+      - planned 2026-11-16T10:00:00+05:30

@@ -1,0 +1,10 @@
+# Freeze and blackout windows (SPEC-002-R5). Loaded in Phase 1, checked against in Phase 4.
+windows:
+  - name: year-end freeze
+    kind: freeze
+    starts: 2026-12-19
+    ends: 2027-01-04
+  - name: ledger month-end close
+    kind: blackout
+    starts: 2026-11-28
+    ends: 2026-11-30

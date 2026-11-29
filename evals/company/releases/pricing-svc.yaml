@@ -1,0 +1,21 @@
+component: pricing-svc
+releases:
+  - version: 1.7.0
+    window: [2026-10-28, 2026-10-28]
+    events:
+      - planned 2026-10-13T10:00:00+05:30
+      - scoped 2026-10-15T10:00:00+05:30
+      - ready 2026-10-22T10:00:00+05:30
+      - change_approved 2026-10-23T15:00:00+05:30
+      - deploying 2026-10-28T09:00:00+05:30
+      - verifying 2026-10-28T09:30:00+05:30
+      - released 2026-10-28T11:00:00+05:30
+  - version: 1.8.0
+    window: [2026-12-01, 2026-12-01]
+    needs:
+      ledger-svc: ">=4.1.0"
+      promo-svc: ">=1.2.0"
+    events:
+      - planned 2026-11-10T10:00:00+05:30
+      - scoped 2026-11-13T10:00:00+05:30
+      - replan 2026-11-19T12:00:00+05:30 2026-12-03 2026-12-03

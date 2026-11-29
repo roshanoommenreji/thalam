@@ -1,0 +1,32 @@
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: pricing
+  description: Prices and promotions.
+spec:
+  type: team
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: pricing-svc
+  description: The price of anything, in any currency.
+spec:
+  type: service
+  lifecycle: production
+  owner: group:pricing
+  dependsOn:
+    - component:ledger-svc
+    - component:promo-svc
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: promo-svc
+  description: Discount codes and campaigns.
+spec:
+  type: service
+  lifecycle: production
+  owner: group:pricing
+  dependsOn:
+    - component:catalog-svc

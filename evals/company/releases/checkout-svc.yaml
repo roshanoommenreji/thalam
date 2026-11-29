@@ -1,0 +1,19 @@
+component: checkout-svc
+releases:
+  - version: 2.9.0
+    window: [2026-10-21, 2026-10-21]
+    events:
+      - planned 2026-10-06T10:00:00+05:30
+      - scoped 2026-10-08T10:00:00+05:30
+      - ready 2026-10-15T10:00:00+05:30
+      - change_approved 2026-10-16T15:00:00+05:30
+      - deploying 2026-10-21T09:00:00+05:30
+      - verifying 2026-10-21T09:30:00+05:30
+      - released 2026-10-21T11:00:00+05:30
+  - version: 3.0.0
+    window: [2026-12-10, 2026-12-10]
+    needs:
+      cart-api: ">=2.3.0"
+      payments-gw: ">=3.2.0"
+    events:
+      - planned 2026-11-20T10:00:00+05:30

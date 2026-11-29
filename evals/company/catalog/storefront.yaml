@@ -1,0 +1,31 @@
+# The fixture company (SPEC-002-R13): synthetic, every name invented.
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: storefront
+  description: The web shop and the product catalogue.
+spec:
+  type: team
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: web-shop
+  description: The customer-facing shop.
+spec:
+  type: website
+  lifecycle: production
+  owner: group:storefront
+  dependsOn:
+    - component:cart-api
+    - component:catalog-svc
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: catalog-svc
+  description: Products, prices on display, stock levels.
+spec:
+  type: service
+  lifecycle: production
+  owner: group:storefront
