@@ -1,0 +1,210 @@
+# Delta plan DRAFT for Thalam Phase 1 (SPEC-002), Melam WP-20 step 7. K1 work.toml schema.
+#
+# Only the unfinished work. Merged and not repeated: SPEC-002 plan Tasks 1 to 7 = THL-28 (#16),
+# THL-29 (#17), THL-30 (#18), THL-31 (#19), THL-32 (#20), THL-33 (#21), THL-34 (#24).
+# Imported, then removed: the THL-32 fix (R11, lower version first) was open on a local branch when
+# discovery started and merged as PR 25 (070b1aa) while this draft was written, so it was WP-01 and is gone.
+# Left out on purpose: two Dependabot PRs (#22 CodeQL action bump, #23 uv.lock bump). They are not
+# Phase 1 and touch only .github/workflows/codeql.yml and uv.lock.
+#
+# The pilot's own Jira keys: WP-01 was the fix on THL-32 (merged, gone from this file); WP-02 = THL-35 (plan Task 8); WP-03 = THL-36;
+# WP-04 = THL-37; WP-05 = THL-38; WP-06 = THL-39; WP-07 = THL-39 step 7 (Roshan runs Lab 01).
+# WP-08 is not a plan task: it is Adopt's rule that characterisation tests come first (see
+# ../characterisation.md). It adds test files only and no pilot story exists for it yet.
+# Each AC is taken from SPEC-002's requirement IDs, so spec_coverage.py stays the proof table.
+#
+# Status is never stored here (K1 rule 9). "ac" says what proves the WP, not whether it is done.
+
+[project]
+key = "THL"
+name = "Thalam"
+
+[[gate]]
+id = "G1"
+title = "G-truth: Roshan corrects the as-is map; the corrected draft becomes ARCH-1.0"
+kind = "truth"
+needs = []
+
+[[gate]]
+id = "G2"
+title = "Lab 01 run on Roshan's laptop: the Phase 1 exit gate is answered from the database (SPEC-002-R15)"
+kind = "live"
+needs = ["WP-06"]
+
+[[wp]]
+id = "WP-02"
+title = "The loader: mirrors follow the files, history is written once (THL-35, plan Task 8)"
+stage = 1
+needs = ["G1", "WP-08"]
+owns = [
+  "services/collector/thalam_collector/load.py",
+  "services/collector/thalam_collector/__main__.py",
+  "services/shared/thalam_shared/console.py",
+  "services/collector/tests/test_load.py",
+  "services/collector/tests/test_catalog.py",
+  "Makefile",
+]
+size = "L"
+risk = "high"
+lane = "subagent"
+component = "C01"
+contracts = ["K1", "K2", "K5", "K6", "K7"]
+goal = "Write the records read_company returns into Postgres as thalam_loader, in one transaction, only after every check has passed. Catalog tables follow the files; releases, needs and events are only added. High risk because it is the first code that writes to the database and sits next to K1 and K2."
+tests = ["services/collector/tests/test_load.py", "services/collector/tests/test_catalog.py"]
+ac = [
+  "SPEC-002-R4: loading the same catalog twice changes nothing, a component that leaves the catalog gets retired_at and is never deleted, and the edge set is replaced (test_catalog.py database half)",
+  "SPEC-002-R6: any problem in any file writes nothing and names its file and field; the database holding an event the files no longer contain is refused (test_load.py)",
+  "SPEC-002-R7: loading twice adds no rows, new events are appended, a written release, need or event row is never changed, and a need outside dependsOn loads with a warning (test_load.py)",
+  "make load runs it as thalam_loader and prints counts and warnings but no URL, password or free text",
+]
+
+[[wp]]
+id = "WP-03"
+title = "The fixture company: 8 services, 4 teams, the gate scenarios (THL-36, plan Task 9)"
+stage = 1
+needs = ["G1"]
+owns = [
+  "evals/company/",
+  "services/collector/tests/test_fixture_company.py",
+]
+size = "M"
+risk = "low"
+lane = "subagent"
+component = "C01"
+contracts = ["K5", "K6"]
+goal = "Write the synthetic company in the K5 and K6 file shapes, so the gate question has a real answer. Its tests assert the order must_ship_before gives, which is the post PR 25 order."
+tests = ["services/collector/tests/test_fixture_company.py"]
+ac = [
+  "SPEC-002-R13: evals/company/ holds 8 components across 4 teams, and read_company loads it with no problem (test_fixture_company.py)",
+  "SPEC-002-R13: the scenarios are present and asserted: the gate (cart-api 2.3.0 needs pricing-svc 1.8.0; ledger-svc satisfied by prod), a two-step chain, a blocker, a cancelled release, a rolled-back release, a slipped release and a year-end freeze window",
+  "SPEC-002-R13: every host in the files is xxxx, and gitleaks passes",
+]
+
+[[wp]]
+id = "WP-04"
+title = "Read the graph from Postgres as the reader (THL-37, plan Task 10)"
+stage = 1
+needs = ["WP-02", "WP-03"]
+owns = [
+  "services/shared/thalam_shared/graph_read.py",
+  "services/shared/tests/test_graph_read.py",
+]
+size = "M"
+risk = "low"
+lane = "subagent"
+component = "C03"
+contracts = ["K1", "K2", "K8"]
+goal = "Build the same Graph from the seven tables, connected as thalam_reader in one transaction, that to_graph builds from the files."
+tests = ["services/shared/tests/test_graph_read.py"]
+ac = [
+  "SPEC-002-R8: after a load of the fixture company, load_graph as thalam_reader equals to_graph(read_company(evals/company)) (test_graph_read.py)",
+  "SPEC-002-R8: the connection is the reader role, so a write through it is refused (K2)",
+]
+
+[[wp]]
+id = "WP-05"
+title = "make ask: the release graph from the command line (THL-38, plan Task 11)"
+stage = 1
+needs = ["WP-04"]
+owns = [
+  "services/shared/thalam_shared/ask.py",
+  "services/shared/tests/test_ask.py",
+  "Makefile",
+]
+size = "M"
+risk = "low"
+lane = "subagent"
+component = "C03"
+contracts = ["K8", "K9"]
+goal = "make ask Q=\"before cart-api 2.3\" answers from the database with no model. It prints only validated fields: names, versions, ranges, states and dates, never free text."
+tests = ["services/shared/tests/test_ask.py"]
+ac = [
+  "SPEC-002-R12: ask takes before <component> <version>, upstream <component>, downstream <component> and order, connects as thalam_reader, and prints only validated fields (test_ask.py)",
+  "SPEC-002-R12: exit 0 answered, 3 answered with blockers, 2 unknown component or release or bad input, 1 Postgres unreachable with a message that says make db-up and prints no URL or password (test_ask.py)",
+]
+
+[[wp]]
+id = "WP-06"
+title = "Lab 01 and the Phase 1 docs: lab, ADR-0015, ROADMAP, overview, architecture, README (THL-39, plan Task 12)"
+stage = 1
+needs = ["WP-05"]
+owns = [
+  "docs/labs/01-release-graph.md",
+  "docs/adr/0015-phase-1-shape.md",
+  "docs/specs/SPEC-002-phase-1-release-graph.md",
+  "ROADMAP.md",
+  "docs/architecture/overview.md",
+  "docs/architecture/architecture.toml",
+  "README.md",
+  "docs/journal/",
+]
+size = "M"
+risk = "low"
+lane = "session"
+component = "C07"
+contracts = ["K9"]
+goal = "Write Lab 01 so a stranger can run it from a clean clone, the ADR for Phase 1's shape, and bring ROADMAP, overview, architecture.toml and README in line with what was built. The pilot keeps its own Definition of Done for these files."
+tests = ["scripts/dev/test_spec_coverage.py"]
+ac = [
+  "SPEC-002-R15: docs/labs/01-release-graph.md exists with Evidence headings that say _not run yet_ until WP-07, and spec_coverage.py lists R15's live proof as present",
+  "ADR-0015 records Phase 1's shape with the alternatives rejected; ROADMAP ticks Phase 1's five items; overview.md and architecture.toml match the seven tables and the release flow",
+  "make lint and uv run pytest pass, including scripts/tracking's architecture tests against the edited architecture.toml",
+]
+
+[[wp]]
+id = "WP-07"
+title = "Record Lab 01's evidence, set SPEC-002 to Built, close Phase 1 (THL-39 step 7)"
+stage = 1
+needs = ["G2"]
+owns = [
+  "docs/labs/01-release-graph.md",
+  "docs/specs/SPEC-002-phase-1-release-graph.md",
+  "ROADMAP.md",
+  "docs/journal/",
+]
+size = "S"
+risk = "low"
+lane = "main"
+component = "C07"
+goal = "Roshan runs Lab 01 and reports the outputs of its sections 2, 4 and 6 (no secrets). Record them, set SPEC-002 to Built and fill its Measured section, set ROADMAP Phase 1 done."
+tests = ["scripts/dev/test_spec_coverage.py"]
+ac = [
+  "SPEC-002-R15: Lab 01's Evidence sections hold Roshan's outputs and the date, and the answer to before cart-api 2.3 is recorded",
+  "SPEC-002 is Built and spec_coverage.py exits 0 (a Built spec fails while a lab still says _not run yet_)",
+  "ROADMAP Phase 1 is [x] and THL-2 is moved to Done by Roshan",
+]
+
+[[wp]]
+id = "WP-08"
+title = "Characterisation tests for the live contracts that have none (K1 checks, K2 grants, K3, K4, K9, K10)"
+stage = 1
+needs = ["G1"]
+owns = [
+  "services/shared/tests/test_lifecycle.py",
+  "services/shared/tests/test_schema_checks.py",
+  "services/shared/tests/test_exact_grants.py",
+  "services/shared/tests/test_settings_listed.py",
+  "scripts/dev/test_makefile_targets.py",
+  "scripts/dev/test_ruleset_checks.py",
+]
+size = "M"
+risk = "low"
+lane = "subagent"
+component = "C02"
+contracts = ["K1", "K2", "K3", "K4", "K9", "K10"]
+goal = "Pin today's behaviour before WP-02 touches the database. New test files only: no source file changes, so every test passes on unmodified main. The list and the reasons are in characterisation.md."
+tests = [
+  "services/shared/tests/test_lifecycle.py",
+  "services/shared/tests/test_schema_checks.py",
+  "services/shared/tests/test_exact_grants.py",
+  "services/shared/tests/test_settings_listed.py",
+  "scripts/dev/test_makefile_targets.py",
+  "scripts/dev/test_ruleset_checks.py",
+]
+ac = [
+  "K4: test_lifecycle.py asserts allowed() for every pair of the nine states and None, and current() for ordering and the missing-event error, and passes on unmodified main",
+  "K1: test_schema_checks.py exercises the release_event shape and window checks and the release version check with accepted and refused rows, on real Postgres",
+  "K2: test_exact_grants.py compares information_schema.role_table_grants for both roles to K2's table, and asserts PUBLIC has no CONNECT or TEMPORARY",
+  "K3, K9, K10: the name-list tests pass (every setting the code reads is in .env.example; the .PHONY targets equal K9's list; the ruleset's five checks are job names in the workflows)",
+  "No file outside the six owned test files changes (git diff --stat)",
+]
