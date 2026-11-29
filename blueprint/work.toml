@@ -1,4 +1,4 @@
-# Delta plan DRAFT for Thalam Phase 1 (SPEC-002), Melam WP-20 step 7. K1 work.toml schema.
+# Delta plan for Thalam Phase 1 (SPEC-002), Melam WP-20. K1 work.toml schema. Only the unfinished work.
 #
 # Only the unfinished work. Merged and not repeated: SPEC-002 plan Tasks 1 to 7 = THL-28 (#16),
 # THL-29 (#17), THL-30 (#18), THL-31 (#19), THL-32 (#20), THL-33 (#21), THL-34 (#24).
@@ -10,7 +10,7 @@
 # The pilot's own Jira keys: WP-01 was the fix on THL-32 (merged, gone from this file); WP-02 = THL-35 (plan Task 8); WP-03 = THL-36;
 # WP-04 = THL-37; WP-05 = THL-38; WP-06 = THL-39; WP-07 = THL-39 step 7 (Roshan runs Lab 01).
 # WP-08 is not a plan task: it is Adopt's rule that characterisation tests come first (see
-# ../characterisation.md). It adds test files only and no pilot story exists for it yet.
+# as-is/characterisation.md). It adds test files only and no pilot story exists for it yet.
 # Each AC is taken from SPEC-002's requirement IDs, so spec_coverage.py stays the proof table.
 #
 # Status is never stored here (K1 rule 9). "ac" says what proves the WP, not whether it is done.
