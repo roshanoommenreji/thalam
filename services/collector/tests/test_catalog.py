@@ -3,11 +3,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from thalam_collector.catalog import DESCRIPTION_CAP, read_catalog
+from thalam_collector.company import read_company
+from thalam_collector.load import load
 from thalam_collector.problems import Problem
+from thalam_shared import models
 
 GROUP = """\
 apiVersion: backstage.io/v1alpha1
@@ -248,3 +255,39 @@ def test_a_catalog_of_empty_files_fails(tmp_path: Path) -> None:
 def test_no_catalog_files_is_a_problem(tmp_path: Path) -> None:
     _, problems = read_catalog(tmp_path)
     assert [p.file for p in problems] == ["catalog/"]
+
+
+NOW = datetime(2026, 11, 23, tzinfo=UTC)
+OLD = """\
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata: {name: old-svc}
+spec: {type: service, lifecycle: deprecated, owner: team-a, dependsOn: ["component:db-svc"]}
+"""
+
+
+def _components(db: Session) -> list[tuple[str, str, str | None]]:
+    return sorted((c.name, c.description, None if c.retired_at is None else "retired")
+                  for c in db.scalars(select(models.Component)))
+
+
+def _edges(db: Session) -> set[tuple[int, int]]:
+    rows = db.execute(select(models.Dependency.src_id, models.Dependency.dst_id))
+    return {(src, dst) for src, dst in rows}
+
+
+def test_the_mirror_follows_the_catalog(as_role: Callable[[str | None], Session],
+                                        company_tree: Callable[..., Path]) -> None:
+    db = as_role("thalam_loader")
+    first = company_tree(replace={"catalog/team.yaml": ("owner: team-a}\n",
+                                                        "owner: team-a}\n" + OLD)})
+    load(db, read_company(first), now=NOW)
+    once = (_components(db), _edges(db))
+    load(db, read_company(first), now=NOW)
+    assert (_components(db), _edges(db)) == once  # the same files twice change nothing
+    later = company_tree(replace={"catalog/team.yaml": (', dependsOn: ["component:db-svc"]', "")})
+    report = load(db, read_company(later), now=NOW)
+    assert report.retired == ("old-svc",)
+    assert ("old-svc", "", "retired") in _components(db)  # retired, never deleted
+    assert _edges(db) == set()  # the edge set is replaced
