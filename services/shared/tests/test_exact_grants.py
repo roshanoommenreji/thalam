@@ -1,0 +1,166 @@
+"""K2's grant table, compared to the database itself, privilege by privilege.
+
+`test_db_roles.py` acts as each role and shows what it can and cannot do. This file reads the grants
+the real `scripts/ops/db-roles.sql` leaves behind (it runs inside the test's rolled-back
+transaction, as in `test_db_roles.py`) and compares them to K2's table written out by hand, so a
+widened grant fails here by table and privilege name, even one that no behaviour test tries.
+Characterisation: it pins the grants as they are today.
+
+Skips without a migrated Postgres; CI sets THALAM_REQUIRE_DB=1, which makes a skip a failure.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Callable
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+Switch = Callable[[str | None], Session]
+
+LOADER, READER = "thalam_loader", "thalam_reader"
+ROLE_NAMES = (LOADER, READER)
+SEVEN = {"component", "dependency", "release", "release_need", "release_event", "release_item",
+         "calendar_window"}
+
+# K2, "thalam_loader, exactly". The UPDATE on `component` is by column, so it is not in this table.
+LOADER_TABLE_GRANTS = {
+    "component": {"SELECT", "INSERT"},
+    "dependency": {"SELECT", "INSERT", "DELETE"},
+    "release_item": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+    "calendar_window": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+    "release": {"SELECT", "INSERT"},
+    "release_need": {"SELECT", "INSERT"},
+    "release_event": {"SELECT", "INSERT"},
+}
+LOADER_COMPONENT_UPDATE_COLUMNS = {"owner", "type", "lifecycle", "description", "retired_at"}
+
+
+def _table_grants(db: Session, role: str) -> dict[str, set[str]]:
+    rows = db.execute(
+        text("SELECT table_name, privilege_type FROM information_schema.role_table_grants"
+             " WHERE table_schema = 'public' AND grantee = :role"),
+        {"role": role},
+    )
+    grants: dict[str, set[str]] = defaultdict(set)
+    for table, privilege in rows:
+        grants[table].add(privilege)
+    return dict(grants)
+
+
+def _column_grants(db: Session) -> set[tuple[str, str, str, str]]:
+    """Column-level ACLs in `public`: (role, table, column, privilege)."""
+    rows = db.execute(text(
+        "SELECT r.rolname, c.relname, a.attname, x.privilege_type"
+        " FROM pg_attribute a"
+        " JOIN pg_class c ON c.oid = a.attrelid"
+        " JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " CROSS JOIN LATERAL aclexplode(a.attacl) AS x"
+        " JOIN pg_roles r ON r.oid = x.grantee"
+        " WHERE n.nspname = 'public' AND a.attacl IS NOT NULL AND NOT a.attisdropped"
+    ))
+    return {(role, table, column, privilege) for role, table, column, privilege in rows}
+
+
+def _tables(db: Session) -> set[str]:
+    rows = db.execute(text("SELECT table_name FROM information_schema.tables"
+                           " WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"))
+    return {name for (name,) in rows}
+
+
+def test_the_reader_holds_select_on_every_table_and_nothing_else(as_role: Switch) -> None:
+    db = as_role(None)
+    tables = _tables(db)
+    assert SEVEN <= tables  # the reader also reads alembic_version: "every table in public"
+    assert _table_grants(db, READER) == {table: {"SELECT"} for table in tables}
+
+
+def test_the_loader_holds_exactly_the_grants_in_k2(as_role: Switch) -> None:
+    db = as_role(None)
+    assert _table_grants(db, LOADER) == LOADER_TABLE_GRANTS
+
+
+def test_the_loader_may_update_only_five_columns_of_component(as_role: Switch) -> None:
+    db = as_role(None)
+    expected = {(LOADER, "component", column, "UPDATE")
+                for column in LOADER_COMPONENT_UPDATE_COLUMNS}
+    assert _column_grants(db) == expected  # no other column ACL for either role, or for anyone
+    for column in ("id", "name"):
+        allowed = db.execute(text(
+            f"SELECT has_column_privilege('{LOADER}', 'component', '{column}', 'UPDATE')"
+        )).scalar_one()
+        assert allowed is False, column
+
+
+def test_written_once_tables_have_no_update_delete_or_truncate_for_either_role(
+        as_role: Switch) -> None:
+    db = as_role(None)
+    for role in ROLE_NAMES:
+        grants = _table_grants(db, role)
+        for table in ("release", "release_need", "release_event"):
+            assert not grants.get(table, set()) & {"UPDATE", "DELETE", "TRUNCATE"}, (role, table)
+
+
+def test_no_role_holds_truncate_references_or_trigger_anywhere(as_role: Switch) -> None:
+    db = as_role(None)
+    for role in ROLE_NAMES:
+        every = {p for privileges in _table_grants(db, role).values() for p in privileges}
+        assert not every & {"TRUNCATE", "REFERENCES", "TRIGGER"}, role
+
+
+def test_the_loader_may_use_sequences_and_the_reader_may_not(as_role: Switch) -> None:
+    db = as_role(None)
+    sequences = [name for (name,) in db.execute(text(
+        "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE n.nspname = 'public' AND c.relkind = 'S' ORDER BY c.relname"))]
+    assert sequences, "no sequences in public: the check would prove nothing"
+    for sequence in sequences:
+        for role, privilege, expected in (
+                (LOADER, "USAGE", True), (LOADER, "SELECT", False), (LOADER, "UPDATE", False),
+                (READER, "USAGE", False), (READER, "SELECT", False), (READER, "UPDATE", False)):
+            held = db.execute(text(
+                f"SELECT has_sequence_privilege('{role}', 'public.{sequence}', '{privilege}')"
+            )).scalar_one()
+            assert held is expected, (role, sequence, privilege)
+
+
+def test_public_has_no_connect_or_temporary_and_only_the_two_roles_connect(
+        as_role: Switch) -> None:
+    db = as_role(None)
+    public = {privilege for (privilege,) in db.execute(text(
+        "SELECT x.privilege_type FROM pg_database d"
+        " CROSS JOIN LATERAL aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) AS x"
+        " WHERE d.datname = current_database() AND x.grantee = 0"))}
+    assert not public & {"CONNECT", "TEMPORARY"}, public
+    for role in ROLE_NAMES:
+        for privilege, expected in (("CONNECT", True), ("TEMPORARY", False), ("CREATE", False)):
+            held = db.execute(text(
+                f"SELECT has_database_privilege('{role}', current_database(), '{privilege}')"
+            )).scalar_one()
+            assert held is expected, (role, privilege)
+
+
+def test_neither_role_has_a_special_attribute_or_belongs_to_another_role(as_role: Switch) -> None:
+    db = as_role(None)
+    rows = db.execute(text(
+        "SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication,"
+        " rolcanlogin FROM pg_roles WHERE rolname IN ('thalam_loader', 'thalam_reader')"
+    )).all()
+    assert {row.rolname for row in rows} == set(ROLE_NAMES)
+    for row in rows:
+        assert not (row.rolsuper or row.rolcreaterole or row.rolcreatedb or row.rolbypassrls
+                    or row.rolreplication), row.rolname
+        assert row.rolcanlogin, row.rolname
+    members = db.execute(text(
+        "SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member"
+        " WHERE r.rolname IN ('thalam_loader', 'thalam_reader')")).all()
+    assert members == []
+
+
+@pytest.mark.parametrize("role", ROLE_NAMES)
+def test_each_role_may_use_the_public_schema(as_role: Switch, role: str) -> None:
+    db = as_role(None)
+    usage = db.execute(text(f"SELECT has_schema_privilege('{role}', 'public', 'USAGE')"))
+    assert usage.scalar_one() is True
