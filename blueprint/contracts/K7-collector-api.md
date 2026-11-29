@@ -1,7 +1,6 @@
 # K7: collector Python API (`thalam_collector`)
 
-> **Live: frozen from day one, if Roshan agrees an internal Python API is a contract** (this is
-> one of the questions on `../g-truth.md`). Provider: C01 `collector`. Consumers today: only its own
+> **Live: frozen from day one.** An internal Python API counts as a contract (approved at G-truth, PR #26). Provider: C01 `collector`. Consumers today: only its own
 > tests. Tomorrow: the loader (Task 8) and the fixture test (Task 9). Confidence: high.
 > The package is installed as `thalam-collector` through `[tool.hatch.build.targets.wheel]` in `pyproject.toml`.
 

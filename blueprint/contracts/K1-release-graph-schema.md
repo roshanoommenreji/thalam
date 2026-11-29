@@ -1,6 +1,6 @@
 # K1: release-graph schema (Postgres, migration 0001)
 
-> **Live: frozen from day one.** Draft for G-truth. Provider: C02 `release-store`. Source of truth
+> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C02 `release-store`. Source of truth
 > is `migrations/versions/0001_release_graph.py`; `services/shared/thalam_shared/models.py` must
 > match it, and CI proves that (`alembic check`, `test_the_check_constraints_and_the_models_agree`).
 > Confidence: high. Read from the code on `origin/main` 2829a63; no database was opened.

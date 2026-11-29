@@ -74,6 +74,5 @@ collectors, `policy/` and `evals/` folders. They are planned in later phases and
 
 ## In flight
 
-Two Dependabot PRs. SPEC-002 Tasks 8 to 12 (THL-35 to THL-39) are not started. The THL-32 fix sat on a local
-branch and merged as PR 25 (070b1aa) at 10:05 IST on 2026-11-29 while this draft was written, so `graph.py` and
-`test_graph.py` on `main` are now newer than what was read. See `../adopt-log.md`.
+SPEC-002 Tasks 8 to 12 (THL-35 to THL-39) are not started. The THL-32 fix (PR 25) and the two Dependabot PRs
+(22, 23) are merged. The baseline is `main` at a44ef79; `graph.py` was re-read after PR 25. See `../as-is/adopt-log.md`.

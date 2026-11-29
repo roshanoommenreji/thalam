@@ -1,6 +1,6 @@
 # K9: make targets (the developer command line)
 
-> **Live: frozen from day one.** Draft for G-truth. Provider: C07 `ci-and-rules` (the `Makefile`),
+> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C07 `ci-and-rules` (the `Makefile`),
 > which calls scripts owned by C02, C04, C05 and C06. This is the pilot's only CLI today: CI calls
 > `make lint`, and Lab 00 and the plans tell Roshan to type the rest. Confidence: high (read from
 > the Makefile; no target was run). `SHELL := /bin/bash`; the default goal is `help`.

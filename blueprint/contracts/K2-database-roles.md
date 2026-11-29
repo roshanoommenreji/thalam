@@ -1,6 +1,6 @@
 # K2: database roles and grants
 
-> **Live: frozen from day one.** Draft for G-truth. Provider: C02 `release-store`. Source:
+> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C02 `release-store`. Source:
 > `scripts/ops/db-roles.sql` run as the owner by `scripts/ops/db_roles.py` (`make db-roles`, and
 > CI's "database roles" step) after every `make migrate`. Confidence: high (read from the script
 > and `test_db_roles.py`; not run here). This is the pilot's rule 3 ("the agent never gets write
