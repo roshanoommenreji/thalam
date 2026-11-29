@@ -36,9 +36,12 @@ RANGE_PART = re.compile(
 
 
 class GraphError(Exception):
-    """The needs, with the lower-version-first rule, form a loop, so no order exists.
+    """The needs, or the needs with the lower-version-first rule, form a loop: no order exists.
 
-    The message names the releases in one loop; others may exist.
+    The message names the releases in one loop; others may exist. A loop of needs alone reads
+    "the needs form a loop". One that needs the rule to close reads "the needs and the
+    lower-version-first rule form a loop (⇒ is the rule)", with ⇒ for each arrow only the rule
+    supplies.
     """
 
 
@@ -260,6 +263,18 @@ def _by_version(label: str) -> tuple[str, Version]:
     return name, Version(version)
 
 
+def _loop_message(loop: list[str], rule_only: set[tuple[str, str]]) -> str:
+    """`a → b` reads "a comes after b"; `a ⇒ b` is the same, but only by the lower-version rule.
+
+    `loop` ends with its first label again. An arrow that is a need and also the rule is a need.
+    """
+    arrows = [(a, b, "⇒" if (a, b) in rule_only else "→") for a, b in itertools.pairwise(loop)]
+    text = loop[0] + "".join(f" {arrow} {b}" for _, b, arrow in arrows)
+    if any(arrow == "⇒" for _, _, arrow in arrows):
+        return f"the needs and the lower-version-first rule form a loop (⇒ is the rule): {text}"
+    return f"the needs form a loop: {text}"
+
+
 def _ordered(edges: Mapping[str, set[str]], nodes: Iterable[str],
              lower_first: Iterable[str] | None = None) -> list[str]:
     """Every node after the nodes it needs, and after the next-lower version of its component.
@@ -269,16 +284,22 @@ def _ordered(edges: Mapping[str, set[str]], nodes: Iterable[str],
     that is also among them. That is one edge per neighbour, and the edges chain, so a run of
     versions ships in ascending order. Without it, a hotfix 1.9.1 that needs something in flight
     lands in a later layer than a 1.10.0 that needs nothing, and prod goes backwards. The rule
-    adds no node; it only orders the nodes given. A loop the rule closes is a GraphError, the same
-    as one in the needs. Ties in name order, then lowest version first.
+    adds no node; it only orders the nodes given, so `lower_first` must be a subset of `nodes` (a
+    label outside it raises a bare KeyError). A loop is a GraphError. If every arrow in it is a
+    need, the message says "the needs form a loop"; if the rule supplies an arrow that no need
+    does, it says the rule is part of the loop and prints that arrow as "⇒". Ties in name order,
+    then lowest version first.
     """
     labels = sorted(nodes, key=_by_version)
     needs = {n: set(edges.get(n, ())) for n in labels}
     chains: dict[str, list[str]] = {}
     for label in sorted(labels if lower_first is None else lower_first, key=_by_version):
         chains.setdefault(label.rpartition(" ")[0], []).append(label)
+    rule_only: set[tuple[str, str]] = set()  # (higher, lower): higher comes after lower by the rule
     for chain in chains.values():
         for lower, higher in itertools.pairwise(chain):
+            if lower not in needs[higher]:
+                rule_only.add((higher, lower))
             needs[higher].add(lower)
     sorter = TopologicalSorter(needs)
     try:
@@ -289,8 +310,7 @@ def _ordered(edges: Mapping[str, set[str]], nodes: Iterable[str],
         loop = list(reversed(exc.args[1][:-1]))
         start = loop.index(min(loop))
         loop = loop[start:] + loop[:start]
-        raise GraphError("the needs and the lower-version-first rule form a loop: "
-                         + " → ".join([*loop, loop[0]])) from None
+        raise GraphError(_loop_message([*loop, loop[0]], rule_only)) from None
     order: list[str] = []
     while sorter.is_active():
         ready = sorted(sorter.get_ready(), key=_by_version)
