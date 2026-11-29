@@ -9,12 +9,14 @@ planted terminal escape.
 
 Two kinds of edge, kept apart. `depends_on` (the catalogue's declared dependencies between
 components) drives `upstream` and `downstream`. Needs (a release's version ranges on other
-components) drive `must_ship_before` and `release_order`. Nothing here requires a need to follow a
-declared dependency; the loader (Task 7) warns when one does not.
+components) drive `must_ship_before` and `release_order`, together with one rule on versions: a
+lower in-flight version of a component ships before a higher one. Nothing here requires a need to
+follow a declared dependency; the loader (Task 7) warns when one does not.
 """
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -34,7 +36,13 @@ RANGE_PART = re.compile(
 
 
 class GraphError(Exception):
-    """The needs form a loop, so no order exists. The message names one loop; others may exist."""
+    """The needs, or the needs with the lower-version-first rule, form a loop: no order exists.
+
+    The message names the releases in one loop; others may exist. A loop of needs alone reads
+    "the needs form a loop". One that needs the rule to close reads "the needs and the
+    lower-version-first rule form a loop (⇒ is the rule)", with ⇒ for each arrow only the rule
+    supplies.
+    """
 
 
 class UnknownName(LookupError):
@@ -255,18 +263,54 @@ def _by_version(label: str) -> tuple[str, Version]:
     return name, Version(version)
 
 
-def _ordered(edges: Mapping[str, set[str]], nodes: Iterable[str]) -> list[str]:
-    """Every node after the nodes it needs; ties in name order, then lowest version first."""
-    sorter = TopologicalSorter({n: edges.get(n, set()) for n in sorted(nodes, key=_by_version)})
+def _loop_message(loop: list[str], rule_only: set[tuple[str, str]]) -> str:
+    """`a → b` reads "a comes after b"; `a ⇒ b` is the same, but only by the lower-version rule.
+
+    `loop` ends with its first label again. An arrow that is a need and also the rule is a need.
+    """
+    arrows = [(a, b, "⇒" if (a, b) in rule_only else "→") for a, b in itertools.pairwise(loop)]
+    text = loop[0] + "".join(f" {arrow} {b}" for _, b, arrow in arrows)
+    if any(arrow == "⇒" for _, _, arrow in arrows):
+        return f"the needs and the lower-version-first rule form a loop (⇒ is the rule): {text}"
+    return f"the needs form a loop: {text}"
+
+
+def _ordered(edges: Mapping[str, set[str]], nodes: Iterable[str],
+             lower_first: Iterable[str] | None = None) -> list[str]:
+    """Every node after the nodes it needs, and after the next-lower version of its component.
+
+    The second rule is the lower-version-first rule (R11): among the `lower_first` labels (every
+    node when it is None), each release comes after the next-lower version of the same component
+    that is also among them. That is one edge per neighbour, and the edges chain, so a run of
+    versions ships in ascending order. Without it, a hotfix 1.9.1 that needs something in flight
+    lands in a later layer than a 1.10.0 that needs nothing, and prod goes backwards. The rule
+    adds no node; it only orders the nodes given, so `lower_first` must be a subset of `nodes` (a
+    label outside it raises a bare KeyError). A loop is a GraphError. If every arrow in it is a
+    need, the message says "the needs form a loop"; if the rule supplies an arrow that no need
+    does, it says the rule is part of the loop and prints that arrow as "⇒". Ties in name order,
+    then lowest version first.
+    """
+    labels = sorted(nodes, key=_by_version)
+    needs = {n: set(edges.get(n, ())) for n in labels}
+    chains: dict[str, list[str]] = {}
+    for label in sorted(labels if lower_first is None else lower_first, key=_by_version):
+        chains.setdefault(label.rpartition(" ")[0], []).append(label)
+    rule_only: set[tuple[str, str]] = set()  # (higher, lower): higher comes after lower by the rule
+    for chain in chains.values():
+        for lower, higher in itertools.pairwise(chain):
+            if lower not in needs[higher]:
+                rule_only.add((higher, lower))
+            needs[higher].add(lower)
+    sorter = TopologicalSorter(needs)
     try:
         sorter.prepare()
     except CycleError as exc:
         # args[1] lists each node as the predecessor of the next, and repeats the first at the end.
-        # A predecessor is what a release needs, so reverse it to read "needs".
+        # A predecessor is what a release must come after, so reverse it to read "comes after".
         loop = list(reversed(exc.args[1][:-1]))
         start = loop.index(min(loop))
         loop = loop[start:] + loop[:start]
-        raise GraphError("the needs form a loop: " + " → ".join([*loop, loop[0]])) from None
+        raise GraphError(_loop_message([*loop, loop[0]], rule_only)) from None
     order: list[str] = []
     while sorter.is_active():
         ready = sorted(sorter.get_ready(), key=_by_version)
@@ -278,7 +322,10 @@ def _ordered(edges: Mapping[str, set[str]], nodes: Iterable[str]) -> list[str]:
 def must_ship_before(g: Graph, name: str, version: str) -> Answer:
     """What has to ship before `name version`, upstream first, and what nothing can satisfy.
 
-    It answers for any release, including one already released or cancelled.
+    It answers for any release, including one already released or cancelled. The steps are what
+    the target's needs require, no more. Where two steps (or a step and the target) are versions of
+    one component, the lower one comes first; that orders steps already in the answer and never
+    adds one. A loop, including one that rule closes, is a GraphError.
     """
     target = release(g, name, version)
     steps: dict[str, Step] = {}
@@ -302,16 +349,20 @@ def must_ship_before(g: Graph, name: str, version: str) -> Answer:
                     steps[found.label] = Step(found, needer.label, need,
                                               prod_version(g, need.component))
                     queue.append(found)
-    order = _ordered(edges, seen)
+    # A target that is not in flight (released, rolled back or cancelled) is not shipping, so the
+    # rule leaves it out; the steps are in flight by construction.
+    order = _ordered(edges, seen, seen if target.in_flight else seen - {target.label})
     return Answer(target, tuple(steps[label] for label in order if label in steps),
                   tuple(satisfied), tuple(blockers))
 
 
 def release_order(g: Graph) -> list[Release]:
-    """Every release in flight, each after the releases it needs.
+    """Every release in flight, each after the releases it needs, and a lower in-flight version of
+    a component before a higher one (the lower-version-first rule, so prod never goes backwards).
 
-    Nothing orders two in-flight versions of one component except a need between them; the
-    version order is only the tie-break within a layer.
+    A hotfix 1.9.1 that needs something still in flight ships before a 1.10.0 that needs nothing.
+    A loop, including one the rule closes (1.9.1 needs X, X needs 1.10.0), is a GraphError. A
+    release that is not in flight constrains nothing. Ties in name order, then lowest version.
     """
     flying = {r.label: r for r in g.releases if r.in_flight}
     edges: dict[str, set[str]] = {}

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Iterable
 from datetime import date
 
@@ -193,15 +194,143 @@ def test_ties_sort_by_version_not_by_label_text() -> None:
     assert [r.label for r in release_order(g)] == ["x 1.2.0", "x 1.9.0", "x 1.10.0"]
 
 
-def test_must_ship_before_lists_ties_lowest_version_first() -> None:
+def test_must_ship_before_lists_the_lowest_version_of_a_component_first() -> None:
     g = graph_of([], [
         rel("b", "1.10.0"), rel("b", "1.9.0"),
         rel("c", "1.0.0", needs=[("b", ">=1.10.0")]),
         rel("d", "1.0.0", needs=[("b", "==1.9.0")]),
         rel("a", "1.0.0", needs=[("c", ">=1.0.0"), ("d", ">=1.0.0")]),
     ])
+    # b 1.10.0 now comes after b 1.9.0 by the lower-version-first rule, so d (which needs only
+    # 1.9.0) is ready a layer before c (which needs 1.10.0): this was c, d before the rule.
     assert labels(must_ship_before(g, "a", "1.0.0").steps) == [
-        "b 1.9.0", "b 1.10.0", "c 1.0.0", "d 1.0.0"]
+        "b 1.9.0", "b 1.10.0", "d 1.0.0", "c 1.0.0"]
+
+
+# The lower-version-first rule (R11): a lower in-flight version of a component ships before a
+# higher one, so prod never goes backwards.
+
+
+def test_a_hotfix_that_needs_something_still_ships_before_the_higher_version() -> None:
+    g = graph_of([], [
+        rel("ledger-svc", "4.3.0"),
+        rel("payments-api", "1.9.1", needs=[("ledger-svc", ">=4.3.0")]),
+        rel("payments-api", "1.10.0"),
+    ])
+    assert [r.label for r in release_order(g)] == [
+        "ledger-svc 4.3.0", "payments-api 1.9.1", "payments-api 1.10.0"]
+
+
+@pytest.mark.parametrize("versions", list(itertools.permutations(["1.10.0", "1.2.0", "1.9.0"])))
+def test_a_chain_of_versions_ships_in_ascending_order_whatever_the_insertion_order(
+        versions: tuple[str, ...]) -> None:
+    g = graph_of([], [rel("x", v) for v in versions])
+    assert [r.label for r in release_order(g)] == ["x 1.2.0", "x 1.9.0", "x 1.10.0"]
+
+
+def test_the_rule_chains_versions_that_sit_in_different_layers() -> None:
+    g = graph_of([], [
+        rel("x", "1.10.0"), rel("x", "1.9.0"), rel("y", "1.0.0"),
+        rel("x", "1.2.0", needs=[("y", ">=1.0.0")]),
+    ])
+    assert [r.label for r in release_order(g)] == [
+        "y 1.0.0", "x 1.2.0", "x 1.9.0", "x 1.10.0"]
+
+
+CONFLICT = [
+    rel("payments-api", "1.9.1", needs=[("ledger-svc", ">=1.0.0")]),
+    rel("ledger-svc", "1.0.0", needs=[("payments-api", ">=1.10.0")]),
+    rel("payments-api", "1.10.0"),
+    rel("top-ui", "1.0.0", needs=[("ledger-svc", ">=1.0.0")]),
+]
+# The arrow for "comes after, by the rule alone" is U+21D2, kept out of this source as a literal.
+RULE = chr(0x21D2)
+RULE_PREFIX = f"the needs and the lower-version-first rule form a loop ({RULE} is the rule): "
+CONFLICT_MESSAGE = (
+    RULE_PREFIX + f"ledger-svc 1.0.0 → payments-api 1.10.0 {RULE} payments-api 1.9.1 "
+    "→ ledger-svc 1.0.0")
+
+
+def test_a_loop_the_rule_causes_is_a_conflict_that_names_the_loop() -> None:
+    # 1.10.0 must ship before ledger-svc, which must ship before 1.9.1, which the rule puts
+    # before 1.10.0. The release that only leads into the loop (top-ui) stays out of the message.
+    g = graph_of([], CONFLICT)
+    with pytest.raises(GraphError) as caught:
+        release_order(g)
+    assert str(caught.value) == CONFLICT_MESSAGE
+    with pytest.raises(GraphError) as again:
+        must_ship_before(g, "payments-api", "1.9.1")
+    assert str(again.value) == CONFLICT_MESSAGE
+
+
+def test_a_loop_with_two_rule_arrows_marks_both() -> None:
+    # x 1.0.0 needs y 2.0.0, y 1.0.0 needs x 2.0.0, and the rule puts each component's higher
+    # version after its lower one: two needs and two rule arrows, in turn.
+    g = graph_of([], [
+        rel("x", "1.0.0", needs=[("y", ">=2.0.0")]), rel("x", "2.0.0"),
+        rel("y", "1.0.0", needs=[("x", ">=2.0.0")]), rel("y", "2.0.0"),
+    ])
+    with pytest.raises(GraphError) as caught:
+        release_order(g)
+    assert str(caught.value) == (
+        RULE_PREFIX + f"x 1.0.0 → y 2.0.0 {RULE} y 1.0.0 → x 2.0.0 {RULE} x 1.0.0")
+
+
+def test_an_arrow_that_is_both_a_need_and_the_rule_counts_as_a_need() -> None:
+    # x 2.0.0 needs x >=1.0.0, which resolves to x 1.0.0: the arrow the rule would add is already
+    # a need. Nothing in the loop is the rule alone, so the message is the needs-only one.
+    g = graph_of([], [
+        rel("x", "1.0.0", needs=[("y", ">=1.0.0")]),
+        rel("y", "1.0.0", needs=[("x", ">=2.0.0")]),
+        rel("x", "2.0.0", needs=[("x", ">=1.0.0")]),
+    ])
+    with pytest.raises(GraphError) as caught:
+        release_order(g)
+    assert str(caught.value) == "the needs form a loop: x 1.0.0 → y 1.0.0 → x 2.0.0 → x 1.0.0"
+
+
+def test_a_loop_in_the_needs_keeps_its_message_beside_rule_arrows() -> None:
+    # Two versions of an unrelated component add a rule arrow, but it is not in the loop.
+    g = graph_of([], [*LOOP, rel("z", "1.0.0"), rel("z", "2.0.0")])
+    with pytest.raises(GraphError) as caught:
+        release_order(g)
+    assert str(caught.value) == LOOP_MESSAGE
+
+
+def test_must_ship_before_orders_only_the_steps_it_already_has() -> None:
+    # 1.9.1 is not something top-ui needs, so the rule does not drag it into the answer, and the
+    # conflict it would cause is not this question's.
+    answer = must_ship_before(graph_of([], CONFLICT), "top-ui", "1.0.0")
+    assert labels(answer.steps) == ["payments-api 1.10.0", "ledger-svc 1.0.0"]
+
+
+@pytest.mark.parametrize("state", sorted(NOT_IN_FLIGHT))
+def test_a_lower_version_that_is_not_in_flight_constrains_nothing(state: str) -> None:
+    g = graph_of([], [
+        rel("payments-api", "1.9.1", state, needs=[("ledger-svc", ">=1.0.0")]),
+        rel("ledger-svc", "1.0.0", needs=[("payments-api", ">=1.10.0")]),
+        rel("payments-api", "1.10.0"),
+    ])
+    assert [r.label for r in release_order(g)] == ["payments-api 1.10.0", "ledger-svc 1.0.0"]
+    # As the target it is not shipping either, so it does not constrain its own answer.
+    answer = must_ship_before(g, "payments-api", "1.9.1")
+    assert labels(answer.steps) == ["payments-api 1.10.0", "ledger-svc 1.0.0"]
+
+
+def test_must_ship_before_puts_a_lower_version_first_across_layers_and_adds_no_step() -> None:
+    g = graph_of([], [
+        rel("b", "1.10.0"),
+        rel("b", "1.9.0", needs=[("c", ">=1.0.0")]),
+        rel("b", "1.2.0"),
+        rel("c", "1.0.0"),
+        rel("d", "1.0.0", needs=[("b", ">=1.10.0")]),
+        rel("e", "1.0.0", needs=[("b", "==1.9.0")]),
+        rel("a", "1.0.0", needs=[("d", ">=1.0.0"), ("e", ">=1.0.0")]),
+    ])
+    # b 1.10.0 has no needs and b 1.9.0 needs c, so layer by layer 1.10.0 would come first. b 1.2.0
+    # is lower than both, but nothing needs it, so it is not a step.
+    assert labels(must_ship_before(g, "a", "1.0.0").steps) == [
+        "c 1.0.0", "b 1.9.0", "b 1.10.0", "e 1.0.0", "d 1.0.0"]
 
 
 def test_versions_and_ranges() -> None:
