@@ -1,7 +1,6 @@
 # K8: graph queries API (`thalam_shared.graph`)
 
-> **Live: frozen from day one, if Roshan agrees an internal Python API is a contract** (a question
-> on `../g-truth.md`). Provider: C03 `graph-queries`. Source: `services/shared/thalam_shared/graph.py`
+> **Live: frozen from day one.** An internal Python API counts as a contract (approved at G-truth, PR #26). Provider: C03 `graph-queries`. Source: `services/shared/thalam_shared/graph.py`
 > at `origin/main` 070b1aa (after PR 25, the THL-32 fix). The coordinator re-read `graph.py` after PR 25:
 > the signatures and rule 4 below match it (`_ordered`, `release_order`, `must_ship_before`). Confidence: high.
 

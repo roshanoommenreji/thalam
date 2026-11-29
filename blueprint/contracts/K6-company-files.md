@@ -1,6 +1,6 @@
 # K6: company files (release manifests, Jira-shaped JSON, calendar)
 
-> **Live: frozen from day one.** Draft for G-truth. Provider: C01 `collector`
+> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C01 `collector`
 > (`thalam_collector/company.py`). Confidence: high for the reader (code and 47 tests in
 > `test_releases.py`); UNCONFIRMED that any such file exists in the repo: the fixture
 > `evals/company/` is SPEC-002 Task 9, not built. Folder layout, relative to the company root:

@@ -1,6 +1,6 @@
 # K11: Azure guardrails (the cost fence around the Claude deployment)
 
-> **Live: frozen from day one.** Draft for G-truth. Provider: C06 `azure-guardrails`
+> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C06 `azure-guardrails`
 > (`infra/`, `scripts/ops/` Azure scripts, `guardrails.json`). **Risk: high** (money, cloud, and
 > a runbook that deletes a resource). Confidence: high for the code and Terraform as written;
 > UNCONFIRMED what is deployed right now: Azure was not queried, and the sources that say it is

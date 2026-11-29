@@ -1,6 +1,6 @@
 # K5: catalog files (Backstage `catalog-info.yaml` as the collector reads them)
 
-> **Live: frozen from day one.** Draft for G-truth. Provider: C01 `collector`
+> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C01 `collector`
 > (`thalam_collector/catalog.py`, `files.py`, `text.py`). Consumers: K6's `read_company`, and the
 > future loader. Confidence: high for what the reader accepts (read from the code and 26 tests);
 > UNCONFIRMED that any real catalog exists: the fixture folder `evals/company/` is not in the repo

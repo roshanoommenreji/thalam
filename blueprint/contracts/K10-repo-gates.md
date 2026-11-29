@@ -1,6 +1,6 @@
 # K10: repo gates (CI checks, ruleset, commit rules, the spec-to-test table)
 
-> **Live: frozen from day one.** Draft for G-truth. Providers: C07 `ci-and-rules`
+> **Live: frozen from day one.** Approved at G-truth (PR #26). Providers: C07 `ci-and-rules`
 > (`.github/`, hooks) and C04 `repo-checks` (`scripts/dev/`). These are the interfaces between a
 > change and `main`. Confidence: high for the files; the live GitHub ruleset was **not** read
 > (UNCONFIRMED that it matches `.github/rulesets/main.json`).

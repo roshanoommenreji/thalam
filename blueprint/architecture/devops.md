@@ -23,7 +23,7 @@ own `architecture.toml` do not exist as files: they are Phase 7.
 
 | Fact | Value |
 |---|---|
-| Commits on `main` | 48: 22 squash-merged PRs, and 26 pushed straight to `main` before the first PR (2026-11-18, while the repo was being set up) (24 PRs at 2829a63, 2 open Dependabot; PR 25 merged later, at 10:05 IST on 2026-11-29) |
+| Commits on `main` | 48: 22 squash-merged PRs, and 26 pushed straight to `main` before the first PR (2026-11-18, while the repo was being set up) (24 PRs at 2829a63; PRs 22 to 26 merged on 2026-11-29) |
 | PRs per story | about 1, with some fix PRs (THL-24 took four, THL-32 got a fix in PR 25) |
 | Commits touching docs | 32 of 48 (67%); docs only: 8 (17%) |
 | Mean files per commit | 5.8 |

@@ -1,10 +1,10 @@
 # K4: the release life cycle (`thalam_shared.lifecycle`)
 
-> **Live: frozen from day one.** Draft for G-truth. Provider: C02 `release-store`
+> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C02 `release-store`
 > (`services/shared/thalam_shared/lifecycle.py`). Used by K1's CHECK constraints, the collector and
 > the graph queries. Confidence: high. There is no `lifecycle` test file of its own: it is
 > exercised through `test_releases.py`, `test_graph.py` and `test_migrations.py` (see
-> `../characterisation.md`).
+> `../as-is/characterisation.md`).
 
 ```python
 STATES = ("planned", "scoped", "ready", "change_approved", "deploying", "verifying",

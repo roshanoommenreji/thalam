@@ -1,7 +1,7 @@
-# Thalam as it IS today (2026-11-29, origin/main 2829a63), in Melam's K1 schema.
+# Thalam as it IS today (2026-11-29, read at origin/main 2829a63, `graph.py` re-read at 070b1aa), in Melam's K1 schema.
 #
-# Draft for G-truth (Melam WP-20, Adopt by hand). Built from the code, not from the docs: a part
-# that the docs promise and the code does not have is NOT here (see ../drift-report.md, item 1).
+# ARCH-1.0 for this repo (Melam WP-20, Adopt by hand; approved at G-truth, PR #26). Built from the code, not from the docs: a part
+# that the docs promise and the code does not have is NOT here (see ../as-is/drift-report.md, item 1).
 # The pilot's own docs/architecture/architecture.toml is untouched and stays the source for its
 # dashboard. Conversion (C12 step 2): architecture.* -> system.*, azure.* + infra.* -> platform.*,
 # the pilot's devops.* kept. Pilot node kinds map: source/model/target/platform -> external,
