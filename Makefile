@@ -52,6 +52,15 @@ db-roles: ## Create or update thalam_loader and thalam_reader, after every migra
 load: ## Load the fixture company as thalam_loader; writes nothing on any problem (SPEC-002-R4..R7)
 	uv run python -m thalam_collector load evals/company
 
+# Q reaches the recipe as an environment variable (make exports what is set on its command line),
+# so the shell only splits it into words: it never parses a `;` or a `$(...)` typed into it.
+# `make` itself exits 2 whenever a recipe fails, so read the exit codes (0, 1, 2, 3) from
+# `uv run python -m thalam_shared.ask ...` directly.
+.PHONY: ask
+ask: ## Ask the release graph, e.g. make ask Q="before cart-api 2.3" (SPEC-002-R12)
+	@test -n "$$Q" || { echo 'usage: make ask Q="before cart-api 2.3"'; exit 2; }
+	@set -f; uv run python -m thalam_shared.ask $$Q
+
 # ─── Azure guardrails (ADR-0014). Nothing below reads .env as shell; see scripts/ops/tf.py ───
 
 .PHONY: guardrails-plan
