@@ -20,3 +20,6 @@ mode = "stream"   # Roshan merges every PR, as it arrives (stream) or in one sit
 jira_project = "THL"
 confluence_space = "THL"
 artifact_url_file = ".melam/control-tower.url"
+
+[guard]
+files = []   # no enforcement files are frozen here; Dependabot edits ci.yml and arch-verify is not wired yet (Melam ACR-004)
