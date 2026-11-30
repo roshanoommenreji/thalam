@@ -1,13 +1,20 @@
-"""Backstage catalog files -> components (SPEC-002-R4). Task 8 adds the mirror's database half."""
+"""Backstage catalog files -> components, and the mirror in Postgres (SPEC-002-R4)."""
 # covers: SPEC-002-R4
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from thalam_collector.catalog import DESCRIPTION_CAP, read_catalog
+from thalam_collector.company import read_company
+from thalam_collector.load import load
 from thalam_collector.problems import Problem
+from thalam_shared import models
 
 GROUP = """\
 apiVersion: backstage.io/v1alpha1
@@ -248,3 +255,104 @@ def test_a_catalog_of_empty_files_fails(tmp_path: Path) -> None:
 def test_no_catalog_files_is_a_problem(tmp_path: Path) -> None:
     _, problems = read_catalog(tmp_path)
     assert [p.file for p in problems] == ["catalog/"]
+
+
+# The database half: the catalog is a mirror, loaded as thalam_loader (K2).
+NOW = datetime(2026, 11, 23, tzinfo=UTC)
+LATER = datetime(2026, 11, 24, tzinfo=UTC)
+TEAM = "catalog/team.yaml"
+OLD = """\
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata: {name: old-svc}
+spec: {type: service, lifecycle: deprecated, owner: team-a, dependsOn: ["component:db-svc"]}
+"""
+WITH_OLD = ("owner: team-a}\n", "owner: team-a}\n" + OLD)  # the group, then one more component
+FLIPPED = """apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata: {name: team-a}
+spec: {type: team}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata: {name: api, description: The API.}
+spec: {type: service, lifecycle: production, owner: group:team-a}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata: {name: db-svc}
+spec: {type: service, lifecycle: production, owner: team-a, dependsOn: ["component:api"]}
+"""
+Switch = Callable[[str | None], Session]
+Make = Callable[..., Path]
+
+
+def _components(db: Session) -> list[tuple[str, str, str | None]]:
+    return sorted((c.name, c.description, None if c.retired_at is None else "retired")
+                  for c in db.scalars(select(models.Component)))
+
+
+def _edges(db: Session) -> set[tuple[int, int]]:
+    rows = db.execute(select(models.Dependency.src_id, models.Dependency.dst_id))
+    return {(src, dst) for src, dst in rows}
+
+
+def _ids(db: Session) -> dict[str, int]:
+    return {c.name: c.id for c in db.scalars(select(models.Component))}
+
+
+def test_the_mirror_follows_the_catalog(as_role: Switch, company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    first = company_tree(replace={TEAM: WITH_OLD})
+    load(db, read_company(first), now=NOW)
+    once = (_components(db), _edges(db))
+    assert load(db, read_company(first), now=NOW).added == {}
+    assert (_components(db), _edges(db)) == once  # the same files twice change nothing
+    later = company_tree()  # old-svc has left the catalog, and its edge with it
+    report = load(db, read_company(later), now=NOW)
+    assert report.retired == ("old-svc",)
+    assert ("old-svc", "", "retired") in _components(db)  # retired, never deleted
+    ids = _ids(db)
+    assert _edges(db) == {(ids["api"], ids["db-svc"])}  # the edge set is replaced
+
+
+def test_a_retired_component_keeps_its_row_and_may_come_back(as_role: Switch,
+                                                              company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    with_old = company_tree(replace={TEAM: WITH_OLD})
+    load(db, read_company(with_old), now=NOW)
+    old_id = _ids(db)["old-svc"]
+    without = company_tree()
+    assert load(db, read_company(without), now=NOW).retired == ("old-svc",)
+    row = db.scalars(select(models.Component).where(models.Component.id == old_id)).one()
+    assert row.retired_at == NOW
+    # Loading again keeps the first retirement time, and the row is the same row.
+    assert load(db, read_company(without), now=LATER).retired == ()
+    db.refresh(row)
+    assert row.retired_at == NOW
+    load(db, read_company(with_old), now=LATER)  # it returns to the catalog
+    assert _ids(db)["old-svc"] == old_id
+    db.refresh(row)
+    assert row.retired_at is None
+
+
+def test_the_mirror_updates_what_changed_and_keeps_the_row(as_role: Switch,
+                                                            company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    load(db, read_company(company_tree()), now=NOW)
+    ids = _ids(db)
+    changed = company_tree(replace={TEAM: ("description: The API.", "description: A new API.")})
+    assert load(db, read_company(changed), now=NOW).added == {}
+    assert ("api", "A new API.", None) in _components(db)
+    assert _ids(db) == ids  # the same rows; a name is never renamed (K2: no UPDATE of name)
+
+
+def test_the_edge_set_is_replaced(as_role: Switch, company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    load(db, read_company(company_tree()), now=NOW)
+    ids = _ids(db)
+    assert _edges(db) == {(ids["api"], ids["db-svc"])}
+    flipped = company_tree(files={TEAM: FLIPPED})
+    assert load(db, read_company(flipped), now=NOW).added == {"dependency": 1}
+    assert _edges(db) == {(ids["db-svc"], ids["api"])}  # the old edge is gone, the new one is in
