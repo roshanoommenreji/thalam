@@ -48,5 +48,6 @@ def engine(role: Role) -> Engine:
         database_url(role),
         pool_pre_ping=True,
         hide_parameters=True,
-        connect_args={"connect_timeout": 5},
+        # TimeZone=UTC: a stored time reads back in one zone, whatever the server or PGTZ says.
+        connect_args={"connect_timeout": 5, "options": "-c TimeZone=UTC"},
     )

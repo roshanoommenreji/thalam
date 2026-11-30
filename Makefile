@@ -48,9 +48,11 @@ migrate: ## Apply the migrations as the owner, then run `make db-roles` (SPEC-00
 db-roles: ## Create or update thalam_loader and thalam_reader, after every migrate (SPEC-002-R3)
 	uv run python scripts/ops/db_roles.py
 
+COMPANY ?= evals/company
+
 .PHONY: load
-load: ## Load the fixture company as thalam_loader; writes nothing on any problem (SPEC-002-R4..R7)
-	uv run python -m thalam_collector load evals/company
+load: ## Load a company folder (COMPANY=, default the fixture) as thalam_loader; nothing on any problem
+	uv run python -m thalam_collector load $(COMPANY)
 
 # ─── Azure guardrails (ADR-0014). Nothing below reads .env as shell; see scripts/ops/tf.py ───
 

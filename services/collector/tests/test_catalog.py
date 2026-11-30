@@ -277,6 +277,15 @@ def _edges(db: Session) -> set[tuple[int, int]]:
     return {(src, dst) for src, dst in rows}
 
 
+def _ids(db: Session) -> dict[str, int]:
+    return {c.name: c.id for c in db.scalars(select(models.Component))}
+
+
+def _retired_at(db: Session) -> datetime | None:
+    return db.scalars(select(models.Component.retired_at)
+                      .where(models.Component.name == "old-svc")).one()
+
+
 def test_the_mirror_follows_the_catalog(as_role: Callable[[str | None], Session],
                                         company_tree: Callable[..., Path]) -> None:
     db = as_role("thalam_loader")
@@ -284,10 +293,15 @@ def test_the_mirror_follows_the_catalog(as_role: Callable[[str | None], Session]
                                                         "owner: team-a}\n" + OLD)})
     load(db, read_company(first), now=NOW)
     once = (_components(db), _edges(db))
+    ids = _ids(db)
+    assert _edges(db) == {(ids["api"], ids["db-svc"]), (ids["old-svc"], ids["db-svc"])}
     load(db, read_company(first), now=NOW)
     assert (_components(db), _edges(db)) == once  # the same files twice change nothing
-    later = company_tree(replace={"catalog/team.yaml": (', dependsOn: ["component:db-svc"]', "")})
+    later = company_tree()  # old-svc has left the catalog; api -> db-svc is still declared
     report = load(db, read_company(later), now=NOW)
     assert report.retired == ("old-svc",)
     assert ("old-svc", "", "retired") in _components(db)  # retired, never deleted
-    assert _edges(db) == set()  # the edge set is replaced
+    assert _ids(db) == ids  # nobody was renumbered or recreated
+    assert _edges(db) == {(ids["api"], ids["db-svc"])}  # old-svc's edge went, api's stayed
+    load(db, read_company(later), now=datetime(2026, 12, 1, tzinfo=UTC))
+    assert _retired_at(db) == NOW  # a retirement is dated by the load that noticed it, once
