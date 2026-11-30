@@ -17,14 +17,12 @@ MAKEFILE = (ROOT / "Makefile").read_text(encoding="utf-8")
 # K9's table, in its order.
 K9_TARGETS = (
     "help", "sync", "lint", "test", "hooks", "secrets-scan", "sandboxes", "db-up", "db-down",
-    "migrate", "db-roles", "guardrails-plan", "guardrails-apply", "foundry-up", "foundry-down",
-    "foundry-status", "azure-sweep", "dashboard", "dashboard-azure",
+    "migrate", "db-roles", "load", "guardrails-plan", "guardrails-apply", "foundry-up",
+    "foundry-down", "foundry-status", "azure-sweep", "dashboard", "dashboard-azure",
 )
 # K9, "Planned, not live": they join the contract when they merge, so they are tolerated here.
+# (`load` joined with ACR-001, ARCH-1.1.)
 PLANNED = {"ask"}
-# `make load` shipped with WP-02 (THL-35). K9's table gains it in the ACR that follows; until that
-# merges it is tolerated here, and then it moves into K9_TARGETS (and 19 becomes 20).
-LIVE_AWAITING_K9 = {"load"}
 # K9 rule 3: the allow and ask lists in .claude/settings.json name targets the Makefile lacks.
 STALE_IN_SETTINGS = {"up", "down", "nuke", "lab-up"}
 
@@ -56,12 +54,12 @@ def test_phony_targets_match_the_documented_list() -> None:
     phony = _phony()
     assert len(phony) == len(set(phony)), "a target is declared .PHONY twice"
     assert set(K9_TARGETS) - set(phony) == set(), "removing or renaming a target is an ACR (K9)"
-    unexpected = set(phony) - set(K9_TARGETS) - PLANNED - LIVE_AWAITING_K9
+    unexpected = set(phony) - set(K9_TARGETS) - PLANNED
     assert unexpected == set(), f"new target(s) {sorted(unexpected)}: add to K9 and K9_TARGETS"
 
 
-def test_k9_lists_nineteen_distinct_targets() -> None:
-    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 19
+def test_k9_lists_twenty_distinct_targets() -> None:
+    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 20
 
 
 def test_every_phony_target_has_a_rule_and_every_rule_is_phony() -> None:
@@ -128,10 +126,9 @@ def test_no_target_sources_dotenv() -> None:
         assert not re.search(pattern, commands, re.MULTILINE), pattern
 
 
-def test_ask_is_not_live_yet_and_load_is() -> None:
+def test_ask_is_not_live_yet() -> None:
     # K9 "Planned, not live": the day a target merges it joins the contract. Then edit PLANNED.
     assert PLANNED.isdisjoint(_phony())
-    assert LIVE_AWAITING_K9 <= set(_phony())
 
 
 # ---- K9 rule 2 and 3: .claude/settings.json ----------------------------------------------------
