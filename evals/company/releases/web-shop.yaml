@@ -1,0 +1,19 @@
+component: web-shop
+releases:
+  - version: 5.0.0
+    window: [2026-11-05, 2026-11-05]
+    events:
+      - planned 2026-10-21T10:00:00+05:30
+      - scoped 2026-10-23T10:00:00+05:30
+      - ready 2026-10-30T10:00:00+05:30
+      - change_approved 2026-10-31T15:00:00+05:30
+      - deploying 2026-11-05T09:00:00+05:30
+      - verifying 2026-11-05T09:30:00+05:30
+      - released 2026-11-05T11:00:00+05:30
+  - version: 5.1.0
+    window: [2026-12-11, 2026-12-11]
+    needs:
+      cart-api: ">=2.3.0"
+      catalog-svc: ">=3.0.0"
+    events:
+      - planned 2026-11-21T10:00:00+05:30
