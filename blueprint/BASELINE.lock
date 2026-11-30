@@ -1,5 +1,5 @@
-version = "ARCH-1.0"
-created = "2026-11-29"
+version = "ARCH-1.1"
+created = "2026-11-30"
 
 [files]
 "blueprint/architecture/architecture.toml" = "sha256:b2961e19477d9fbc4da99e60b8aff5c3de4f4edbb56cae73e4afab5f0e8ccd53"
@@ -14,6 +14,6 @@ created = "2026-11-29"
 "blueprint/contracts/K4-release-life-cycle.md" = "sha256:6b324c7c1d5d2f887d7a24d7f31d65132bee58d9f78ee84690abe21576d7f24e"
 "blueprint/contracts/K5-catalog-files.md" = "sha256:329af7ca7b2744e66c97e2a85ecadc3d92070ff9686ce026578b833f0741d790"
 "blueprint/contracts/K6-company-files.md" = "sha256:8a4183f23b32b4aa4b36f58a5bfb70c7200454b191cec501ce5d7a3c5fbdac3a"
-"blueprint/contracts/K7-collector-api.md" = "sha256:79ec4ac52a38e8c04d915fab54480a9cb5ad28977e1558bc63558a3e2552dda5"
+"blueprint/contracts/K7-collector-api.md" = "sha256:00c8d698187ad66a6c70cd41c665f295e197ecb2a3fa13267898ed2669d9aa0c"
 "blueprint/contracts/K8-graph-api.md" = "sha256:2a4fbfc3443baa0f4f7d18ace6092a36f96e3290cd5d87a0e4ee48e4be534b3b"
-"blueprint/contracts/K9-make-targets.md" = "sha256:5938a8d4e493eead2b6836d3bbc480d27946244158f322646866d1a30f5b2571"
+"blueprint/contracts/K9-make-targets.md" = "sha256:aad56f30e926e4b59e32174db5041c023805807dc86ff40cdc34b9209753ba20"

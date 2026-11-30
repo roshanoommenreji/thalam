@@ -18,6 +18,7 @@
 | `db-down` | `docker compose down` (the volume stays) | Docker | no |
 | `migrate` | `alembic upgrade head` as the owner | `db-up` | in Python |
 | `db-roles` | `scripts/ops/db_roles.py` (K2), after every `migrate` | `migrate` | in Python |
+| `load` | `uv run python -m thalam_collector load evals/company`: loads the company folder as `thalam_loader` in one transaction; on any problem it writes nothing. Output is counts, names and warnings only (K7) | `db-roles` | in Python |
 | `guardrails-plan` | `tf.py plan`: changes nothing | az login, `.env` | in Python |
 | `guardrails-apply` | `tf.py apply`: **creates Azure resources, Roshan's go** | a saved plan | in Python |
 | `foundry-up` | `foundry_park.py up`: creates the Claude deployment only if every guardrail holds | | in Python |
@@ -37,8 +38,9 @@
 
 ## Planned, not live (so not frozen)
 
-`load` (SPEC-002 Task 8) and `ask Q="..."` (Task 11), with exit codes 0, 3 (answered with blockers),
-2 (bad input) and 1 (Postgres unreachable). They become part of this contract when they merge.
+`ask Q="..."` (SPEC-002 Task 11), with exit codes 0, 3 (answered with blockers), 2 (bad input) and
+1 (Postgres unreachable). It becomes part of this contract when it merges. (`load` joined with
+ACR-001.)
 
 ## Change rule
 
