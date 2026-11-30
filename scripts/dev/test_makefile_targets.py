@@ -126,9 +126,10 @@ def test_no_target_sources_dotenv() -> None:
         assert not re.search(pattern, commands, re.MULTILINE), pattern
 
 
-def test_ask_is_not_live_yet() -> None:
-    # K9 "Planned, not live": the day a target merges it joins the contract. Then edit PLANNED.
-    assert PLANNED.isdisjoint(_phony())
+def test_ask_is_live_and_awaiting_k9() -> None:
+    # `make ask` shipped with WP-05 (THL-38). K9 gains it in the ACR that follows; that ACR moves it
+    # from PLANNED into K9_TARGETS (and 20 becomes 21).
+    assert PLANNED <= set(_phony())
 
 
 # ---- K9 rule 2 and 3: .claude/settings.json ----------------------------------------------------
