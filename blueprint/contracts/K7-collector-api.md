@@ -1,7 +1,7 @@
 # K7: collector Python API (`thalam_collector`)
 
 > **Live: frozen from day one.** An internal Python API counts as a contract (approved at G-truth, PR #26). Provider: C01 `collector`. Consumers today: only its own
-> tests. Tomorrow: the loader (Task 8) and the fixture test (Task 9). Confidence: high.
+> tests, the fixture test and the loader (rule 3, from ACR-001). Confidence: high.
 > The package is installed as `thalam-collector` through `[tool.hatch.build.targets.wheel]` in `pyproject.toml`.
 
 ```python
@@ -36,8 +36,14 @@ Records: `ReleaseRecord(component, version, needs, events, file, jira_version_id
 
 1. Reading never touches a database or the network. Only stdlib, PyYAML and Pydantic.
 2. Untrusted text goes through `flatten` before it is stored or shown (CLAUDE.md rule 4).
-3. Not built yet, and so not in this contract: `thalam_collector.load` and `python -m thalam_collector`
-   (Task 8, SPEC-002-R4/R6/R7). They get their own contract text when they merge.
+3. **The loader (ACR-001; SPEC-002-R4/R6/R7).** `thalam_collector.load.load(session, company, *, now) -> Report`
+   writes a `Company` into Postgres inside the caller's transaction as `thalam_loader`. `Report`
+   holds `added` (rows per table), `retired` (component names) and `warnings`: counts and names
+   only, never free text. Every check runs before the first write, and any problem raises
+   `LoadError` with nothing written. `python -m thalam_collector load <folder>` (`make load`) exits
+   0 loaded, 1 a problem or Postgres unreachable, 2 a missing setting, and prints only counts,
+   names and warnings: never a URL, a password or free text from a file (a database error prints
+   its class and SQLSTATE).
 
 ## Change rule
 
