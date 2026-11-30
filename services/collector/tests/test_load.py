@@ -1,6 +1,6 @@
 """A load writes nothing on any problem, adds only what is new, never changes history
 (SPEC-002-R6, R7). The database tests run as thalam_loader, so the grants are proved enough."""
-# covers: SPEC-002-R6, SPEC-002-R7
+# covers: SPEC-002-R4, SPEC-002-R6, SPEC-002-R7
 
 from __future__ import annotations
 
@@ -219,8 +219,9 @@ def test_a_changed_need_range_is_refused(as_role: Switch, company_tree: Make) ->
     changed = company_tree(replace={API: ('">=2.0.0"', '">=1.0.0"')})
     with pytest.raises(LoadError) as caught:
         load(db, read_company(changed), now=NOW)
-    assert [(p.file, "its needs differ" in p.message) for p in caught.value.problems] == [
-        (API, True)]
+    assert [(p.file, p.message) for p in caught.value.problems] == [
+        (API, "its needs differ from the ones already loaded ('db-svc'); "
+              "a release's needs are written once")]
     assert _snapshot(db) == before
 
 
@@ -310,23 +311,22 @@ def _second_load(engine: Engine, company: Any, outcome: dict[str, object]) -> No
         outcome["error"] = type(exc).__name__
 
 
-def test_two_loads_at_once_queue_instead_of_colliding(migrated_engine: Engine,
-                                                      company_tree: Make) -> None:
+def _two_loads(engine: Engine, company: Any,
+               first_load: Callable[[Session], object]) -> dict[str, object]:
     """Two real connections, real commits (the owner role: this proves the lock, not the grants).
     It wipes the seven tables afterwards, so it will not run in a database that holds a company."""
-    with migrated_engine.connect() as probe:
+    with engine.connect() as probe:
         if probe.execute(text("SELECT count(*) FROM component")).scalar():
             pytest.skip("this database holds a company; the test would have to wipe it")
-    company = read_company(company_tree())
     outcome: dict[str, object] = {}
-    first = Session(migrated_engine)
-    waiter = threading.Thread(target=_second_load, args=(migrated_engine, company, outcome))
+    first = Session(engine)
+    waiter = threading.Thread(target=_second_load, args=(engine, company, outcome))
     try:
-        load(first, company, now=NOW)  # its transaction stays open: nothing is committed yet
+        first_load(first)  # its transaction stays open: nothing is committed yet
         waiter.start()
         deadline = time.monotonic() + 10
         queued = 0
-        with migrated_engine.connect() as probe:
+        with engine.connect() as probe:
             while time.monotonic() < deadline:
                 queued = int(probe.execute(text(
                     "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
@@ -339,14 +339,31 @@ def test_two_loads_at_once_queue_instead_of_colliding(migrated_engine: Engine,
         first.commit()
         waiter.join(10)
         assert not waiter.is_alive()
-        assert outcome == {"added": {}}  # it saw the first load's rows: no IntegrityError
+        return outcome
     finally:
         first.rollback()
         first.close()
-        waiter.join(10)
-        with migrated_engine.begin() as wipe:
+        if waiter.is_alive():  # an unstarted thread cannot be joined, and that would hide the error
+            waiter.join(10)
+        with engine.begin() as wipe:
             names = ", ".join(name for name in TABLES)
             wipe.execute(text(f"TRUNCATE {names} CASCADE"))
+
+
+def test_two_loads_at_once_queue_instead_of_colliding(migrated_engine: Engine,
+                                                      company_tree: Make) -> None:
+    company = read_company(company_tree())
+    outcome = _two_loads(migrated_engine, company, lambda s: load(s, company, now=NOW))
+    assert outcome == {"added": {}}  # it saw the first load's rows: no IntegrityError
+
+
+def test_a_failing_first_load_is_not_hidden_by_the_cleanup(migrated_engine: Engine,
+                                                           company_tree: Make) -> None:
+    def boom(session: Session) -> None:
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        _two_loads(migrated_engine, read_company(company_tree()), boom)
 
 
 def test_a_case_only_rename_is_refused(as_role: Switch, company_tree: Make) -> None:
@@ -611,3 +628,83 @@ def test_a_first_load_writes_each_table_in_one_statement(as_role: Switch,
         load(db, company, now=NOW)
     inserts = [s.split()[2] for s in seen if s.split(None, 1)[0].upper() == "INSERT"]
     assert sorted(inserts) == sorted(set(inserts)), inserts  # no table twice
+
+
+KEPT = ("api 1.1.0 keeps its need on 'old-svc', which left the catalog; "
+        "it stays blocked until it is cancelled")
+NEEDS_OLD = {API: ('needs: {db-svc: ">=2.0.0"}',
+                  'needs: {db-svc: ">=2.0.0", old-svc: ">=1.0.0"}')}
+
+
+def _api_needs_old_then_old_leaves(db: Session, company_tree: Make) -> Any:
+    """api 1.1.0 (in flight) needs old-svc; old-svc, all released, leaves and api's manifest
+    drops the need, as it must (the file reader refuses a name that is not in the catalog)."""
+    load(db, read_company(_with_old(company_tree, RELEASED, replace=NEEDS_OLD)), now=NOW)
+    left = read_company(company_tree())
+    report = load(db, left, now=NOW)
+    assert report.retired == ("old-svc",)
+    return report, left
+
+
+def test_a_need_kept_on_a_retired_component_is_warned_about(as_role: Switch,
+                                                            company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    report, left = _api_needs_old_then_old_leaves(db, company_tree)
+    assert report.warnings == (KEPT,)  # the load succeeded: it is a warning, not a failure
+    again = load(db, left, now=NOW)  # an identical load says it again, for as long as it is true
+    assert (again.added, again.retired, again.warnings) == ({}, (), (KEPT,))
+
+
+def test_the_warning_goes_when_the_release_is_cancelled(as_role: Switch,
+                                                        company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    _api_needs_old_then_old_leaves(db, company_tree)
+    cancelled = company_tree(replace={API: (
+        "      - planned 2026-11-10T10:00:00+05:30\n",
+        "      - planned 2026-11-10T10:00:00+05:30\n"
+        "      - cancelled 2026-11-11T10:00:00+05:30\n")})
+    report = load(db, read_company(cancelled), now=NOW)
+    assert (report.added, report.warnings) == ({"release_event": 1}, ())
+
+
+def test_a_released_release_gets_no_warning(as_role: Switch, company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    released_needs_old = {API: (
+        "    window: [2026-10-01, 2026-10-01]\n    events:\n",
+        '    window: [2026-10-01, 2026-10-01]\n    needs: {old-svc: ">=1.0.0"}\n    events:\n')}
+    load(db, read_company(_with_old(company_tree, RELEASED, replace=released_needs_old)), now=NOW)
+    report = load(db, read_company(company_tree()), now=NOW)  # api 1.0.0 is released
+    assert (report.retired, report.warnings) == (("old-svc",), ())
+
+
+def test_a_returning_component_names_what_differs(as_role: Switch, company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    _api_needs_old_then_old_leaves(db, company_tree)
+    with pytest.raises(LoadError) as caught:  # old-svc is back; api's manifest has no need on it
+        load(db, read_company(_with_old(company_tree, RELEASED)), now=NOW)
+    (problem,) = caught.value.problems
+    assert problem.message == ("its needs differ from the ones already loaded ('old-svc'); "
+                               "a release's needs are written once")
+
+
+def test_a_list_of_names_is_cut_after_three() -> None:
+    assert load_module._few(["a", "b"]) == "'a', 'b'"
+    assert load_module._few(["a", "b", "c", "d", "e"]) == "'a', 'b', 'c', and 2 more"
+
+
+def test_a_case_rename_of_a_component_with_a_release_in_flight_is_one_problem(
+        as_role: Switch, company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    load(db, read_company(company_tree()), now=NOW)  # api 1.1.0 is planned: in flight
+    renamed = company_tree(
+        replace={"catalog/team.yaml": ("metadata: {name: api,", "metadata: {name: API,"),
+                 API: ("component: api\n", "component: API\n")},
+        files={"jira/versions.json": '[{"id": "1", "name": "API 1.0.0"},'
+                                     ' {"id": "2", "name": "API 1.1.0"},'
+                                     ' {"id": "3", "name": "db-svc 2.0.0"}]\n',
+               "jira/search.json": NO_ISSUES})
+    with pytest.raises(LoadError) as caught:
+        load(db, read_company(renamed), now=NOW)
+    (problem,) = caught.value.problems
+    assert problem.message == ("'API' is already loaded as 'api'; "
+                               "renaming only the case is not supported")

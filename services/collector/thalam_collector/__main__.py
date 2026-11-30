@@ -7,7 +7,8 @@ Exit codes:
   0  loaded, or nothing was new
   1  the files have problems; nothing was written
   2  a usage error, a folder that is not there, or a setting missing from .env
-  3  Postgres is unreachable or refused, or the database failed the load; nothing was written
+  3  Postgres is unreachable or refused, or the database failed the load (a load that did not
+     finish is rolled back; a connection that drops during COMMIT leaves the outcome unknown)
 """
 
 from __future__ import annotations

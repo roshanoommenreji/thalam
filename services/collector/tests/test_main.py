@@ -217,3 +217,11 @@ def test_changes_other_than_additions_are_printed_after_them(monkeypatch: pytest
     _, out, _ = run()
     assert out == ("loaded: 1 component; retired: gone; updated: component 1, release_item 2;"
                    " removed: dependency 1; revived: old-svc\n")
+
+
+def test_a_warning_still_prints_before_nothing_new(monkeypatch: pytest.MonkeyPatch, run: Run,
+                                                   memory: Engine) -> None:
+    _read_returns(monkeypatch)
+    _load_returns(monkeypatch, Report({}, (), ("kept",)))
+    code, out, _ = run()
+    assert (code, out) == (0, "warning: kept\nloaded: nothing new\n")

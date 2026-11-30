@@ -48,6 +48,8 @@ def engine(role: Role) -> Engine:
         database_url(role),
         pool_pre_ping=True,
         hide_parameters=True,
-        # TimeZone=UTC: a stored time reads back in one zone, whatever the server or PGTZ says.
+        # TimeZone=UTC beats PGOPTIONS and the server's, database's and role's setting. PGTZ is
+        # applied by the server after the startup options and still wins, so nothing may depend
+        # on this: the loader compares UTC instants.
         connect_args={"connect_timeout": 5, "options": "-c TimeZone=UTC"},
     )

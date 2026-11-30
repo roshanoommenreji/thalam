@@ -30,7 +30,7 @@ from thalam_shared.lifecycle import NOT_IN_FLIGHT, Event, current
 
 from thalam_collector.company import Company, ReleaseRecord
 from thalam_collector.problems import LoadError, Problem
-from thalam_collector.text import shown
+from thalam_collector.text import flatten, shown
 
 TABLES: dict[str, type[models.Base]] = {
     "component": models.Component, "dependency": models.Dependency,
@@ -112,12 +112,17 @@ def _read_releases(session: Session) -> dict[tuple[str, str], _Stored]:
     return stored
 
 
+def _few(names: list[str]) -> str:
+    """The first three names, each through shown(), then 'and N more'."""
+    out = [shown(name) for name in names[:3]]
+    if len(names) > 3:
+        out.append(f"and {len(names) - 3} more")
+    return ", ".join(out)
+
+
 def _named(keys: list[_Key]) -> str:
-    """'scoped at <UTC time>' for the first three, then 'and N more'."""
-    names = [shown(f"{k.state or k.kind} at {k.at.isoformat()}") for k in keys[:3]]
-    if len(keys) > 3:
-        names.append(f"and {len(keys) - 3} more")
-    return ", ".join(names)
+    """'scoped at <UTC time>' for the first three events, then 'and N more'."""
+    return _few([f"{k.state or k.kind} at {k.at.isoformat()}" for k in keys])
 
 
 def _event_messages(stored: list[_Key], wanted: list[_Key]) -> list[str]:
@@ -165,10 +170,13 @@ def _history_problems(stored: dict[tuple[str, str], _Stored], company: Company,
     manifest can append a cancelled event once the component is gone.
     """
     files = {(r.component, r.version): r for r in company.releases}
+    folded = {name.casefold() for name in in_catalog}
     problems: list[Problem] = []
     for (component, version), row in sorted(stored.items()):
         label = f"{component} {version}"
         if component not in in_catalog:
+            if component.casefold() in folded:
+                continue  # a case-only rename: _case_problems already says so, once
             state = _state_of(row.events)
             if state not in NOT_IN_FLIGHT:
                 problems.append(Problem(
@@ -190,9 +198,12 @@ def _release_problems(label: str, row: _Stored, record: ReleaseRecord,
     problems: list[Problem] = []
     # A need on a component that has left the catalog stays in the database; the dependent's
     # manifest cannot name it any more, so only the others are compared.
-    if {n for n in row.needs if n[0] in in_catalog} != set(record.needs):
-        problems.append(Problem(record.file, label, "its needs differ from the ones already "
-                                "loaded; a release's needs are written once"))
+    differ = {n for n in row.needs if n[0] in in_catalog} ^ set(record.needs)
+    if differ:
+        problems.append(Problem(
+            record.file, label, "its needs differ from the ones already loaded "
+            f"({_few(sorted({component for component, _ in differ}))}); "
+            "a release's needs are written once"))
     if row.jira_version_id != record.jira_version_id:
         problems.append(Problem(record.file, label, "its Jira version differs from the one "
                                 "already loaded; it is written once"))
@@ -204,6 +215,24 @@ def _release_problems(label: str, row: _Stored, record: ReleaseRecord,
 
 def _wanted_events(record: ReleaseRecord) -> list[_Key]:
     return sorted((_key(e) for e in record.events), key=lambda k: k.at)
+
+
+def _kept_need_warnings(stored: dict[tuple[str, str], _Stored], company: Company,
+                        in_catalog: set[str]) -> list[str]:
+    """A stored need stays on a component that left the catalog (its dependent's manifest cannot
+    name it any more), so an in-flight release that has one can never be satisfied: say so on
+    every load until the release is cancelled. The state counts the events this load appends."""
+    files = {(r.component, r.version): r for r in company.releases}
+    warnings = []
+    for (component, version), row in stored.items():
+        gone = sorted({name for name, _ in row.needs if name not in in_catalog})
+        record = files.get((component, version))
+        if not gone or _state_of(_wanted_events(record) if record else row.events) in NOT_IN_FLIGHT:
+            continue
+        label = flatten(f"{component} {version}", 200)
+        warnings += [f"{label} keeps its need on {shown(name)}, which left the catalog; "
+                     "it stays blocked until it is cancelled" for name in gone]
+    return sorted(warnings)
 
 
 def _case_problems(rows: dict[str, models.Component], company: Company) -> list[Problem]:
@@ -384,6 +413,7 @@ def load(session: Session, company: Company, *, now: datetime) -> Report:
     problems = _case_problems(rows, company) + _history_problems(stored, company, in_catalog)
     if problems:
         raise LoadError(problems)
+    warnings = (*company.warnings, *_kept_need_warnings(stored, company, in_catalog))
     added: Counter[str] = Counter()
     updated: Counter[str] = Counter()
     removed: Counter[str] = Counter()
@@ -394,5 +424,5 @@ def load(session: Session, company: Company, *, now: datetime) -> Report:
     _items(session, company, release_ids, added, updated, removed)
     _windows(session, company, added, updated, removed)
     session.flush()
-    return Report(_in_order(added), tuple(retired), company.warnings, _in_order(updated),
+    return Report(_in_order(added), tuple(retired), warnings, _in_order(updated),
                   _in_order(removed), tuple(revived))
