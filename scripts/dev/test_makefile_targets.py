@@ -17,12 +17,11 @@ MAKEFILE = (ROOT / "Makefile").read_text(encoding="utf-8")
 # K9's table, in its order.
 K9_TARGETS = (
     "help", "sync", "lint", "test", "hooks", "secrets-scan", "sandboxes", "db-up", "db-down",
-    "migrate", "db-roles", "load", "guardrails-plan", "guardrails-apply", "foundry-up",
+    "migrate", "db-roles", "load", "ask", "guardrails-plan", "guardrails-apply", "foundry-up",
     "foundry-down", "foundry-status", "azure-sweep", "dashboard", "dashboard-azure",
 )
-# K9, "Planned, not live": they join the contract when they merge, so they are tolerated here.
-# (`load` joined with ACR-001, ARCH-1.1.)
-PLANNED = {"ask"}
+# `load` joined K9 with ACR-001 (ARCH-1.1) and `ask` with ACR-002 (ARCH-1.2). A new target is free
+# to add (K9's change rule) but must be added to K9 and to K9_TARGETS in the same PR.
 # K9 rule 3: the allow and ask lists in .claude/settings.json name targets the Makefile lacks.
 STALE_IN_SETTINGS = {"up", "down", "nuke", "lab-up"}
 
@@ -54,12 +53,12 @@ def test_phony_targets_match_the_documented_list() -> None:
     phony = _phony()
     assert len(phony) == len(set(phony)), "a target is declared .PHONY twice"
     assert set(K9_TARGETS) - set(phony) == set(), "removing or renaming a target is an ACR (K9)"
-    unexpected = set(phony) - set(K9_TARGETS) - PLANNED
+    unexpected = set(phony) - set(K9_TARGETS)
     assert unexpected == set(), f"new target(s) {sorted(unexpected)}: add to K9 and K9_TARGETS"
 
 
-def test_k9_lists_twenty_distinct_targets() -> None:
-    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 20
+def test_k9_lists_twenty_one_distinct_targets() -> None:
+    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 21
 
 
 def test_every_phony_target_has_a_rule_and_every_rule_is_phony() -> None:
@@ -124,12 +123,6 @@ def test_no_target_sources_dotenv() -> None:
     for pattern in (r"^\s*-?include\b", r"^\s*export\b", r"\bsource\b", r"set\s+-a",
                     r"--env-file", r"^\s*\.\s+\S"):
         assert not re.search(pattern, commands, re.MULTILINE), pattern
-
-
-def test_ask_is_live_and_awaiting_k9() -> None:
-    # `make ask` shipped with WP-05 (THL-38). K9 gains it in the ACR that follows; that ACR moves it
-    # from PLANNED into K9_TARGETS (and 20 becomes 21).
-    assert PLANNED <= set(_phony())
 
 
 # ---- K9 rule 2 and 3: .claude/settings.json ----------------------------------------------------
