@@ -625,3 +625,11 @@ def test_a_yaml_merge_key_in_a_manifest_still_loads(company_tree: Make) -> None:
                                "jira/search.json": '{"issues": []}\n'})
     labels = sorted(f"{r.component} {r.version}" for r in read_company(root).releases)
     assert "db-svc 2.1.0" in labels
+
+
+@pytest.mark.parametrize("spelling", ['">=2.0.0,<3"', '"<3,>=2.0.0"', '"< 3 , >= 2.0.0"'])
+def test_a_range_is_stored_in_one_spelling(company_tree: Make, spelling: str) -> None:
+    root = company_tree(replace={API: ('">=2.0.0"', spelling)})
+    releases = {(r.component, r.version): r for r in read_company(root).releases}
+    api = releases[("api", "1.1.0")]
+    assert api.needs == (("db-svc", "<3,>=2.0.0"),)

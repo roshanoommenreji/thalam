@@ -105,7 +105,9 @@ def read_catalog(root: Path) -> tuple[Catalog, list[Problem]]:
     """Every component and group under root/catalog/, and every problem found on the way.
 
     When the problems are not empty, the Catalog is partial and must not be used: Task 8 refuses
-    the load. Only files directly in catalog/ are read; its subfolders are not.
+    the load. Only files directly in catalog/ are read; a subfolder is a problem, not skipped, and
+    so is a file with no document in it: a component that silently drops out of the catalog is
+    retired by the next load.
     """
     problems: list[Problem] = []
     groups: dict[str, tuple[str, str, str]] = {}  # folded name -> (name, file, where), first seen
@@ -113,6 +115,10 @@ def read_catalog(root: Path) -> tuple[Catalog, list[Problem]]:
     folder = root / "catalog"
     read_any = False
     for path in sorted(folder.iterdir(), key=lambda p: p.name) if folder.is_dir() else []:
+        if path.is_dir():
+            problems.append(Problem(f"catalog/{flatten(path.name, 60)}/", "(folder)",
+                                    "subfolders of catalog/ are not read: move its files up"))
+            continue
         if not path.is_file():
             continue
         rel = path.relative_to(root).as_posix()
@@ -124,6 +130,8 @@ def read_catalog(root: Path) -> tuple[Catalog, list[Problem]]:
         read_any = True
         docs, found = read_yaml(path, rel)
         problems += found
+        if not docs and not found:  # an empty file, or only comments
+            problems.append(Problem(rel, "(file)", "the file is empty"))
         for i, doc in enumerate(docs):
             if doc is None:  # an empty document, from a stray or trailing "---"
                 continue

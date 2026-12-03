@@ -24,6 +24,8 @@ spec: {type: team}
 """
 
 NO_COMPONENT = Problem("catalog/", "(folder)", "no Component in the catalog")
+EMPTY = Problem("catalog/empty.yaml", "(file)", "the file is empty")
+SUBFOLDER = "subfolders of catalog/ are not read: move its files up"
 
 
 def _component(name: str, *, owner: str = "group:team-a", depends: str = "[]",
@@ -103,12 +105,21 @@ def test_a_hostile_file_is_one_problem_and_the_rest_still_load(
     assert [c.name for c in catalog.components] == ["api"]
 
 
-def test_a_folder_named_like_a_catalog_file_is_not_read(tmp_path: Path) -> None:
+def test_a_subfolder_is_refused_and_never_read(tmp_path: Path) -> None:
     root = _write(tmp_path, GROUP, _component("api"))
     for folder in ("nested.yaml", "sub"):  # "kind: component" is a problem if anything reads it
         (root / "catalog" / folder).mkdir()
         (root / "catalog" / folder / "inner.yaml").write_text("kind: component\n", encoding="utf-8")
-    assert read_catalog(root)[1] == []
+    catalog, problems = read_catalog(root)
+    assert problems == [Problem("catalog/nested.yaml/", "(folder)", SUBFOLDER),
+                        Problem("catalog/sub/", "(folder)", SUBFOLDER)]
+    assert [c.name for c in catalog.components] == ["api"]
+
+
+def test_a_subfolder_name_is_printed_flat(tmp_path: Path) -> None:
+    root = _write(tmp_path, GROUP, _component("api"))
+    (root / "catalog" / ("a" + chr(0x202E) + "b")).mkdir()  # a right-to-left override
+    assert read_catalog(root)[1] == [Problem("catalog/a b/", "(folder)", SUBFOLDER)]
 
 
 def test_a_huge_reference_is_one_short_problem(tmp_path: Path) -> None:
@@ -247,9 +258,24 @@ def test_a_catalog_with_no_component_fails(tmp_path: Path) -> None:
 
 
 def test_a_catalog_of_empty_files_fails(tmp_path: Path) -> None:
-    assert read_catalog(_write(tmp_path, "", name="empty.yaml"))[1] == [NO_COMPONENT]
+    assert read_catalog(_write(tmp_path, "", name="empty.yaml"))[1] == [EMPTY, NO_COMPONENT]
     assert read_catalog(_write(tmp_path, "# only a comment\n", name="empty.yaml"))[1] == [
-        NO_COMPONENT]
+        EMPTY, NO_COMPONENT]
+
+
+def test_an_empty_file_beside_good_ones_is_a_problem_at_that_file(tmp_path: Path) -> None:
+    root = _write(tmp_path, GROUP, _component("api"))
+    (root / "catalog" / "empty.yaml").write_text("", encoding="utf-8")
+    (root / "catalog" / "zz-notes.yaml").write_text("# nothing yet\n", encoding="utf-8")
+    catalog, problems = read_catalog(root)
+    assert problems == [EMPTY, Problem("catalog/zz-notes.yaml", "(file)", "the file is empty")]
+    assert [c.name for c in catalog.components] == ["api"]
+
+
+def test_a_file_with_only_a_group_is_not_empty(tmp_path: Path) -> None:
+    _write(tmp_path, GROUP, name="groups.yaml")
+    root = _write(tmp_path, _component("api"), name="api.yaml")
+    assert read_catalog(root)[1] == []
 
 
 def test_no_catalog_files_is_a_problem(tmp_path: Path) -> None:
@@ -257,10 +283,7 @@ def test_no_catalog_files_is_a_problem(tmp_path: Path) -> None:
     assert [p.file for p in problems] == ["catalog/"]
 
 
-# The database half: the catalog is a mirror, loaded as thalam_loader (K2).
 NOW = datetime(2026, 11, 23, tzinfo=UTC)
-LATER = datetime(2026, 11, 24, tzinfo=UTC)
-TEAM = "catalog/team.yaml"
 OLD = """\
 ---
 apiVersion: backstage.io/v1alpha1
@@ -268,6 +291,50 @@ kind: Component
 metadata: {name: old-svc}
 spec: {type: service, lifecycle: deprecated, owner: team-a, dependsOn: ["component:db-svc"]}
 """
+
+
+def _components(db: Session) -> list[tuple[str, str, str | None]]:
+    return sorted((c.name, c.description, None if c.retired_at is None else "retired")
+                  for c in db.scalars(select(models.Component)))
+
+
+def _edges(db: Session) -> set[tuple[int, int]]:
+    rows = db.execute(select(models.Dependency.src_id, models.Dependency.dst_id))
+    return {(src, dst) for src, dst in rows}
+
+
+def _ids(db: Session) -> dict[str, int]:
+    return {c.name: c.id for c in db.scalars(select(models.Component))}
+
+
+def _retired_at(db: Session) -> datetime | None:
+    return db.scalars(select(models.Component.retired_at)
+                      .where(models.Component.name == "old-svc")).one()
+
+
+def test_the_mirror_follows_the_catalog(as_role: Callable[[str | None], Session],
+                                        company_tree: Callable[..., Path]) -> None:
+    db = as_role("thalam_loader")
+    first = company_tree(replace={"catalog/team.yaml": ("owner: team-a}\n",
+                                                        "owner: team-a}\n" + OLD)})
+    load(db, read_company(first), now=NOW)
+    once = (_components(db), _edges(db))
+    ids = _ids(db)
+    assert _edges(db) == {(ids["api"], ids["db-svc"]), (ids["old-svc"], ids["db-svc"])}
+    assert load(db, read_company(first), now=NOW).added == {}
+    assert (_components(db), _edges(db)) == once  # the same files twice change nothing
+    later = company_tree()  # old-svc has left the catalog; api -> db-svc is still declared
+    report = load(db, read_company(later), now=NOW)
+    assert report.retired == ("old-svc",)
+    assert ("old-svc", "", "retired") in _components(db)  # retired, never deleted
+    assert _ids(db) == ids  # nobody was renumbered or recreated
+    assert _edges(db) == {(ids["api"], ids["db-svc"])}  # old-svc's edge went, api's stayed
+    load(db, read_company(later), now=datetime(2026, 12, 1, tzinfo=UTC))
+    assert _retired_at(db) == NOW  # a retirement is dated by the load that noticed it, once
+
+
+LATER = datetime(2026, 11, 24, tzinfo=UTC)
+TEAM = "catalog/team.yaml"
 WITH_OLD = ("owner: team-a}\n", "owner: team-a}\n" + OLD)  # the group, then one more component
 FLIPPED = """apiVersion: backstage.io/v1alpha1
 kind: Group
@@ -286,35 +353,6 @@ spec: {type: service, lifecycle: production, owner: team-a, dependsOn: ["compone
 """
 Switch = Callable[[str | None], Session]
 Make = Callable[..., Path]
-
-
-def _components(db: Session) -> list[tuple[str, str, str | None]]:
-    return sorted((c.name, c.description, None if c.retired_at is None else "retired")
-                  for c in db.scalars(select(models.Component)))
-
-
-def _edges(db: Session) -> set[tuple[int, int]]:
-    rows = db.execute(select(models.Dependency.src_id, models.Dependency.dst_id))
-    return {(src, dst) for src, dst in rows}
-
-
-def _ids(db: Session) -> dict[str, int]:
-    return {c.name: c.id for c in db.scalars(select(models.Component))}
-
-
-def test_the_mirror_follows_the_catalog(as_role: Switch, company_tree: Make) -> None:
-    db = as_role("thalam_loader")
-    first = company_tree(replace={TEAM: WITH_OLD})
-    load(db, read_company(first), now=NOW)
-    once = (_components(db), _edges(db))
-    assert load(db, read_company(first), now=NOW).added == {}
-    assert (_components(db), _edges(db)) == once  # the same files twice change nothing
-    later = company_tree()  # old-svc has left the catalog, and its edge with it
-    report = load(db, read_company(later), now=NOW)
-    assert report.retired == ("old-svc",)
-    assert ("old-svc", "", "retired") in _components(db)  # retired, never deleted
-    ids = _ids(db)
-    assert _edges(db) == {(ids["api"], ids["db-svc"])}  # the edge set is replaced
 
 
 def test_a_retired_component_keeps_its_row_and_may_come_back(as_role: Switch,
