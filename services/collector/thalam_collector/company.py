@@ -272,8 +272,8 @@ def _release(rel: str, where: str, component: str, doc: _Release, known: set[str
                 problems.append(Problem(rel, field, _unknown(name, known)))
             else:  # the catalog's problems are the cause
                 skipped.names = True
-        try:
-            graph.parse_range(spec)
+        try:  # one spelling per range: ">= 2.0.0" and ">=2.0.0" must be the same stored need
+            spec = str(graph.parse_range(spec))
         except ValueError:  # its own message quotes the whole text, so ours is capped
             problems.append(Problem(rel, field, f"not a version range: {shown(spec)} "
                                                 "(use >=, >, <=, <, == or !=)"))
