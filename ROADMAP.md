@@ -55,16 +55,24 @@ deployment parked and `make azure-sweep` clean.
 
 ## Phase 1 — The release graph, local · `[~]`
 
-[SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md) (THL-27); its shape is ADR-0015.
+[SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md) (THL-27); its shape is
+[ADR-0015](docs/adr/0015-phase-1-shape.md). The proof to run is [Lab 01](docs/labs/01-release-graph.md).
 
-- [ ] Data model: `component`, `dependency`, `release`, `release_need`, `release_event`,
+- [x] Data model: `component`, `dependency`, `release`, `release_need`, `release_event`,
       `release_item`, `calendar_window`. Releases, needs and events are written once, and the
-      database's grants enforce it
-- [ ] Components and dependencies loaded from Backstage `catalog-info.yaml` files
-- [ ] **A fixture company**: 8 services across 4 teams with a real dependency web
+      database's grants enforce it (THL-30, THL-31, 2026-11-27)
+- [x] Components and dependencies loaded from Backstage `catalog-info.yaml` files, with the rest of
+      the company folder, by `make load` (THL-33, THL-34, THL-35; 2026-11-28 to 2026-12-03)
+- [x] **A fixture company**: 8 services across 4 teams with a real dependency web
       (`web-shop → cart-api → pricing-svc → ledger-svc`), synthetic Jira data (`evals/company/`)
-- [ ] Compose stack: Postgres + pgvector only. Ollama and Langfuse move to Phase 2, their first user
-- [ ] Dependency queries: upstream / downstream / release order / what must ship first, and `make ask`
+      (THL-36, 2026-11-29)
+- [x] Compose stack: Postgres + pgvector only. Ollama and Langfuse move to Phase 2, their first user
+      (THL-29, 2026-11-23)
+- [x] Dependency queries: upstream / downstream / release order / what must ship first, and `make ask`
+      (THL-32, THL-37, THL-38; 2026-11-28 to 2026-11-30)
+
+Phase 1 stays `[~]` until Lab 01 is run on a clean clone and its evidence is recorded (SPEC-002-R15,
+THL-39), and SPEC-002 is set to Built.
 
 **Exit gate:** "what must ship before `cart-api 2.3`?" answered from the database, no model.
 
