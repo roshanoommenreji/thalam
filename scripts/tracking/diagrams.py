@@ -58,6 +58,17 @@ class Edge:
     at: float = 0.5  # where along the arrow its label sits, 0 (start) to 1 (end)
 
 
+@dataclass(frozen=True)
+class Band:
+    """A labelled layer behind the boxes whose rows run from `top` to `bottom` (grid rows)."""
+    label: str
+    top: float
+    bottom: float
+
+
+BAND_GUTTER = 112  # the strip on the left that holds each band's label
+
+
 def _clip(cx: float, cy: float, dx: float, dy: float, hw: float, hh: float) -> tuple[float, float]:
     """Where a ray from a box's centre in direction (dx, dy) leaves the box."""
     if dx == 0 and dy == 0:
@@ -75,14 +86,28 @@ def _markers(uid: str, kinds: tuple[str, ...]) -> str:
 
 def graph(nodes: list[Node], edges: list[Edge], *, uid: str, aria: str, colw: float = 172,
           rowh: float = 118, w: float = 148, h: float = 58, pad: float = 26,
-          wrap_at: int = 19) -> str:
-    """Boxes at (col, row) on a grid, joined by straight labelled arrows from edge to edge."""
-    pos = {n.id: (pad + n.col * colw + w / 2, pad + n.row * rowh + h / 2) for n in nodes}
+          wrap_at: int = 19, bands: list[Band] | None = None) -> str:
+    """Boxes at (col, row) on a grid, joined by straight labelled arrows from edge to edge.
+
+    With `bands`, each band is a shaded layer behind the rows it spans, named in a strip on the
+    left, so a reader can take the picture one layer at a time.
+    """
+    left = pad + (BAND_GUTTER if bands else 0)
+    pos = {n.id: (left + n.col * colw + w / 2, pad + n.row * rowh + h / 2) for n in nodes}
     width = max(x for x, _ in pos.values()) + w / 2 + pad
     height = max(y for _, y in pos.values()) + h / 2 + pad
     out = [f'<svg class="diagram" viewBox="0 0 {width:.0f} {height:.0f}" '
-           f'style="min-width:{width * 0.7:.0f}px" role="img" aria-label="{_e(aria)}">',
+           f'style="min-width:{width * 0.72:.0f}px" role="img" aria-label="{_e(aria)}">',
            _markers(uid, EDGE_KINDS)]
+    for i, b in enumerate(bands or []):
+        y0, y1 = pad + b.top * rowh - 10, pad + b.bottom * rowh + h + 10
+        out.append(f'<rect class="band{" alt" if i % 2 else ""}" x="6" y="{y0:.1f}" '
+                   f'width="{width - 12:.0f}" height="{y1 - y0:.1f}" rx="10"/>')
+        lines = wrap(b.label, 14)[:3]
+        ty = (y0 + y1) / 2 - 8 * (len(lines) - 1) + 4
+        for line in lines:
+            out.append(f'<text class="blabel" x="18" y="{ty:.1f}">{_e(line)}</text>')
+            ty += 16
     labels: list[str] = []
     for e in edges:
         (x1, y1), (x2, y2) = pos[e.src], pos[e.dst]

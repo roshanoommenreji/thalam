@@ -191,9 +191,12 @@ def test_the_real_repository_renders_every_view(
         assert f'id="view-{view}"' in page
     assert "No saved copy of Jira" in page and "Azure has not been read" in page
     for card in ("architecture-agent", "azure-runbook", "devops-ruleset", "flow-brake",
-                 "devops-gate", "cd-release", "cd-rollback", "env-prod"):
+                 "devops-gate", "cd-release", "cd-rollback", "env-prod", "built-loader"):
         assert f'id="{card}"' in page  # what the diagrams' links point at
     assert not GUID.search(page)
+    # It opens light whatever the system setting, and the viewer can switch to dark.
+    assert 'setAttribute("data-theme",t)' in page and 'id="theme-toggle"' in page
+    assert page.count('class="blabel"') >= len(ARCH["architecture"]["band"])
 
 
 def test_the_cost_view_quotes_guardrails_json_and_nothing_else() -> None:
@@ -223,7 +226,7 @@ def test_the_architecture_file_holds_together() -> None:
     # A diagram must not point at a part that does not exist, and every part says what it is
     # and what flows in and out (the cards are built from these fields).
     assert not GUID.search((dashboard.ROOT / dashboard.ARCH).read_text(encoding="utf-8"))
-    for section in ("architecture", "azure", "devops", "infra"):
+    for section in ("architecture", "built", "azure", "devops", "infra"):
         nodes = ARCH[section]["node"]
         ids = [n["id"] for n in nodes]
         assert len(ids) == len(set(ids)), section
@@ -232,6 +235,11 @@ def test_the_architecture_file_holds_together() -> None:
         for e in ARCH[section]["edge"]:
             assert e["from"] in ids and e["to"] in ids, (section, e)
             assert e.get("kind", "data") in diagrams.EDGE_KINDS, (section, e)
+    # Each layer is named, explained, and holds at least one part of the diagram.
+    rows = [float(n["row"]) for n in ARCH["architecture"]["node"]]
+    for band in ARCH["architecture"]["band"]:
+        assert band["label"] and band["note"], band
+        assert any(band["top"] <= r <= band["bottom"] for r in rows), band["label"]
     flows = ARCH["flow"] + ARCH["devops"]["flow"]  # Thalam's own flows, then CI to CD's
     assert len({f["id"] for f in flows}) == len(flows)  # each is a link target on the page
     for flow in flows:
@@ -266,6 +274,18 @@ def test_a_graph_draws_every_node_and_edge_with_its_text_escaped() -> None:
     assert svg.count("<rect") == 2 and 'marker-end="url(#t-write)"' in svg
     assert "&lt;A&gt;" in svg and "calls &amp; returns" in svg and 'href="#x"' in svg
     assert 'id="t-data"' in svg  # arrowheads are this diagram's own
+
+
+def test_bands_sit_behind_the_boxes_with_their_names_on_the_left() -> None:
+    d = diagrams
+    nodes = [d.Node("a", "A", 0, 0), d.Node("b", "B", 0, 1)]
+    plain = d.graph(nodes, [], uid="p", aria="two boxes")
+    banded = d.graph(nodes, [], uid="b", aria="two layers",
+                     bands=[d.Band("Top <layer>", 0, 0), d.Band("Bottom", 1, 1)])
+    assert banded.count('class="band') == 2 and 'class="band alt"' in banded
+    assert "Top &lt;layer&gt;" in banded  # escaped like every other text
+    assert banded.index('class="band') < banded.index("<rect x=")  # drawn first, so behind
+    assert 'x="26.0"' in plain and f'x="{26 + d.BAND_GUTTER}.0"' in banded  # room for the names
 
 
 def test_a_sequence_numbers_its_steps() -> None:

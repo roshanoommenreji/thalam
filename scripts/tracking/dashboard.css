@@ -1,6 +1,8 @@
-/* Layout: a header holding the nine-beat phase cycle, tabs, then one view at a time. */
+/* Layout: a header holding the nine-beat phase cycle, tabs, then one view at a time.
+   It opens light (the head script sets data-theme); dark is the viewer's choice from the tab bar. */
 :root{
   --bg:#F4F5F8;--surface:#FFFFFF;--sunk:#ECEEF3;--ink:#161A24;--ink-2:#3B4253;--muted:#5E6678;--line:#DCDFE7;
+  --node-line:#A3AABA;--band:#EEF0F5;--band-alt:#F7F8FB;
   --brass:#8F6410;--brass-ink:#7A540B;--brass-soft:#F4E9CF;
   --good:#1F7A48;--good-soft:#DCEEE3;--good-mid:#7FBF98;--warn:#A8501A;--warn-soft:#F7E4D6;--bad:#B0322A;--bad-soft:#F6DCD9;
   --idle:#8E95A4;--idle-soft:#E4E7ED;
@@ -11,15 +13,17 @@
   --r:10px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0F121A;--surface:#161A24;--sunk:#1D2230;--ink:#E8EAF0;--ink-2:#C3C8D4;--muted:#9AA2B4;--line:#2A3142;
-  --brass:#D9A845;--brass-ink:#E5BA62;--brass-soft:#33291A;
-  --good:#4FC488;--good-soft:#163024;--good-mid:#2F7A55;--warn:#EE8F52;--warn-soft:#3A2416;--bad:#F06F63;--bad-soft:#3B1C1A;
-  --idle:#666E80;--idle-soft:#262C3A;color-scheme:dark}}
+  --bg:#12161F;--surface:#1A1F2B;--sunk:#232938;--ink:#F1F3F7;--ink-2:#D3D8E2;--muted:#AEB5C4;--line:#3A4256;
+  --node-line:#6E7891;--band:#1F2533;--band-alt:#171C27;
+  --brass:#E2B455;--brass-ink:#EEC56F;--brass-soft:#3A2F1B;
+  --good:#5ACF92;--good-soft:#173527;--good-mid:#3A8A62;--warn:#F29A60;--warn-soft:#3F2818;--bad:#F47C71;--bad-soft:#41201D;
+  --idle:#8A93A7;--idle-soft:#2B3242;color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0F121A;--surface:#161A24;--sunk:#1D2230;--ink:#E8EAF0;--ink-2:#C3C8D4;--muted:#9AA2B4;--line:#2A3142;
-  --brass:#D9A845;--brass-ink:#E5BA62;--brass-soft:#33291A;
-  --good:#4FC488;--good-soft:#163024;--good-mid:#2F7A55;--warn:#EE8F52;--warn-soft:#3A2416;--bad:#F06F63;--bad-soft:#3B1C1A;
-  --idle:#666E80;--idle-soft:#262C3A;color-scheme:dark}
+  --bg:#12161F;--surface:#1A1F2B;--sunk:#232938;--ink:#F1F3F7;--ink-2:#D3D8E2;--muted:#AEB5C4;--line:#3A4256;
+  --node-line:#6E7891;--band:#1F2533;--band-alt:#171C27;
+  --brass:#E2B455;--brass-ink:#EEC56F;--brass-soft:#3A2F1B;
+  --good:#5ACF92;--good-soft:#173527;--good-mid:#3A8A62;--warn:#F29A60;--warn-soft:#3F2818;--bad:#F47C71;--bad-soft:#41201D;
+  --idle:#8A93A7;--idle-soft:#2B3242;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);margin:0}
@@ -63,6 +67,9 @@ nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:v
 .tabs a{padding:12px 12px 10px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px;border-bottom:2px solid transparent;white-space:nowrap}
 .tabs a:hover{color:var(--ink)}
 .tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--brass)}
+.theme-toggle{margin:6px 0 6px auto;flex:none;font:600 12.5px/1 var(--body);color:var(--ink-2);background:var(--surface);border:1px solid var(--node-line);border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover{color:var(--ink);border-color:var(--ink-2)}
+.theme-toggle:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 main{padding-block:18px 40px}
 
 .pill{display:inline-flex;align-items:center;gap:6px;font:600 11.5px/1 var(--body);padding:4px 9px 4px 8px;border-radius:999px;white-space:nowrap;background:var(--idle-soft);color:var(--ink-2)}
@@ -194,10 +201,12 @@ svg.diagram .edge.control{stroke-dasharray:5 4}
 svg.diagram .edge.write{stroke:var(--brass);stroke-width:2}
 svg.diagram .ah{fill:var(--muted)}svg.diagram .ah.write{fill:var(--brass)}
 svg.diagram .ah.call{fill:var(--ink-2)}svg.diagram .ah.return{fill:var(--muted)}
-svg.diagram .elabel,svg.diagram .slabel{font-size:11px;fill:var(--ink-2);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
-svg.diagram .node rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
-svg.diagram .node .nlabel{font-size:12.5px;font-weight:600;fill:var(--ink)}
-svg.diagram .node .nsub{font-size:10.5px;fill:var(--muted);font-family:var(--mono)}
+svg.diagram .elabel,svg.diagram .slabel{font-size:12px;font-weight:500;fill:var(--ink-2);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+svg.diagram .band{fill:var(--band)}svg.diagram .band.alt{fill:var(--band-alt)}
+svg.diagram .blabel{font:600 11.5px var(--body);letter-spacing:.06em;text-transform:uppercase;fill:var(--muted)}
+svg.diagram .node rect{fill:var(--surface);stroke:var(--node-line);stroke-width:1.5}
+svg.diagram .node .nlabel{font-size:13.5px;font-weight:600;fill:var(--ink)}
+svg.diagram .node .nsub{font-size:11px;fill:var(--muted);font-family:var(--mono)}
 svg.diagram .node.built rect,svg.diagram .node.live rect{stroke:var(--good);stroke-width:2}
 svg.diagram .node.now rect{stroke:var(--brass);stroke-width:2;fill:var(--brass-soft)}
 svg.diagram .node.planned rect{stroke:var(--idle);stroke-dasharray:5 4}
@@ -228,6 +237,8 @@ svg.seq .step.self{stroke:var(--muted)}
 .key-box.up{border:2px solid var(--warn);background:var(--warn-soft)}.key-box.unknown{border:1.5px dotted var(--idle)}
 .key-badge{width:16px;height:16px;border-radius:50%;background:var(--ink-2);color:var(--surface);font:700 10px/16px var(--mono);text-align:center;display:inline-block}
 h3.sect{margin:22px 0 12px;font-size:18px}
+.layers{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:14px;max-width:95ch}
+.layers strong{font-family:var(--display)}
 
 /* Cards: one per part, with what flows in and out. */
 .ncards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:16px}
