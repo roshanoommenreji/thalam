@@ -33,20 +33,23 @@ Sibling of [Kaval](https://github.com/roshanoommenreji/kaval), and built the sam
 3. **Guardrails are layers, not a library.** Identity, input screening, untrusted-text handling,
    read-only tools, schema-checked output, policy and evals each stop a different failure.
 
-## How it will be built
+## How it is being built
 
-| Part | What it does | Can it change things? |
-|---|---|---|
-| `collector` | Reads Jira, Git, CI/CD, Prometheus (later Kaval); writes events | No |
-| `agent` | LangGraph graphs: chat, readiness, notes, post-release watch; writes proposals | **No** |
-| `guard` | Input and output guardrails, shared by every graph | No |
-| `policy/` | Rego: `auto` / `ask` / `never`, freeze windows, dependency rules | Decides only |
-| `gateway` | FastAPI: chat API (streaming), Slack, webhooks, iCal feed, login | Records decisions only |
-| `executor` | Jira, ServiceNow, Confluence, calendar, Slack announcements | **The only part that can** |
-| `web` | The chat app | No |
-| Postgres + pgvector | Releases, graph, checks, proposals, decisions, outcomes, LangGraph checkpoints, notes index | Append-only |
-| Langfuse | LLM traces, prompt versions, eval scores | No |
-| Microsoft Foundry | Claude (hosted model, behind the router); Foundry IQ knowledge base for policies and runbooks (Phase 2) | No |
+Phase 1 is built: a collector that reads a folder of files, Postgres, and the graph queries behind
+`make ask`. The rest is the design, and each part arrives in its phase ([ROADMAP](ROADMAP.md)).
+
+| Part | What it does | Can it change things? | State |
+|---|---|---|---|
+| `collector` | Reads Jira, Git, CI/CD, Prometheus (later Kaval); writes events | No | Phase 1 reads a company folder of files: built |
+| `agent` | LangGraph graphs: chat, readiness, notes, post-release watch; writes proposals | **No** | Phase 2: planned |
+| `guard` | Input and output guardrails, shared by every graph | No | Phase 2: planned |
+| `policy/` | Rego: `auto` / `ask` / `never`, freeze windows, dependency rules | Decides only | Phase 3: planned |
+| `gateway` | FastAPI: chat API (streaming), Slack, webhooks, iCal feed, login | Records decisions only | planned |
+| `executor` | Jira, ServiceNow, Confluence, calendar, Slack announcements | **The only part that can** | Phase 3: planned |
+| `web` | The chat app | No | planned |
+| Postgres + pgvector | Phase 1: components, dependencies, releases with their needs and events, Jira items, calendar windows. Later: checks, proposals, decisions, outcomes, LangGraph checkpoints, notes index | Release history is written once, enforced by grants | Phase 1: seven tables, built |
+| Langfuse | LLM traces, prompt versions, eval scores | No | Phase 2: planned |
+| Microsoft Foundry | Claude (hosted model, behind the router); Foundry IQ knowledge base for policies and runbooks (Phase 2) | No | the deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 
 Stack and conventions: [ADR-0002](docs/adr/0002-inherit-kavals-stack-and-conventions.md); the cloud
 is Azure and the hosted model is Claude on Microsoft Foundry
@@ -58,20 +61,26 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 — Foundations, started 2026-11-18 |
+| **Phase** | 1 — The release graph, local ([SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md), [ADR-0015](docs/adr/0015-phase-1-shape.md)): built, waiting for [Lab 01](docs/labs/01-release-graph.md) to be run. Phase 0 (foundations, started 2026-11-18) still has an open item ([ROADMAP](ROADMAP.md)) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
-| **Running cost** | $0 — nothing provisioned |
+| **Running cost** | ₹0 for Phase 1: it runs on the laptop. The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 
 ## Repository map
 
+What exists today. A phase creates its own folders when it builds them.
+
 | Path | What lives there |
 |---|---|
-| `services/` | `collector`, `agent`, `guard`, `gateway`, `executor`, `shared` (Python packages) |
-| `web/` | The chat UI (once D-5 is decided) |
-| `policy/` | Rego rules and their tests |
-| `evals/` | Golden release scenarios, injection set, scoring |
-| `migrations/` | Alembic |
-| `infra/` | Terraform modules and environments |
-| `deploy/` | Helm chart, environments, GitOps |
+| `services/collector/` | `thalam_collector`: reads the company folder, checks every file, loads Postgres (`make load`) |
+| `services/shared/` | `thalam_shared`: the table models, one engine per database role, the graph queries, the graph reader and `make ask` |
+| `migrations/` | Alembic: migration 0001, the seven release-graph tables |
+| `evals/company/` | The fixture company (SPEC-002): a Backstage catalog, release manifests, Jira-shaped files and a calendar |
+| `infra/` | Terraform modules and environments: the Azure cost guardrails |
 | `scripts/` | `dev/`, `ops/`, `tracking/` |
-| `docs/` | ADRs, specs (AI-DLC, [ADR-0010](docs/adr/0010-ai-dlc-spec-driven-workflow.md)), labs, runbooks, journal, architecture, cost, learn |
+| `docs/` | ADRs, specs (AI-DLC, [ADR-0010](docs/adr/0010-ai-dlc-spec-driven-workflow.md)), labs, runbooks, journal, architecture, cost |
+| `blueprint/` | The Melam method's record of this repository: the as-is architecture, frozen contracts K1–K11, change records and work packages |
+| `.github/` | CI and CodeQL workflows, Dependabot, the ruleset for `main` |
+| top level | `compose.yaml` (Postgres, `make db-up`), `Makefile` (`make help`), `alembic.ini`, `pyproject.toml` with `uv.lock`, `.env.example`, `melam.toml` |
+
+Planned, not created yet: more packages under `services/` (agent, guard, gateway, executor), `web/`,
+`policy/`, `deploy/`, and in `evals/` the golden questions and the injection set (Phase 2).

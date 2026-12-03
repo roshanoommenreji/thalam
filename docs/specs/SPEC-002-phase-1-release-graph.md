@@ -5,10 +5,11 @@
 - **Approved by / date:** Roshan, 2026-11-23
 - **Amended for the lower-version-first rule:** 2026-11-28, approved by Roshan. R11 gains the rule that a lower in-flight version of a component ships before a higher one: with only needs, a hotfix `payments-api 1.9.1` that needs something in flight was listed after a `payments-api 1.10.0` that needs nothing, so prod went backwards. A loop the rule closes is an error like any other. R10's loop error names the releases in the loop, not the components
 - **Amended so a component can leave the catalog:** 2026-11-30, approved by Roshan. A component that leaves the catalog is retired and keeps its releases, their needs and events, and the history check protects only components still in the catalog (R4, R6, R8): the first rule made a component with any release impossible to retire, because its manifest could not exist once the component was gone. One guard keeps it coherent: a component can leave only when none of its releases is in flight, since no manifest can cancel a release of a component that is no longer in the catalog
+- **Phase 1 docs:** 2026-12-03 (THL-39). [ADR-0015](../adr/0015-phase-1-shape.md) records the decisions below (questions 1–7) and the rulings after them. [Lab 01](../labs/01-release-graph.md) is the live proof of R1, R3 and R15. It is written and has not been run, so this spec stays Approved until its evidence is recorded, and then becomes Built
 
 > `CLAUDE.md` wins over anything written here. Drafted through `superpowers:brainstorming` on
 > 2026-11-23 ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)). The decisions below
-> (questions 1–6) go into ADR-0015, "Phase 1 shape", written in Construction.
+> (questions 1–7) are recorded in [ADR-0015](../adr/0015-phase-1-shape.md), "Phase 1 shape".
 
 ## Intent
 
@@ -37,8 +38,9 @@ same walk.
 
 - **Cost: ₹0.** Local Docker only. Postgres uses about 200 MB of the laptop's RAM (the laptop has
   15.7 GB, and Docker gets about 7.6 GB of it).
-- **Volume:** 8 components, 4 teams, about 25 releases, 60 events and 80 Jira issues. A query reads
-  the whole graph into memory once, which stays fine into the thousands of components.
+- **Volume:** 8 components, 4 teams, 17 releases, 9 needs, 81 events, 14 Jira issues and 11
+  dependencies, as built (Inception estimated about 25 releases, 60 events and 80 Jira issues). A
+  query reads the whole graph into memory once, which stays fine into the thousands of components.
 - **Latency:** an answer in under a second on the laptop.
 - **Data:** fixture data only, with fake names and `xxxx` hosts (CLAUDE.md rule 6). Jira's REST
   responses carry `self` URLs, so the Jira-shaped files use `https://xxxx.atlassian.net`.
@@ -115,6 +117,11 @@ and its evidence recorded (R15); then this spec set to Built. Docs follow: ADR-0
 ROADMAP Phases 1 and 2 (Ollama and Langfuse move; the data-model list split by phase); `overview.md`
 (`dependency` loses its version range, `release_need` and `release_event` added) and
 `architecture.toml`; the dashboard rebuilt and republished; the journal; `vault/projects/thalam.md`.
+
+**Where the docs stand (2026-12-03).** Written: ADR-0015, Lab 01 (not run), ROADMAP Phase 1's five
+items ticked, `overview.md`, the README and the journal. `architecture.toml` and the dashboard came
+with THL-40. Still to do: Lab 01's run and its evidence, then this spec set to Built with its
+"Measured" section filled in, and ROADMAP Phase 1 set to done.
 
 ## Measured (filled in at the end)
 
