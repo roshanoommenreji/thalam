@@ -6,8 +6,10 @@
 > UNCONFIRMED that any real catalog exists: the fixture folder `evals/company/` is not in the repo
 > yet. Proof: `services/collector/tests/test_catalog.py`, `test_files.py`, `test_text.py`.
 
-Input: every `*.yaml` file directly in `<company>/catalog/` (not subfolders; `.yml` is refused with a
-problem; other extensions are ignored). A file is at most 1 MiB, valid UTF-8, read with
+Input: every `*.yaml` file directly in `<company>/catalog/` (`.yml` is refused with a problem; other
+extensions are ignored). A subfolder of `catalog/` is a problem, not skipped, and so is a file with
+no document in it (empty, or comments only), because a component that silently drops out of the
+catalog is retired by the next load (ACR-003). A file is at most 1 MiB, valid UTF-8, read with
 `yaml.safe_load_all`, with a repeated mapping key refused at any depth.
 
 | Kind | Required | Notes |

@@ -20,7 +20,8 @@ component: cart-api            # must be a Component in the catalog
 releases:
   - version: 2.3.0             # X.Y.Z; write it as text if YAML would read it as a number
     window: [2026-12-01, 2026-12-03]     # two unquoted ISO dates, end >= start, years 2000-2100
-    needs: {pricing-svc: ">=1.8.0"}      # upstream component -> range; operators >=, >, <=, <, ==, != only
+    needs: {pricing-svc: ">=1.8.0"}      # upstream component -> range; operators >=, >, <=, <, ==, != only;
+                                         # stored in canonical spelling (">= 2.0.0,<3" -> "<3,>=2.0.0", ACR-003)
     events:                              # one string each, strictly later than the one before
       - planned 2026-11-10T10:00:00+05:30
       - scoped 2026-11-12T09:30:00+05:30

@@ -29,7 +29,8 @@ class GraphError(Exception); class UnknownName(LookupError)
    `ValueError` for: a need range that does not parse, a version that is not `X.Y.Z`, a component
    depending on itself, or two releases with one label. Versions are stored `X.Y.Z` (`1.0` becomes `1.0.0`).
 2. Versions: ASCII digits only, at most 9 digits a part; ranges use only `>=, >, <=, <, ==, !=`
-   (no epochs, pre-releases or local versions).
+   (no epochs, pre-releases or local versions). A range is stored, compared and shown in
+   `packaging`'s canonical spelling, so a multi-part range may read reordered (ACR-003).
 3. `must_ship_before`: a need that `prod_version` satisfies is **satisfied**; otherwise the lowest
    in-flight release that satisfies it becomes a **step** and its own needs are followed; a need
    nothing satisfies, or one on a retired component, is a **blocker** with a reason that names the

@@ -36,14 +36,20 @@ Records: `ReleaseRecord(component, version, needs, events, file, jira_version_id
 
 1. Reading never touches a database or the network. Only stdlib, PyYAML and Pydantic.
 2. Untrusted text goes through `flatten` before it is stored or shown (CLAUDE.md rule 4).
-3. **The loader (ACR-001; SPEC-002-R4/R6/R7).** `thalam_collector.load.load(session, company, *, now) -> Report`
-   writes a `Company` into Postgres inside the caller's transaction as `thalam_loader`. `Report`
-   holds `added` (rows per table), `retired` (component names) and `warnings`: counts and names
-   only, never free text. Every check runs before the first write, and any problem raises
-   `LoadError` with nothing written. `python -m thalam_collector load <folder>` (`make load`) exits
-   0 loaded, 1 a problem or Postgres unreachable, 2 a missing setting, and prints only counts,
-   names and warnings: never a URL, a password or free text from a file (a database error prints
-   its class and SQLSTATE).
+3. **The loader (ACR-001, ACR-003; SPEC-002-R4/R6/R7).** `thalam_collector.load.load(session, company, *, now) -> Report`
+   writes a `Company` into Postgres inside the caller's transaction as `thalam_loader`; a naive
+   `now` raises `ValueError`. `Report` holds `added`, `updated`, `removed` (rows per table),
+   `retired`, `revived` (component names) and `warnings`: counts and names only, never free text.
+   Every check runs before the first write, and any problem raises `LoadError` with nothing
+   written. History: a component that leaves the catalog is retired and keeps its releases, needs
+   and events; the history check covers components still in the catalog; a back-dated event and a
+   case-only rename are refused. Loads queue behind an advisory lock and compare instants in UTC.
+   `python -m thalam_collector load <folder>` (`make load`) exits 0 loaded, 1 problems in the files,
+   2 usage, a missing folder or a missing setting, 3 Postgres unreachable or refused, or any other
+   database error (note: `make ask` uses 3 for "answered with blockers", K8 rule 6; Roshan kept the
+   two apart on 2026-12-03). It prints only counts, names and warnings, at most 50 problems then
+   `and N more`: never a URL, a password or free text from a file. A database error prints
+   `load failed: <driver class>, SQLSTATE <s>`.
 
 ## Change rule
 
