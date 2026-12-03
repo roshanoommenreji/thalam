@@ -19,6 +19,7 @@
 | `migrate` | `alembic upgrade head` as the owner | `db-up` | in Python |
 | `db-roles` | `scripts/ops/db_roles.py` (K2), after every `migrate` | `migrate` | in Python |
 | `load` | `uv run python -m thalam_collector load evals/company`: loads the company folder as `thalam_loader` in one transaction; on any problem it writes nothing. Output is counts, names and warnings only (K7) | `db-roles` | in Python |
+| `ask` | `uv run python -m thalam_shared.ask $Q`, e.g. `make ask Q="before cart-api 2.3"`: answers from Postgres as `thalam_reader` at REPEATABLE READ (K8 rule 6). `Q` reaches the recipe as an environment variable and is only split into words; an empty `Q` prints usage and exits 2 | `load` | in Python |
 | `guardrails-plan` | `tf.py plan`: changes nothing | az login, `.env` | in Python |
 | `guardrails-apply` | `tf.py apply`: **creates Azure resources, Roshan's go** | a saved plan | in Python |
 | `foundry-up` | `foundry_park.py up`: creates the Claude deployment only if every guardrail holds | | in Python |
@@ -36,11 +37,9 @@
 3. `.claude/settings.json` also allows and asks for targets the Makefile does not have
    (`up`, `down`, `nuke`, `lab-up`): stale, see the drift report.
 
-## Planned, not live (so not frozen)
-
-`ask Q="..."` (SPEC-002 Task 11), with exit codes 0, 3 (answered with blockers), 2 (bad input) and
-1 (Postgres unreachable). It becomes part of this contract when it merges. (`load` joined with
-ACR-001.)
+Nothing is planned any more: `load` joined with ACR-001 and `ask` with ACR-002. `make` turns any
+recipe failure into its own exit 2, so a script's exit code (such as `ask`'s 3) is read from the
+direct command, not from `make`.
 
 ## Change rule
 

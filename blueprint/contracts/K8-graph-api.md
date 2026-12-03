@@ -40,7 +40,17 @@ class GraphError(Exception); class UnknownName(LookupError)
    components), starting from the smallest label. Ties order by component, then lowest version first
    (numerically, not as text).
 5. Two graphs built from the same facts in any order compare equal.
-6. Not built yet: `graph_read.load_graph` (Task 10) and `ask` (Task 11). They are not in this contract.
+6. **The readers of the graph (ACR-002; SPEC-002-R8, R12).**
+   `thalam_shared.graph_read.load_graph(session) -> Graph` reads the six tables a Graph needs
+   (not `release_item`) in the caller's transaction and builds it with `make_graph` and
+   `lifecycle.current`. It never fetches free text (`description`, `summary`) and never commits or
+   closes the transaction; the caller picks the role and the isolation level.
+   `python -m thalam_shared.ask before <component> <version> | upstream <component> |
+   downstream <component> | order` (`make ask`) reads as `thalam_reader` at REPEATABLE READ and
+   answers with the functions above, no model. Exit codes: 0 answered; 3 answered with blockers,
+   or the needs form a loop; 2 an unknown name, bad input or a missing setting; 1 Postgres
+   unreachable, or the graph it holds cannot be read. It prints only names, versions, ranges,
+   states and dates; typed input that is echoed goes through `repr()`.
 
 ## Change rule
 
