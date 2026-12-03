@@ -3,12 +3,14 @@
 Checks every file first; on any problem it prints them (file, field, message; at most 50) and
 writes nothing. Then it loads as thalam_loader, in one transaction.
 
-Exit codes:
+Exit codes, as live contract K7 rule 3 freezes them:
   0  loaded, or nothing was new
-  1  the files have problems; nothing was written
+  1  the load did not happen, and stderr says why:
+     - the files have problems; nothing was written
+     - Postgres is unreachable or refused the login (`make ask` exits 1 for this too)
+     - the database failed the load (a load that did not finish is rolled back; a connection
+       that drops during COMMIT leaves the outcome unknown)
   2  a usage error, a folder that is not there, or a setting missing from .env
-  3  Postgres is unreachable or refused, or the database failed the load (a load that did not
-     finish is rolled back; a connection that drops during COMMIT leaves the outcome unknown)
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ from thalam_collector.text import flatten, shown
 EXIT_LOADED = 0
 EXIT_PROBLEMS = 1
 EXIT_USAGE = 2
-EXIT_DATABASE = 3
+EXIT_DATABASE = 1  # K7 groups it with a problem; 3 is `make ask`'s "answered, with blockers"
 MAX_PROBLEMS = 50  # a bad manifest can make thousands; the first 50 say what to fix
 UNREACHABLE = ("Postgres is not reachable as thalam_loader: run `make db-up`, `make migrate` and "
                "`make db-roles`")

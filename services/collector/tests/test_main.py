@@ -135,7 +135,13 @@ def test_a_missing_setting_exits_2(monkeypatch: pytest.MonkeyPatch, run: Run) ->
     assert err.strip() == "set THALAM_LOADER_PASSWORD in .env (see .env.example)"
 
 
-def test_an_unreachable_database_exits_3_with_the_hint(monkeypatch: pytest.MonkeyPatch,
+def test_the_exit_codes_are_the_ones_contract_k7_freezes() -> None:
+    # K7 rule 3: 0 loaded, 1 a problem or Postgres unreachable, 2 a missing setting. `make ask`
+    # also exits 1 when Postgres is unreachable, and keeps 3 for "answered, with blockers".
+    assert (cli.EXIT_LOADED, cli.EXIT_PROBLEMS, cli.EXIT_USAGE, cli.EXIT_DATABASE) == (0, 1, 2, 1)
+
+
+def test_an_unreachable_database_exits_1_with_the_hint(monkeypatch: pytest.MonkeyPatch,
                                                        run: Run) -> None:
     _read_returns(monkeypatch)
 
@@ -155,7 +161,7 @@ def test_a_refused_login_is_unreachable_too(monkeypatch: pytest.MonkeyPatch, run
     _load_raises(monkeypatch, OperationalError(
         "SELECT 1", {}, psycopg.errors.InvalidPassword("password authentication failed")))
     code, _, err = run()
-    assert code == 3 and "Postgres is not reachable as thalam_loader" in err
+    assert code == 1 and "Postgres is not reachable as thalam_loader" in err
 
 
 def test_insufficient_privilege_points_at_db_roles(monkeypatch: pytest.MonkeyPatch, run: Run,
@@ -177,7 +183,7 @@ def test_a_unique_violation_gives_its_class_and_state_only(monkeypatch: pytest.M
     _load_raises(monkeypatch, ProgrammingError(
         "INSERT INTO component", {}, psycopg.errors.UniqueViolation("duplicate key (api)")))
     code, _, err = run()
-    assert code == 3
+    assert code == 1
     assert err.strip() == "load failed: UniqueViolation, SQLSTATE 23505"
 
 
@@ -187,7 +193,7 @@ def test_a_deadlock_is_not_called_unreachable(monkeypatch: pytest.MonkeyPatch, r
     _load_raises(monkeypatch, OperationalError(
         "SELECT 1", {}, psycopg.errors.DeadlockDetected("deadlock detected")))
     code, _, err = run()
-    assert code == 3
+    assert code == 1
     assert err.strip() == "load failed: DeadlockDetected, SQLSTATE 40P01"
 
 
