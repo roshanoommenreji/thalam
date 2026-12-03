@@ -45,6 +45,74 @@ same one Kaval pins. The graph walk uses stdlib `graphlib`.
 - **Not run yet:** the Makefile, `compose.yaml` and `ci.yml` changes, `test_compose.py`, and Lab
   01 on Roshan's laptop. Construction proves them.
 
+## As built (2026-12-03)
+
+The code blocks below are the plan as approved on 2026-11-23, and they are kept as written. The
+code on `main` differs from them in the places listed here, and where they disagree, the code
+wins. Each line names the PR that changed it. The journal entries from 2026-11-23 to 2026-11-30
+give the reasons.
+
+- **Task 1 (#16):** `env.py` reads `.env` as the repo's two other parsers do: a quoted value with a
+  comment after it, an `export ` prefix, and a file saved with a BOM.
+- **Task 2 (#17):** the compose health check uses TCP (`pg_isready -h 127.0.0.1`), not the socket,
+  because a fresh volume's init server listens on the socket only.
+- **Task 3 (#18):** `release_event` is unique on `(release_id, at)`, not `(release_id, kind, at)`.
+  The engines set `hide_parameters=True`. A test compares every CHECK constraint with the models.
+  The test guard compares the migration version with the head. `.env.example` and CI say
+  `127.0.0.1`, not `localhost`.
+- **Task 4 (#19):** `db_roles.py` sends a SCRAM verifier computed on the client, never the
+  password. `thalam_reader` logs in with `default_transaction_read_only = on`. PUBLIC loses
+  CONNECT and TEMP. The loader may UPDATE only five `component` columns, so it cannot rename one.
+  An advisory lock queues two runs.
+- **Task 5 (#20):** needs and windows sort on every field; ties go by component, then lowest
+  version; the loop message reads "comes after" and starts from the smallest label; a range takes
+  plain release numbers only, with no epoch, pre-release or local part. A blocker's reason names
+  the range and what prod runs: `no release satisfies >=3.0.0 (prod runs 2.5.0)`, not
+  `no release satisfies it`.
+- **Task 5 (#25):** the lower-version-first rule (R11, 2026-11-28). A lower in-flight version of a
+  component ships first, and a loop the rule closes is a `GraphError` that prints the rule's
+  arrows as `⇒`.
+- **Task 6 (#21):** the catalog reader uses the hardened `files.read_yaml` (a size cap, encoding,
+  nesting, and a catch-all). Names compare ignoring case. A document with no `kind`, an empty
+  catalog, a `.yml` file and a namespace other than `default` are problems. Descriptions are
+  flattened as well as capped.
+- **Task 7 (#24):** manifests, the calendar and the Jira files use `files.read_yaml` and
+  `files.read_json`. A Jira issue listed twice, a repeated key and a year outside 2000 to 2100 are
+  problems. Jira ids must be numeric. `graph.py` takes at most nine digits a number. Invisible
+  characters are flattened. One summary problem stands for the checks that a cause elsewhere held
+  back.
+- **Task 8 (#32, replaced by #39):** the loader on `main` is the hardened one from #37, ported as
+  #39:
+  - a component that leaves the catalog is retired and keeps its history, and it may leave only
+    with no release in flight (spec amended 2026-11-30);
+  - a back-dated event is refused;
+  - loads queue behind an advisory lock, and history compares in UTC;
+  - writes are set-based, about 24 statements for a first load;
+  - a case-only rename is refused;
+  - a subfolder of `catalog/`, or an empty catalog file, is a problem;
+  - ranges are stored in one canonical spelling;
+  - `python -m thalam_collector load` exits 0 loaded, 1 problems in the files, 2 usage, a missing
+    folder or a missing setting, and 3 for any database error, and prints at most 50 problems.
+- **Task 9 (#30):** built by the Melam adopt pilot, not from these blocks. The fixture files match
+  the plan exactly. The test expects Task 5's new blocker text and #25's order, and checks more.
+- **Task 10 (#35):** built by the pilot. `load_graph` selects columns of `component` and
+  `dependency`, so it never fetches a description, and never reads `release_item`.
+- **Task 11 (#36):** built by the pilot. `ask` exits 1 on any SQLAlchemy error, and on a graph
+  that `make_graph` refuses (`the graph in Postgres cannot be read ...`). `make ask` passes `Q` as
+  an environment variable under `set -f`, so the shell only splits it into words.
+- **Contracts (#33, #38, #41):** Phase 1's live contracts K1 to K11 are frozen in `blueprint/`, now
+  at ARCH-2.0. ACR-003 keeps the two commands' exit codes apart: for `load`, 3 is a database
+  error; for `ask`, 3 is an answer with blockers.
+- **Task 12 (THL-39):** Lab 01 is written from real runs, not from Step 1's text:
+  - §4 shows `25006` and then `42501`, not `42501` alone. A real login as `thalam_reader` is
+    read-only, so a plain INSERT never reaches the grant. A second INSERT after
+    `SET TRANSACTION READ WRITE` shows the grant's refusal.
+  - §3 and §5 show the command line that `make` echoes before each output.
+  - §6's blocker answer also lists two steps and the satisfied needs, and ends with the new reason.
+  - §8 gives both commands' exit codes and the real messages.
+  - The spec's amendment line reads "Amended to match what was built", and it also corrects R3,
+    R4, R5, R7, R8, R10 and R15.
+
 ---
 
 ## Before you start (read once)

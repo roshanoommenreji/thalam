@@ -58,7 +58,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 — Foundations, started 2026-11-18 |
+| **Phase** | 1 — The release graph, local ([SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md)), built and waiting for [Lab 01](docs/labs/01-release-graph.md)'s live run. Phase 0 started 2026-11-18 |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
 | **Running cost** | $0 — nothing provisioned |
 
@@ -69,7 +69,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 | `services/` | `collector`, `agent`, `guard`, `gateway`, `executor`, `shared` (Python packages) |
 | `web/` | The chat UI (once D-5 is decided) |
 | `policy/` | Rego rules and their tests |
-| `evals/` | Golden release scenarios, injection set, scoring |
+| `evals/` | Golden release scenarios, injection set, scoring; the fixture company (`evals/company/`, SPEC-002) |
 | `migrations/` | Alembic |
 | `infra/` | Terraform modules and environments |
 | `deploy/` | Helm chart, environments, GitOps |

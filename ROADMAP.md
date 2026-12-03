@@ -55,18 +55,25 @@ deployment parked and `make azure-sweep` clean.
 
 ## Phase 1 — The release graph, local · `[~]`
 
-[SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md) (THL-27); its shape is ADR-0015.
+[SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md) (THL-27); its shape is
+[ADR-0015](docs/adr/0015-phase-1-shape.md). The live run is [Lab 01](docs/labs/01-release-graph.md).
 
-- [ ] Data model: `component`, `dependency`, `release`, `release_need`, `release_event`,
+- [x] Data model: `component`, `dependency`, `release`, `release_need`, `release_event`,
       `release_item`, `calendar_window`. Releases, needs and events are written once, and the
-      database's grants enforce it
-- [ ] Components and dependencies loaded from Backstage `catalog-info.yaml` files
-- [ ] **A fixture company**: 8 services across 4 teams with a real dependency web
-      (`web-shop → cart-api → pricing-svc → ledger-svc`), synthetic Jira data (`evals/company/`)
-- [ ] Compose stack: Postgres + pgvector only. Ollama and Langfuse move to Phase 2, their first user
-- [ ] Dependency queries: upstream / downstream / release order / what must ship first, and `make ask`
+      database's grants enforce it (THL-30, THL-31, 2026-11-27)
+- [x] Components and dependencies loaded from Backstage-format catalog files (`catalog/*.yaml`);
+      a component that leaves the catalog is retired and keeps its history (THL-33, THL-35,
+      2026-11-28 to 2026-12-03)
+- [x] **A fixture company**: 8 services across 4 teams with a real dependency web
+      (`web-shop → cart-api → pricing-svc → ledger-svc`), synthetic Jira data (`evals/company/`,
+      THL-36, 2026-11-30)
+- [x] Compose stack: Postgres + pgvector only. Ollama and Langfuse move to Phase 2, their first user
+      (THL-29, 2026-11-23)
+- [x] Dependency queries: upstream / downstream / release order / what must ship first, and `make ask`
+      (THL-32, THL-37, THL-38, 2026-11-28 to 2026-11-30)
 
-**Exit gate:** "what must ship before `cart-api 2.3`?" answered from the database, no model.
+**Exit gate:** "what must ship before `cart-api 2.3`?" answered from the database, no model. The
+phase stays `[~]` until Lab 01's evidence is recorded.
 
 ## Phase 2 — Read-only chat agent · `[ ]`
 

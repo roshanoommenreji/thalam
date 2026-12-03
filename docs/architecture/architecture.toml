@@ -116,7 +116,7 @@ col = 3
 row = 1
 access = "read-only clients only"
 code = "`services/collector/thalam_collector/` (Phase 1 reads a company folder; see Phase 1, as built)"
-definition = "Pulls from every source on a schedule and writes what it found into the release graph as events. It holds no write credential to any outside system."
+definition = "Pulls from every source on a schedule and writes what it found into the release graph as events. It holds no write credential to any outside system. In Phase 1 it reads files: the Backstage catalog, release manifests, Jira-shaped JSON and a calendar."
 inputs = ["Every source above, read-only"]
 outputs = ["Rows in the release graph: components, dependencies, releases, release items"]
 
@@ -130,7 +130,7 @@ col = 3
 row = 2
 access = "Thalam's own database"
 code = "`services/shared/thalam_shared/models.py`, `migrations/`, `services/shared/thalam_shared/graph.py`"
-definition = "The system of record: components, dependencies, releases, calendar windows, checks, proposals and the audit trail, append-only like Kaval's. LangGraph's checkpoints live here too."
+definition = "The system of record: components, dependencies, releases with their needs and events (written once, enforced by grants), Jira items and calendar windows. Later phases add checks, proposals, the audit trail and LangGraph's checkpoints."
 inputs = ["Collector events", "Check results", "Proposals, decisions, executions, outcomes"]
 outputs = ["Answers to dependency questions (upstream, downstream, release order by topological sort)"]
 
@@ -595,7 +595,7 @@ col = 0
 row = 0
 code = "`evals/company/catalog/` (the fixture company)"
 access = "read by the reader; never written"
-definition = "Backstage-style catalog files: each team (`Group`) and each service (`Component`) with its owner, type, lifecycle and the components it `dependsOn`. A repeated key, an unknown owner or an unknown dependency is a problem (live contract K5)."
+definition = "Backstage-style catalog files: each team (`Group`) and each service (`Component`) with its owner, type, lifecycle and the components it `dependsOn`. A repeated key, an unknown owner, an unknown dependency, an empty file or a subfolder is a problem (live contract K5)."
 inputs = ["Written by each team"]
 outputs = ["Groups, components and their dependencies"]
 
@@ -666,7 +666,7 @@ row = 1.5
 code = "`services/collector/thalam_collector/load.py`, `__main__.py`"
 command = "`make load` (loads `evals/company`)"
 access = "`thalam_loader`"
-definition = "Writes the records into Postgres in one transaction. Mirror tables are made to match the files, and a component that leaves the catalog is retired, never deleted. Release history only gains rows: if the database holds something the files no longer do, the load stops before its first write. A problem anywhere writes nothing, and loading the same files twice adds nothing."
+definition = "Writes the records into Postgres in one transaction. Mirror tables are made to match the files, and a component that leaves the catalog is retired, never deleted. Release history only gains rows: if the database holds something the files no longer do, or a new event is dated at or before the latest stored one, the load stops before its first write. A problem anywhere writes nothing, and loading the same files twice adds nothing. Exit codes: 0 loaded, 1 problems in the files, 2 usage, a missing folder or a missing setting, 3 a database error."
 inputs = ["Company records from the reader"]
 outputs = ["Inserts and updates on the mirror tables", "Inserts on the written-once tables", "What changed, or the problems, printed"]
 
@@ -681,7 +681,7 @@ row = 3.3
 code = "`migrations/`, `scripts/ops/db-roles.sql`, `scripts/ops/db_roles.py`"
 command = "`make migrate`, then `make db-roles`"
 access = "the owner (`POSTGRES_USER`)"
-definition = "Alembic creates the tables as the owner. `db_roles.py` then gives the two login roles exactly what live contract K2 lists: `thalam_loader` may write, `thalam_reader` may only read, and neither is a superuser. A new table fails a test until someone decides its grants."
+definition = "Alembic creates the tables as the owner. `db_roles.py` then gives the two login roles exactly what live contract K2 lists: `thalam_loader` may write, `thalam_reader` may only read and logs in read-only, and neither is a superuser. A new table fails a test until someone decides its grants."
 inputs = ["The models in `thalam_shared.models`"]
 outputs = ["Tables, and the grants on them"]
 
@@ -752,7 +752,7 @@ row = 1.5
 code = "`services/shared/thalam_shared/ask.py`"
 command = "`make ask Q=\"before cart-api 2.3\"`, also `upstream`, `downstream` and `order`"
 access = "`thalam_reader`"
-definition = "The release graph from the command line. It prints only names, versions, ranges, states and dates, and calls no model. Exit codes: 0 answered, 3 answered with blockers or a loop, 2 a bad name or input, 1 Postgres unreachable."
+definition = "The release graph from the command line. It prints only names, versions, ranges, states and dates, and calls no model. Exit codes: 0 answered, 3 answered with blockers or a loop, 2 a bad name, bad input or a missing setting, 1 Postgres unreachable or a graph it cannot read. They differ from the loader's on purpose (ACR-003)."
 inputs = ["A question"]
 outputs = ["An answer on the screen, and an exit code"]
 
@@ -862,6 +862,20 @@ steps = [
   { from = "claude", to = "agent", kind = "return", label = "draft answer", note = "Billed per token on Thalam's Azure bill." },
   { from = "agent", to = "guard", kind = "call", label = "check answer", note = "Layer 6: schema validation, a secret and personal-data scan, and a grounding check that each claim cites a source." },
   { from = "guard", to = "people", kind = "return", label = "escaped answer", note = "Back through the gateway, escaped for HTML. The whole exchange is traced to Langfuse with its token cost." },
+]
+
+[[flow]]
+id = "flow-before"
+title = "What must ship before a release"
+phase = 1
+trigger = "A release manager runs make ask Q=\"before cart-api 2.3\"."
+outcome = "The releases to ship first, upstream first, with what prod already satisfies and what nothing can. No model was called and nothing was written. Lab 01 runs it end to end."
+lanes = [["catalog", "Catalog files"], ["collector", "Collector"], ["graph", "Release graph"], ["people", "Release manager"]]
+steps = [
+  { from = "collector", to = "catalog", kind = "call", label = "read, check", note = "make load reads the Backstage catalog, the release manifests, the Jira-shaped files and the calendar, and checks them all first. One problem anywhere and nothing is written (exit 1)." },
+  { from = "collector", to = "graph", kind = "write", label = "mirror, append", note = "As thalam_loader, in one transaction, after an advisory lock so two loads queue. The mirror tables follow the files, and a component that leaves is retired, never deleted. Releases, needs and events are only added, because the role cannot UPDATE or DELETE them." },
+  { from = "people", to = "graph", kind = "call", label = "before cart-api 2.3", note = "make ask, as thalam_reader, in one REPEATABLE READ transaction. The role logs in read-only and its grants allow only SELECT." },
+  { from = "graph", to = "people", kind = "return", label = "the order", note = "graphlib orders what must ship first, a lower version of a component before a higher one; packaging checks each need's range against what prod runs. Only names, versions, ranges, states and dates are printed. Exit 0, or 3 with blockers." },
 ]
 
 [[flow]]

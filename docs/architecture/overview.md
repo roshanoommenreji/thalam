@@ -50,9 +50,11 @@ None of these is reachable from `agent` or `executor`.
 
 | Table | Meaning |
 |---|---|
-| `component` | a deployable service, from `catalog-info.yaml`; owner team |
-| `dependency` | component → component (runtime / API / data), with version constraint |
-| `release` | component + version + planned window + state |
+| `component` | a deployable service, from a Backstage catalog file; owner team; retired, never deleted, when it leaves the catalog |
+| `dependency` | component → component, from Backstage `dependsOn` |
+| `release` | component + version + Jira version id, written once |
+| `release_need` | a release's need of an upstream version range, written once |
+| `release_event` | every state change and re-plan, written once; the latest of each gives a release's state and window |
 | `release_item` | Jira issues and PRs in that release |
 | `calendar_window` | freeze, blackout, maintenance windows |
 | `check`, `check_result` | readiness and post-release checks and their results |
@@ -60,10 +62,20 @@ None of these is reachable from `agent` or `executor`.
 | `audit_event` | every guardrail verdict, tool call and decision |
 | LangGraph checkpoint tables | durable conversation and workflow state |
 
+Phase 1 built the first seven, from `component` to `calendar_window`
+([SPEC-002](../specs/SPEC-002-phase-1-release-graph.md), [ADR-0015](../adr/0015-phase-1-shape.md)).
+Phase 2 adds `audit_event` and the LangGraph checkpoint tables, Phase 3 the chain from `proposal`
+to `outcome`, and Phase 4 `check` and `check_result`. The loader may only add rows to the three
+written-once tables; Postgres grants enforce it.
+
 ## Release life cycle
 
 `planned → scoped → ready (checks pass) → change approved → deploying → verifying →
 released | rolled back`. Each arrow that touches an outside system is a proposal.
+
+One step at a time. `cancelled` can follow `planned`, `scoped`, `ready` or `change_approved`, and
+`rolled_back` can follow `deploying`, `verifying` or `released`. A re-plan moves the window. Each
+move is a new `release_event` row (`thalam_shared.lifecycle`).
 
 ## Trust boundaries
 
