@@ -1,4 +1,4 @@
-// The dashboard's only script: one view at a time, chosen by the address's #name.
+// The dashboard's script. First, one view at a time, chosen by the address's #name.
 // #<view> opens that view. Any other #name that is an element on the page (a phase, a card in a
 // diagram's list, a flow, a glossary term) opens the view holding it and scrolls to it, unfolding
 // it if it folds. Inlined by dashboard.py.
@@ -28,4 +28,33 @@
   }
   window.addEventListener("hashchange", show);
   show();
+})();
+
+// Light or dark: the page opens light (set in the head before anything paints) and this button
+// switches it, remembered per viewer. If the host sets its own theme on the page afterwards, the
+// viewer's choice is put back, a few times at most, so the two can never fight in a loop.
+(function () {
+  var KEY = "thalam-theme", root = document.documentElement;
+  var button = document.getElementById("theme-toggle");
+  var chosen = root.getAttribute("data-theme") === "dark" ? "dark" : "light", restores = 0;
+  function apply() {
+    root.setAttribute("data-theme", chosen);
+    if (button) {
+      button.textContent = chosen === "dark" ? "Light mode" : "Dark mode";
+      button.setAttribute("aria-pressed", chosen === "dark" ? "true" : "false");
+    }
+  }
+  if (button) {
+    button.addEventListener("click", function () {
+      chosen = chosen === "dark" ? "light" : "dark";
+      try { localStorage.setItem(KEY, chosen); } catch (e) { /* the choice lasts this visit */ }
+      apply();
+    });
+  }
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(function () {
+      if (root.getAttribute("data-theme") !== chosen && restores < 5) { restores += 1; apply(); }
+    }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+  apply();
 })();

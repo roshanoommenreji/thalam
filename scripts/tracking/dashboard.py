@@ -706,7 +706,7 @@ def render_header(d: Data) -> str:
     </div>
   </div>
 </header>
-<nav class="tabs" aria-label="Views"><div class="wrap tabs-in">{"".join(f'<a href="#{v}">{esc(label)}</a>' for v, label in VIEWS)}</div></nav>
+<nav class="tabs" aria-label="Views"><div class="wrap tabs-in">{"".join(f'<a href="#{v}">{esc(label)}</a>' for v, label in VIEWS)}<button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">Dark mode</button></div></nav>
 """
 
 
@@ -1184,8 +1184,14 @@ def _figure(svg: str, caption: str) -> str:
             f"<figcaption>{caption}</figcaption></figure>")
 
 
+def _bands(section: str, d: Data) -> list[diagrams.Band]:
+    return [diagrams.Band(b["label"], float(b["top"]), float(b["bottom"]))
+            for b in d.arch.get(section, {}).get("band", [])]
+
+
 FACTS = {
-    "architecture": (("access", "Access"),),
+    "architecture": (("access", "Access"), ("code", "Code")),
+    "built": (("code", "Code"), ("command", "Run it"), ("access", "Runs as")),
     "azure": (("type", "Azure type"), ("name", "Name"), ("created_by", "Created by"),
               ("cost", "Cost"), ("requirement", "Proved by")),
     "devops": (("file", "Defined in"),),
@@ -1235,10 +1241,20 @@ def render_architecture(d: Data, md: Md) -> str:
         return _phase_look(n.get("phase"), dd)
 
     nodes = _nodes("architecture", d, look)
+    bands = d.arch.get("architecture", {}).get("band", [])
     graph = diagrams.graph(nodes, _edges("architecture", d), uid="arch",
-                           aria="Thalam's components: sources feed the collector and the release "
-                                "graph; the agent reads and proposes; policy and a person decide; "
-                                "only the executor writes to outside systems.")
+                           bands=_bands("architecture", d),
+                           aria="Thalam's components in six layers: sources feed the collector and "
+                                "the release graph; the agent reads and proposes; policy and a "
+                                "person decide; only the executor writes to outside systems.")
+    layers = "".join(f"<li><strong>{esc(b['label'])}.</strong> {md(b.get('note', ''))}</li>"
+                     for b in bands)
+    built = diagrams.graph(_nodes("built", d, look), _edges("built", d), uid="built",
+                           colw=150, w=132, wrap_at=16,
+                           aria="Phase 1 as built: four kinds of company file go through the "
+                                "reader and the loader into mirror and written-once tables; the "
+                                "graph reader reads them back as the reader role, and make ask "
+                                "answers from the graph queries.")
     o = d.overview
     life = diagrams.chain(o.cycle, o.ends, uid="life",
                           aria="A release's life cycle: " + " then ".join(o.cycle + o.ends[:1])
@@ -1248,9 +1264,14 @@ def render_architecture(d: Data, md: Md) -> str:
     return f"""
 <section class="view" id="view-architecture" aria-labelledby="h-arch" hidden>
   <h2 id="h-arch">Architecture</h2>
-  <p class="lede">A release coordinator that is allowed to think, but not allowed to act. Read top to bottom: sources feed the release graph, the agent reads it and proposes, policy and a person decide, and only the executor writes to outside systems (CLAUDE.md rule 3). Each part's state comes from its phase in ROADMAP.md; select a part to read its definition and what flows in and out.</p>
+  <p class="lede">A release coordinator that is allowed to think, but not allowed to act. The picture has six layers, read top to bottom: sources feed the release graph, the agent reads it and proposes, policy and a person decide, and only the executor writes to outside systems (CLAUDE.md rule 3). Each part's state comes from its phase in ROADMAP.md; select a part to read its definition and what flows in and out.</p>
   {_legend(["built", "now", "planned", "external"])}
   {_figure(graph, "Every arrow into an outside system starts at the executor, and every write the agent makes is a proposal. The hosted model's cost guardrails are on the Azure view.")}
+  <div class="card"><h3>The six layers, top to bottom</h3><ol class="layers">{layers}</ol></div>
+  <h3 class="sect" id="arch-built">What runs today: Phase 1, as built</h3>
+  <p class="lede">The release graph is the first part with code behind it. A folder of company files is checked, loaded into Postgres and read back as a graph that answers "what must ship first". Read it left to right. The loader and the reader log in as two different roles, so the part that writes cannot change history and the part that answers cannot write at all.</p>
+  {_figure(built, "Left to right: four kinds of file, the reader that checks them all before anything is written, the loader, the two kinds of table, the read-only graph reader, the graph queries, and make ask. The reader can also build the same graph straight from the files; SPEC-002-R8 proves the two are equal.")}
+  {_cards("built", d, md, look)}
   <h3 class="sect">Every part, defined</h3>
   {_cards("architecture", d, md, look)}
   <div class="two">
@@ -1459,9 +1480,14 @@ def render(d: Data) -> str:
 FONTS = ("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;"
          "12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600"
          "&family=Manjari:wght@400;700&display=swap")
+# The page opens light whatever the viewer's system setting, and the toggle in the tab bar keeps
+# the viewer's own choice. This runs before anything paints, so a dark first frame never flashes.
+# THEME_KEY is shared with dashboard.js.
+THEME_KEY = "thalam-theme"
 HEAD = f"""<meta charset="utf-8">
 <title>Thalam Metronome</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<script>(function(){{var t="light";try{{var s=localStorage.getItem("{THEME_KEY}");if(s==="dark"||s==="light")t=s}}catch(e){{}}document.documentElement.setAttribute("data-theme",t)}})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{FONTS}">

@@ -115,6 +115,7 @@ phase = 1
 col = 3
 row = 1
 access = "read-only clients only"
+code = "`services/collector/thalam_collector/` (Phase 1 reads a company folder; see Phase 1, as built)"
 definition = "Pulls from every source on a schedule and writes what it found into the release graph as events. It holds no write credential to any outside system."
 inputs = ["Every source above, read-only"]
 outputs = ["Rows in the release graph: components, dependencies, releases, release items"]
@@ -128,6 +129,7 @@ phase = 1
 col = 3
 row = 2
 access = "Thalam's own database"
+code = "`services/shared/thalam_shared/models.py`, `migrations/`, `services/shared/thalam_shared/graph.py`"
 definition = "The system of record: components, dependencies, releases, calendar windows, checks, proposals and the audit trail, append-only like Kaval's. LangGraph's checkpoints live here too."
 inputs = ["Collector events", "Check results", "Proposals, decisions, executions, outcomes"]
 outputs = ["Answers to dependency questions (upstream, downstream, release order by topological sort)"]
@@ -539,6 +541,303 @@ to = "slack-out"
 label = "announce"
 kind = "write"
 at = 0.72
+
+# Layers: shaded bands behind the diagram's rows, named on the left, and listed under it as the
+# order to read it in. top and bottom are grid rows, the same units as a node's row.
+
+[[architecture.band]]
+label = "Sources, read-only"
+top = 0
+bottom = 0
+note = "Seven systems Thalam reads and never writes to with these credentials: Jira, Git, CI/CD, Prometheus, ServiceNow, Kaval and the Backstage catalog."
+
+[[architecture.band]]
+label = "Collect and store"
+top = 1
+bottom = 2.4
+note = "The collector turns what it reads into rows of the release graph, Thalam's own Postgres. Beside it: Langfuse keeps a trace of every model call, Foundry IQ serves policy documents and runbooks, and Ollama is the free local model."
+
+[[architecture.band]]
+label = "Reason, read-only"
+top = 3
+bottom = 3.4
+note = "The agent reads the graph and the documents behind the guard layers, and asks a model through the router, which holds the monthly spending cap in code."
+
+[[architecture.band]]
+label = "Ask, propose, decide"
+top = 4.3
+bottom = 4.6
+note = "People ask through the gateway, which carries who they are. Anything the agent wants changed becomes a proposal row; policy classes it auto, ask or never, and an ask goes to a person in Slack."
+
+[[architecture.band]]
+label = "Act: the only writer"
+top = 5.4
+bottom = 5.4
+note = "The executor acts only on a proposal that passed policy and, where asked, a person. It uses scoped bot accounts and an idempotency key, and its outcome resumes the agent's graph."
+
+[[architecture.band]]
+label = "Written by the executor"
+top = 6.5
+bottom = 6.5
+note = "The outside systems Thalam changes: Jira versions, ServiceNow changes, release notes, the release calendar and announcements."
+
+# ═══ BUILT: Phase 1 as it runs today, from the company files to an answer ══════════════════════
+# The parts with code behind them, drawn left to right. Every fact here is read from the code and
+# the live contracts in blueprint/contracts/ (K2 roles, K5 catalog, K6 company files, K8 graph).
+
+[[built.node]]
+id = "files-catalog"
+label = "Catalog files"
+sub = "catalog/*.yaml"
+kind = "source"
+phase = 1
+col = 0
+row = 0
+code = "`evals/company/catalog/` (the fixture company)"
+access = "read by the reader; never written"
+definition = "Backstage-style catalog files: each team (`Group`) and each service (`Component`) with its owner, type, lifecycle and the components it `dependsOn`. A repeated key, an unknown owner or an unknown dependency is a problem (live contract K5)."
+inputs = ["Written by each team"]
+outputs = ["Groups, components and their dependencies"]
+
+[[built.node]]
+id = "files-releases"
+label = "Release manifests"
+sub = "releases/*.yaml"
+kind = "source"
+phase = 1
+col = 0
+row = 1
+code = "`evals/company/releases/`"
+access = "read by the reader; never written"
+definition = "One manifest per component: each release's version, its window, the version ranges it needs from upstream components, and its life-cycle events in time order. Strict: an unknown field anywhere is a problem (K6)."
+inputs = ["Written by each team"]
+outputs = ["Releases, their needs and their events"]
+
+[[built.node]]
+id = "files-jira"
+label = "Jira copies"
+sub = "jira/*.json"
+kind = "source"
+phase = 1
+col = 0
+row = 2
+code = "`evals/company/jira/versions.json`, `search.json`"
+access = "read by the reader; never written"
+definition = "Files shaped like Jira's own API responses: `versions.json` joins each release to its Jira version, and `search.json` lists the issues in each version and their status. Loose: extra fields are ignored, as the real API sends many."
+inputs = ["Saved from Jira's REST API"]
+outputs = ["Jira version ids and release items"]
+
+[[built.node]]
+id = "files-calendar"
+label = "Calendar"
+sub = "calendar.yaml"
+kind = "source"
+phase = 1
+col = 0
+row = 3
+code = "`evals/company/calendar.yaml`"
+access = "read by the reader; never written"
+definition = "Freeze and blackout windows, each with a name, a kind, a start and an end."
+inputs = ["Written by the release manager"]
+outputs = ["Calendar windows"]
+
+[[built.node]]
+id = "reader"
+label = "Reader"
+sub = "read_company"
+kind = "guard"
+phase = 1
+col = 1.2
+row = 1.5
+code = "`services/collector/thalam_collector/company.py`, `catalog.py`, `files.py`, `text.py`"
+access = "files only; no database"
+definition = "Reads the whole company folder and checks every file before anything is written. It returns the company's records, or a list of problems that each name a file and a field. Free text such as a description is flattened to one capped line, because people Thalam must not obey wrote it (CLAUDE.md rule 4). Its `to_graph` builds the release graph straight from the files, which is how SPEC-002-R8 proves the copy in Postgres is faithful."
+inputs = ["The four kinds of company file"]
+outputs = ["Company records: components, releases, Jira items, windows", "Or problems: file, field and message"]
+
+[[built.node]]
+id = "loader"
+label = "Loader"
+sub = "make load"
+kind = "service"
+phase = 1
+col = 2.4
+row = 1.5
+code = "`services/collector/thalam_collector/load.py`, `__main__.py`"
+command = "`make load` (loads `evals/company`)"
+access = "`thalam_loader`"
+definition = "Writes the records into Postgres in one transaction. Mirror tables are made to match the files, and a component that leaves the catalog is retired, never deleted. Release history only gains rows: if the database holds something the files no longer do, the load stops before its first write. A problem anywhere writes nothing, and loading the same files twice adds nothing."
+inputs = ["Company records from the reader"]
+outputs = ["Inserts and updates on the mirror tables", "Inserts on the written-once tables", "What changed, or the problems, printed"]
+
+[[built.node]]
+id = "schema"
+label = "Migrations and roles"
+sub = "make migrate"
+kind = "guard"
+phase = 1
+col = 2.4
+row = 3.3
+code = "`migrations/`, `scripts/ops/db-roles.sql`, `scripts/ops/db_roles.py`"
+command = "`make migrate`, then `make db-roles`"
+access = "the owner (`POSTGRES_USER`)"
+definition = "Alembic creates the tables as the owner. `db_roles.py` then gives the two login roles exactly what live contract K2 lists: `thalam_loader` may write, `thalam_reader` may only read, and neither is a superuser. A new table fails a test until someone decides its grants."
+inputs = ["The models in `thalam_shared.models`"]
+outputs = ["Tables, and the grants on them"]
+
+[[built.node]]
+id = "mirrors"
+label = "Mirror tables"
+sub = "match the files"
+kind = "store"
+phase = 1
+col = 3.6
+row = 0.6
+code = "`services/shared/thalam_shared/models.py`"
+access = "loader: insert, update, delete (a component is never deleted or renamed)"
+definition = "`component`, `dependency`, `release_item` and `calendar_window`: what the files say now. Each load brings them back into line with the files."
+inputs = ["The loader's writes"]
+outputs = ["Rows the graph reader selects"]
+
+[[built.node]]
+id = "history"
+label = "Written-once tables"
+sub = "only gain rows"
+kind = "store"
+phase = 1
+col = 3.6
+row = 2.4
+code = "`services/shared/thalam_shared/models.py`"
+access = "loader: SELECT and INSERT only (K2)"
+definition = "`release`, `release_need` and `release_event`: each release, what it needs, and every event in its life. The loader's role may only insert into them, so history once written cannot be rewritten, even by a bug in the loader."
+inputs = ["The loader's inserts"]
+outputs = ["Rows the graph reader selects"]
+
+[[built.node]]
+id = "graph-read"
+label = "Graph reader"
+sub = "load_graph"
+kind = "service"
+phase = 1
+col = 4.8
+row = 1.5
+code = "`services/shared/thalam_shared/graph_read.py`"
+access = "`thalam_reader`, in one REPEATABLE READ snapshot"
+definition = "Reads the tables a graph is made of in one snapshot, so a load running at the same moment cannot show it half a graph. It never selects free text: descriptions and summaries have nowhere to go in a graph."
+inputs = ["Mirror and written-once rows"]
+outputs = ["One release graph, built by `make_graph`"]
+
+[[built.node]]
+id = "graph-api"
+label = "Graph queries"
+sub = "graph.py"
+kind = "service"
+phase = 1
+col = 6
+row = 1.5
+code = "`services/shared/thalam_shared/graph.py`"
+access = "pure functions: no database, no model"
+definition = "Questions over one snapshot (live contract K8): `upstream` and `downstream` over dependsOn; `must_ship_before`, which says what has to ship first, what production already satisfies and what blocks; and `release_order`, which puts every in-flight release after each release it needs, lower versions first."
+inputs = ["A release graph"]
+outputs = ["Steps, satisfied needs and blockers", "An order to release in"]
+
+[[built.node]]
+id = "ask"
+label = "make ask"
+sub = "the answer"
+kind = "surface"
+phase = 1
+col = 7.2
+row = 1.5
+code = "`services/shared/thalam_shared/ask.py`"
+command = "`make ask Q=\"before cart-api 2.3\"`, also `upstream`, `downstream` and `order`"
+access = "`thalam_reader`"
+definition = "The release graph from the command line. It prints only names, versions, ranges, states and dates, and calls no model. Exit codes: 0 answered, 3 answered with blockers or a loop, 2 a bad name or input, 1 Postgres unreachable."
+inputs = ["A question"]
+outputs = ["An answer on the screen, and an exit code"]
+
+[[built.node]]
+id = "asker"
+label = "Release manager"
+sub = "in a terminal"
+kind = "surface"
+col = 7.2
+row = 0
+definition = "Asks the graph today from a terminal. From Phase 2 the same questions come through the web chat, and the agent answers from the same graph."
+inputs = ["Answers"]
+outputs = ["Questions"]
+
+[[built.edge]]
+from = "files-catalog"
+to = "reader"
+
+[[built.edge]]
+from = "files-releases"
+to = "reader"
+
+[[built.edge]]
+from = "files-jira"
+to = "reader"
+
+[[built.edge]]
+from = "files-calendar"
+to = "reader"
+
+[[built.edge]]
+from = "reader"
+to = "loader"
+label = "records"
+
+[[built.edge]]
+from = "loader"
+to = "mirrors"
+label = "match"
+at = 0.45
+
+[[built.edge]]
+from = "loader"
+to = "history"
+label = "insert only"
+at = 0.45
+
+[[built.edge]]
+from = "schema"
+to = "mirrors"
+label = "creates, grants"
+kind = "control"
+at = 0.3
+
+[[built.edge]]
+from = "schema"
+to = "history"
+kind = "control"
+
+[[built.edge]]
+from = "mirrors"
+to = "graph-read"
+label = "select"
+at = 0.55
+
+[[built.edge]]
+from = "history"
+to = "graph-read"
+label = "select"
+at = 0.55
+
+[[built.edge]]
+from = "graph-read"
+to = "graph-api"
+label = "graph"
+
+[[built.edge]]
+from = "graph-api"
+to = "ask"
+label = "answer"
+
+[[built.edge]]
+from = "asker"
+to = "ask"
+label = "asks"
 
 # ═══ FLOWS: what happens, step by step, for the things Thalam does ═════════════════════════════
 # Each flow is drawn as a sequence diagram: one column per participant, one arrow per step.
