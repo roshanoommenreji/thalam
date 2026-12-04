@@ -23,6 +23,11 @@ these facts:
 5. Backstage's `dependsOn` carries no versions. "Which version must ship first" cannot come from
    the catalog alone.
 6. Phase 6's DORA metrics (lead time, change failure rate) need the time of every state change.
+7. Phase 2's 20 golden questions will ask about the same company the fixture describes. The
+   sandbox Jira site's bot token can only read (`read:jira-work`, Lab 00), so it cannot load test
+   data into Jira.
+8. The requirement check failed this spec while it was still a Draft, on 17 "Proved by" paths,
+   because the tests it named were not written yet.
 
 ## Decision
 
@@ -37,14 +42,15 @@ these facts:
    needs. The answer follows them transitively, skips what prod already satisfies, and reports an
    unmet need as a blocker.
 4. **The fixture company is files** under `evals/company/`, with Jira data in Jira's own REST
-   shape. Phase 2 seeds the sandbox Jira site from them.
+   shape (Context 7). Phase 2's golden questions ask about the same company, and Phase 2 seeds
+   the sandbox Jira site from these files with Roshan's own token.
 5. **Append-only, as in Kaval.** The catalog tables mirror the catalog, and a component that
    disappears is retired, never deleted. Releases and their needs are written once. Every state
    change or re-plan is a new event row.
 6. **The graph reasoning is pure Python** over one read of the rows: stdlib `graphlib` for order
    and cycles, `packaging` for version ranges.
 7. **The requirement check lets a Draft or Approved spec name proof files** that do not exist
-   yet (SPEC-001-R8, amended). From Built, a missing file fails as before.
+   yet (SPEC-001-R8, amended; Context 8). From Built, a missing file fails as before.
 
 **Two choices made in Construction (THL-30 and THL-31, 2026-11-27):**
 
@@ -61,22 +67,26 @@ these facts:
 
 10. **A lower version ships first** (SPEC-002-R11, 2026-11-28, THL-32). A lower in-flight version
     of a component ships before a higher one. Without the rule, a hotfix `1.9.1` that needs
-    something in flight was listed after a `1.10.0` that needs nothing, and prod went backwards. A
-    loop the rule closes is an error like any other.
+    something in flight was listed after a `1.10.0` that needs nothing, and prod went backwards.
+    If the rule creates a loop (`1.9.1` needs X, and X needs `1.10.0`), it is reported like any
+    other loop.
 11. **Retire with history** (2026-11-30, THL-35; SPEC-002-R4, R6 and R8 amended). A component that
     leaves the catalog is retired and keeps its releases, their needs and their events. The
     history check covers only components still in the catalog. A component may leave only when
     none of its releases is in flight, because no manifest can cancel a release of a component
     that is gone.
 12. **The two commands keep their own exit codes** (2026-12-03,
-    [ACR-003](../../blueprint/changes/ACR-003-loader-contract-text.md), option A). For the
-    loader behind `make load`, 3 means a database error. For `ask`, behind `make ask`, 3 means
-    answered with blockers, or the needs form a loop. Both sets are recorded in Lab 01 and in the
-    live contracts K7 and K8.
-13. **Phase 1's live contracts are frozen in `blueprint/`.** The Melam adopt pilot froze K1 to K11
-    as ARCH-1.0 on 2026-11-29. ACR-001 to ACR-003 brought them in line with the code on `main`,
-    and the lock is now ARCH-2.0 (2026-12-03). Changing what a contract says, such as an exit
-    code, a grant or a file rule, needs an ACR first, merged by Roshan.
+    [ACR-003](../../blueprint/changes/ACR-003-loader-contract-text.md)). Aligning them was offered
+    and declined by Roshan (option A): two commands, each with its own codes, both recorded.
+    ACR-003 records no other reason. The cost: exit 3 means "the database failed" for the loader
+    behind `make load`, and "answered, with blockers" (or a loop) for `ask` behind `make ask`. A
+    caller must know which command it ran. Both sets are in Lab 01 and in the contracts K7 and K8.
+13. **Phase 1's live contracts are frozen in `blueprint/`.** `blueprint/` holds Thalam's live
+    contracts (K1 to K11) and architecture, frozen by a lock file (`blueprint/BASELINE.lock`).
+    Melam is the adopt pilot that wrote them, and an ACR is the change request a frozen file
+    needs. The pilot froze them as ARCH-1.0 on 2026-11-29. ACR-001 to ACR-003 brought them in line
+    with the code on `main`, and the lock is now ARCH-2.0 (2026-12-03). Changing what a contract
+    says, such as an exit code, a grant or a file rule, needs an ACR first, merged by Roshan.
 
 ## Alternatives rejected
 
@@ -93,11 +103,15 @@ these facts:
   networkx is a large dependency for what `graphlib` already does.
 - **Merging the spec with the code, or placeholder tests,** to get past the requirement check. The
   first removes Inception's review gate; the second proves nothing.
+- **Written-once enforced in the loader's code alone** (decision 8). The bug it must survive
+  lives in that code.
+- **A state column updated in place** (decision 9). It loses the times DORA needs.
 - **Ordering by needs alone** (R11). It let prod go backwards.
 - **Refusing to retire a component with releases.** With R4 and R6 as first written, a component
   with any release could never leave the catalog.
-- **Aligning the two commands' exit codes,** or making the code match the contracts' old text.
-  Offered and declined in ACR-003.
+- **Aligning the two commands' exit codes.** Offered and declined by Roshan (ACR-003, option A).
+- **Making the code match the contracts' old text.** Rejected in ACR-003: that text described a
+  loader that missed back-dated events and could not retire a component with releases.
 
 ## Consequences
 
@@ -129,5 +143,7 @@ these facts:
 
 ## Revisit if
 
-A query needs more than one snapshot in memory (thousands of components), or Langfuse Cloud's free
-tier replaces self-hosting (ADR-0004).
+- The graph no longer fits in memory in one read (thousands of components).
+- Langfuse Cloud's free tier replaces self-hosting (ADR-0004).
+- One caller, a script or the Phase 2 agent, runs both commands and must tell their exit codes
+  apart (decision 12).

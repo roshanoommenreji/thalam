@@ -70,8 +70,8 @@ written-once tables; Postgres grants enforce it.
 
 ## Release life cycle
 
-`planned → scoped → ready (checks pass) → change approved → deploying → verifying →
-released | rolled back`. Each arrow that touches an outside system is a proposal.
+`planned → scoped → ready (checks pass) → change_approved → deploying → verifying →
+released | rolled_back`. Each arrow that touches an outside system is a proposal.
 
 One step at a time. `cancelled` can follow `planned`, `scoped`, `ready` or `change_approved`, and
 `rolled_back` can follow `deploying`, `verifying` or `released`. A re-plan moves the window. Each

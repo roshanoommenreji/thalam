@@ -50,7 +50,8 @@ same one Kaval pins. The graph walk uses stdlib `graphlib`.
 The code blocks below are the plan as approved on 2026-11-23, and they are kept as written. The
 code on `main` differs from them in the places listed here, and where they disagree, the code
 wins. Each line names the PR that changed it. The journal entries from 2026-11-23 to 2026-11-30
-give the reasons.
+give the reasons; for #39 and #41, ACR-003 gives them
+(`blueprint/changes/ACR-003-loader-contract-text.md`).
 
 - **Task 1 (#16):** `env.py` reads `.env` as the repo's two other parsers do: a quoted value with a
   comment after it, an `export ` prefix, and a file saved with a BOM.
@@ -78,16 +79,16 @@ give the reasons.
   flattened as well as capped.
 - **Task 7 (#24):** manifests, the calendar and the Jira files use `files.read_yaml` and
   `files.read_json`. A Jira issue listed twice, a repeated key and a year outside 2000 to 2100 are
-  problems. Jira ids must be numeric. `graph.py` takes at most nine digits a number. Invisible
-  characters are flattened. One summary problem stands for the checks that a cause elsewhere held
-  back.
+  problems. Jira ids must be numeric. `graph.py` takes at most nine digits per number. Invisible
+  characters are flattened. When one problem stops later checks, one summary problem says so.
 - **Task 8 (#32, replaced by #39):** the loader on `main` is the hardened one from #37, ported as
   #39:
   - a component that leaves the catalog is retired and keeps its history, and it may leave only
     with no release in flight (spec amended 2026-11-30);
   - a back-dated event is refused;
   - loads queue behind an advisory lock, and history compares in UTC;
-  - writes are set-based, about 24 statements for a first load;
+  - writes are set-based: a first load of 500 components, 10,000 releases and 80,000 events
+    sends 24 statements, not 30,018 (journal, 2026-11-30);
   - a case-only rename is refused;
   - a subfolder of `catalog/`, or an empty catalog file, is a problem;
   - ranges are stored in one canonical spelling;
@@ -106,7 +107,8 @@ give the reasons.
 - **Task 12 (THL-39):** Lab 01 is written from real runs, not from Step 1's text:
   - §4 shows `25006` and then `42501`, not `42501` alone. A real login as `thalam_reader` is
     read-only, so a plain INSERT never reaches the grant. A second INSERT after
-    `SET TRANSACTION READ WRITE` shows the grant's refusal.
+    `SET TRANSACTION READ WRITE` shows the grant's refusal. The snippet prints `error: <sqlstate>`
+    for any error, so a failed login cannot pass as a refusal.
   - §3 and §5 show the command line that `make` echoes before each output.
   - §6's blocker answer also lists two steps and the satisfied needs, and ends with the new reason.
   - §8 gives both commands' exit codes and the real messages.

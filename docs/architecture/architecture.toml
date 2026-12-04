@@ -118,7 +118,7 @@ access = "read-only clients only"
 code = "`services/collector/thalam_collector/` (Phase 1 reads a company folder; see Phase 1, as built)"
 definition = "Pulls from every source on a schedule and writes what it found into the release graph as events. It holds no write credential to any outside system. In Phase 1 it reads files: the Backstage catalog, release manifests, Jira-shaped JSON and a calendar."
 inputs = ["Every source above, read-only"]
-outputs = ["Rows in the release graph: components, dependencies, releases, release items"]
+outputs = ["Rows in the release graph: components, dependencies, releases with their needs and events, release items and calendar windows"]
 
 [[architecture.node]]
 id = "graph"
@@ -752,7 +752,7 @@ row = 1.5
 code = "`services/shared/thalam_shared/ask.py`"
 command = "`make ask Q=\"before cart-api 2.3\"`, also `upstream`, `downstream` and `order`"
 access = "`thalam_reader`"
-definition = "The release graph from the command line. It prints only names, versions, ranges, states and dates, and calls no model. Exit codes: 0 answered, 3 answered with blockers or a loop, 2 a bad name, bad input or a missing setting, 1 Postgres unreachable or a graph it cannot read. They differ from the loader's on purpose (ACR-003)."
+definition = "The release graph from the command line. It prints only names, versions, ranges, states and dates, and calls no model. Exit codes: 0 answered, 3 answered with blockers or a loop, 2 a bad name, bad input or a missing setting, 1 Postgres unreachable or a graph it cannot read. They differ from the loader's; aligning them was declined on 2026-12-03 (ACR-003)."
 inputs = ["A question"]
 outputs = ["An answer on the screen, and an exit code"]
 
@@ -873,7 +873,7 @@ outcome = "The releases to ship first, upstream first, with what prod already sa
 lanes = [["catalog", "Catalog files"], ["collector", "Collector"], ["graph", "Release graph"], ["people", "Release manager"]]
 steps = [
   { from = "collector", to = "catalog", kind = "call", label = "read, check", note = "make load reads the Backstage catalog, the release manifests, the Jira-shaped files and the calendar, and checks them all first. One problem anywhere and nothing is written (exit 1)." },
-  { from = "collector", to = "graph", kind = "write", label = "mirror, append", note = "As thalam_loader, in one transaction, after an advisory lock so two loads queue. The mirror tables follow the files, and a component that leaves is retired, never deleted. Releases, needs and events are only added, because the role cannot UPDATE or DELETE them." },
+  { from = "collector", to = "graph", kind = "call", label = "mirror, append", note = "As thalam_loader, in one transaction, after an advisory lock so two loads queue. The mirror tables follow the files, and a component that leaves is retired, never deleted. Releases, needs and events are only added, because the role cannot UPDATE or DELETE them." },
   { from = "people", to = "graph", kind = "call", label = "before cart-api 2.3", note = "make ask, as thalam_reader, in one REPEATABLE READ transaction. The role logs in read-only and its grants allow only SELECT." },
   { from = "graph", to = "people", kind = "return", label = "the order", note = "graphlib orders what must ship first, a lower version of a component before a higher one; packaging checks each need's range against what prod runs. Only names, versions, ranges, states and dates are printed. Exit 0, or 3 with blockers." },
 ]
