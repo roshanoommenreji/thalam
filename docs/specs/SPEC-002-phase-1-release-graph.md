@@ -1,11 +1,11 @@
 # SPEC-002 — Phase 1 the release graph, local
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 1 · THL-2 (the Phase 1 epic); this spec THL-27; one story per plan task
 - **Approved by / date:** Roshan, 2026-11-23
 - **Amended for the lower-version-first rule:** 2026-11-28, approved by Roshan. R11 gains the rule that a lower in-flight version of a component ships before a higher one: with only needs, a hotfix `payments-api 1.9.1` that needs something in flight was listed after a `payments-api 1.10.0` that needs nothing, so prod went backwards. A loop the rule closes is an error like any other. R10's loop error names the releases in the loop, not the components
 - **Amended so a component can leave the catalog:** 2026-11-30, approved by Roshan. A component that leaves the catalog is retired and keeps its releases, their needs and events, and the history check protects only components still in the catalog (R4, R6, R8): the first rule made a component with any release impossible to retire, because its manifest could not exist once the component was gone. One guard keeps it coherent: a component can leave only when none of its releases is in flight, since no manifest can cancel a release of a component that is no longer in the catalog
-- **Phase 1 docs:** 2026-12-03 (THL-39). [ADR-0015](../adr/0015-phase-1-shape.md) records the decisions below (questions 1–7) and the rulings after them. [Lab 01](../labs/01-release-graph.md) is the live proof of R1, R3 and R15. It is written and has not been run, so this spec stays Approved until its evidence is recorded, and then becomes Built
+- **Phase 1 docs:** 2026-12-03 (THL-39). [ADR-0015](../adr/0015-phase-1-shape.md) records the decisions below (questions 1–7) and the rulings after them. [Lab 01](../labs/01-release-graph.md) is the live proof of R1, R3 and R15. Its evidence was recorded on 2026-12-04 (#44), run by Claude with Roshan's authorization, and the spec became Built that day (WP-07)
 
 > `CLAUDE.md` wins over anything written here. Drafted through `superpowers:brainstorming` on
 > 2026-11-23 ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)). The decisions below
@@ -125,7 +125,17 @@ with THL-40. Still to do: Lab 01's run and its evidence, then this spec set to B
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed? (So far, in Inception: the roadmap's Ollama and Langfuse are not needed by Phase
-1's gate, Backstage carries no versions so the range belongs on the release, and the requirement check
-fails a Draft spec whose tests do not exist yet.)
+Filled in on 2026-12-04, when Lab 01's evidence closed Phase 1.
+
+- **Hours:** not measured. Calendar span 2026-11-23 (approved) to 2026-12-04 (Built), 12 days.
+- **Pages reviewed:** not measured.
+- **Defects after merge:** two, both caught before Phase 1 closed. The frozen loader contract (K7)
+  still described the pre-port loader after #39, fixed by ACR-003 (#41). Lab 01's text had drifted
+  from the code, found by a throwaway-database run and fixed in #43.
+- **Tokens used:** not measured.
+- **Did the spec catch anything the old way would have missed?** Yes. In Inception: the roadmap's
+  Ollama and Langfuse are not needed by Phase 1's gate, Backstage carries no versions so the range
+  belongs on the release, and the requirement check fails a Draft spec whose tests do not exist yet.
+  In build: R11's lower-version-first rule (amended 2026-11-28) stopped a hotfix being ordered
+  after a higher release, and R4/R6/R8's retire rule (amended 2026-11-30) made a component with
+  releases possible to retire.

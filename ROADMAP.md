@@ -53,7 +53,7 @@ Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` retired
 **Exit gate:** sandboxes reachable with read-only tokens; CI green on an empty package; the model
 deployment parked and `make azure-sweep` clean.
 
-## Phase 1 — The release graph, local · `[~]`
+## Phase 1 — The release graph, local · `[x]`
 
 [SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md) (THL-27); its shape is
 [ADR-0015](docs/adr/0015-phase-1-shape.md). The proof to run is [Lab 01](docs/labs/01-release-graph.md).
@@ -71,8 +71,8 @@ deployment parked and `make azure-sweep` clean.
 - [x] Dependency queries: upstream / downstream / release order / what must ship first, and `make ask`
       (THL-32, THL-37, THL-38; 2026-11-28 to 2026-11-30)
 
-Phase 1 stays `[~]` until Lab 01 is run on a clean clone and its evidence is recorded (SPEC-002-R15,
-THL-39), and SPEC-002 is set to Built.
+Phase 1 closed on 2026-12-04: Lab 01's evidence is recorded (#44, SPEC-002-R15, THL-39) and
+SPEC-002 is Built (WP-07). THL-2 moves to Done in Jira by Roshan.
 
 **Exit gate:** "what must ship before `cart-api 2.3`?" answered from the database, no model.
 
