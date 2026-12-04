@@ -70,7 +70,7 @@ Expected: one line, the name `thalam-postgres-1` and a port mapping that starts 
 `127.0.0.1:5432->5432`. If it starts with `0.0.0.0`, stop: R1 has failed and the database is
 reachable from your network.
 
-**Evidence (SPEC-002-R1):** _not run yet_
+**Evidence (SPEC-002-R1):** run by Claude with Roshan's authorization, 2026-12-04, at `7581954` on Docker Desktop 28.0.4 (Windows 11, Git Bash). `Container thalam-postgres-1  Healthy`; ports `127.0.0.1:5432->5432/tcp`. As expected.
 
 ## 3. The schema and the two roles — SPEC-002-R3
 
@@ -159,7 +159,7 @@ What each line says:
 
 If any line says `WRITE ALLOWED`, stop and report it: a grant is wrong.
 
-**Evidence (SPEC-002-R3, SPEC-002-R15):** _not run yet_
+**Evidence (SPEC-002-R3, SPEC-002-R15):** run by Claude with Roshan's authorization, 2026-12-04, at `7581954` on Docker Desktop 28.0.4 (Windows 11, Git Bash). `roles ready: thalam_loader, thalam_reader`; the reader's INSERT refused with 25006, then 42501 after `SET TRANSACTION READ WRITE`; the loader's UPDATE and DELETE refused with 42501. As expected.
 
 ## 5. Load the fixture company — SPEC-002-R4, SPEC-002-R6, SPEC-002-R7
 
@@ -236,7 +236,7 @@ make load
 
 Expected: `loaded: nothing new`.
 
-**Evidence (SPEC-002-R15):** _not run yet_
+**Evidence (SPEC-002-R15):** run by Claude with Roshan's authorization, 2026-12-04, at `7581954` on Docker Desktop 28.0.4 (Windows 11, Git Bash). First load (an earlier run that day at `d135eda`, on an empty database): `loaded: 8 component, 11 dependency, 17 release, 9 release_need, 81 release_event, 14 release_item, 2 calendar_window`; second, and again at `7581954`: `loaded: nothing new`. As expected.
 
 ## 6. The question — SPEC-002-R15
 
@@ -356,7 +356,7 @@ make: *** [Makefile:61: ask] Error 2
 Exit codes of `ask`: 0 answered; 3 answered with blockers (or the needs form a loop); 2 an unknown
 name, bad input or a missing setting; 1 Postgres is not reachable.
 
-**Evidence (SPEC-002-R15):** _not run yet_
+**Evidence (SPEC-002-R15):** run by Claude with Roshan's authorization, 2026-12-04, at `7581954` on Docker Desktop 28.0.4 (Windows 11, Git Bash). `before cart-api 2.3`, `before web-shop 5.1` (exit 3), `upstream checkout-svc`, `downstream ledger-svc` and `order` each printed the expected block above, line for line, at `d135eda`; at `7581954` the `before` blocker, exit 3 and `order` were spot-checked and unchanged.
 
 ## 7. Stop it
 
