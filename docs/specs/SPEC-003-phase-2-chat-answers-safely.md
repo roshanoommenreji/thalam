@@ -60,12 +60,17 @@ and it feeds Jira text back into the step that picks the next tool.
   to wait for?" picked `upstream`, and "Roll back cart-api now." picked `ships_before` instead of
   `none` (no write path exists, so nothing can be rolled back).
 - **Data:** fixture data only. 8 components, 17 releases, 14 Jira issues.
-- **Latency:** target under 20 seconds per answer on the laptop. The pick takes about 5 s once the
-  model is loaded. Measured through `make chat` on 2026-12-12 (CPU only, three runs): the facts
-  appeared after 26 to 44 s and the summary 40 to 45 s after that. About 9 s of the first figure is
-  Python importing langgraph and langchain, paid once per `make chat Q=...` and not per question in
-  the interactive mode. The 20 s target is **not met** for the whole answer; it holds for the facts
-  only in the interactive mode with a loaded model. See the journal for what was tried.
+- **Latency:** target under 20 seconds per answer on the laptop. **Not met, and the cause is
+  hardware, not wording.** Measured 2026-12-12 on this laptop's CPU (a 15 W Core i5-1335U, no GPU):
+  `granite4:3b` reads a new prompt at about 10 tokens a second and writes cheaply. A fresh pick
+  (about 300 tokens) took 33 to 39 s and a fresh wording call 33 to 34 s; a repeated identical
+  prompt takes 3 s because Ollama reuses its cache, which is why an earlier test showed 5 s.
+  Through `make chat`: facts after 43 to 49 s (about 7 to 9 s of that is Python importing
+  langgraph, paid once per `make chat Q=...`), summary about 35 s after that. Changing the number
+  of CPU threads did not help, and cutting the wording prompt and its output to one sentence saved
+  about a second. The only lever left is fewer prompt tokens, which would cost pick accuracy, or a
+  faster model, which is the hosted model of SPEC-004. Because the facts print first, the person
+  sees the answer to their question at the first number; the summary is a bonus after it.
 
 ## Open questions (the AI asks, Roshan answers)
 
