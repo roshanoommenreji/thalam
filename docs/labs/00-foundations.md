@@ -62,10 +62,13 @@ returned a `cloudId`. `make sandboxes`: R10 read `HTTP 200`, R10 write refused `
 ## 3. ServiceNow developer instance and its read-only user — SPEC-001-R11
 
 1. developer.servicenow.com → sign in → **Request instance**. Rules as ServiceNow states them
-   (checked 2026-11-18): an idle instance hibernates and wakes when you sign in to it. Since
-   2026-07-11, an instance at least 90 days old is reclaimed if nobody signs in **to the instance
-   itself** for 10 days; API calls (including `make sandboxes`) and visits to the developer site
-   do not count. Set a weekly reminder to sign in.
+   ([KB3140725](https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB3140725),
+   checked 2026-12-11): an idle instance hibernates and wakes when you sign in to it, and one that
+   nobody signs in to for 10 days can be reclaimed **at any age**, wiped and not recoverable. Only a
+   sign-in **to the instance itself** counts: API calls (including `make sandboxes`) and visits to
+   the developer site do not. Set a weekly reminder to sign in.
+   (Until this check the lab said only instances 90 or more days old were at risk. The instance
+   created on 2026-11-22 was gone on 2026-12-11.)
 2. As admin, type `Users` in the filter navigator → Users → New. User ID `thalam.read`, set a
    password, **Identity type = Machine** (this switches on *Web service access only*, which can no
    longer be ticked by hand). Roles: `itil` (to read `change_request`) and **`snc_read_only`**
@@ -226,7 +229,8 @@ moved, follow the step's intent and note the new label here.
     `max_tokens: 1`. That is a few tokens, well under ₹0.01.
 12. **R17, park and sweep:** `make foundry-down`, then `make azure-sweep`, which must end `CLEAN`.
     Run the sweep at the end of every session from now on.
-13. **Within 72 hours:** Cost analysis on `rg-thalam`, grouped by resource.
+13. **A few days later:** Cost analysis on `rg-thalam`, grouped by resource. Look daily if you want
+    to know how late the budgets are.
     - The Claude meter from step 11 must show under the Foundry account. If it doesn't, both
       budgets are blind to the model: re-scope them to the subscription, with a filter, by a SPEC
       amendment.
@@ -262,11 +266,25 @@ moved, follow the step's intent and note the new label here.
 twice: after `guardrails-apply`, and after `make foundry-down` (`PARKED  deleted 1 deployment(s)`,
 then `foundry-status`: `parked  (no deployment)`).
 
-**Evidence SPEC-001-R20 (meter):** _not run yet_
+**Evidence SPEC-001-R20 (meter, queried 2026-12-11):**
 - **The call:** sent 2026-11-22 14:34:43 UTC as a Messages API call with `max_tokens: 1`.
 - **The reply:** `HTTP 200`, `stop_reason: max_tokens`, 10 input tokens and 1 output token, about
   $0.0000015.
-- **Next:** check Cost analysis on `rg-thalam` by 2026-11-25 (step 13).
+- **The charge:** the Cost Management query API on `rg-thalam`, usage date 2026-11-22, shows meter
+  `Claude in Microsoft Foundry (Azure hosted) - … claude-consumption-units` on the Foundry account
+  (`microsoft.cognitiveservices/accounts`, publisher type Marketplace): 0.0002 units,
+  ₹0.000189098.
+- **Both budgets can see it:** `thalam-total` counts the whole group. The same query run through
+  `thalam-model`'s live filter (the Foundry account's resource ID) returns that one row.
+- **The token counts:** a unit is $0.01
+  ([Anthropic's pricing](https://platform.claude.com/docs/en/about-claude/pricing)), so 0.0002
+  units is $0.000002, which fits the paid call alone. One count's charge would be about the size of
+  the rounding, so this does not prove counts are free.
+- **Also on the invoice:** a Marketplace `Purchase` and `Refund` pair and two action-group e-mails,
+  all ₹0.
+- **Not measured:** how long the charge took to appear. The 2026-11-22 query, the same evening,
+  returned no rows, and nobody queried again until 2026-12-11. R20 first asked for 72 hours; that
+  limit was removed on 2026-12-11 (SPEC-001's last amendment).
 
 **Evidence R13:** in section 8. Never record names, IDs or the key.
 
@@ -360,7 +378,7 @@ PASS  R13 foundry: the Claude deployment answers a token count  (HTTP 200)
 |---|---|---|---|
 | Jira sandbox read token | bot account, id.atlassian.com | 2027-11-22 | 2027-11-08: create a new scoped token, update `.env`, run `make sandboxes`, revoke the old one |
 | ServiceNow `thalam.read` | the instance | password policy of the instance | |
-| ServiceNow instance | developer.servicenow.com | reclaimed after 10 days without a sign-in to it (once 90+ days old) | sign in weekly |
+| ServiceNow instance | developer.servicenow.com | reclaimed after 10 days without a sign-in to it, at any age | sign in weekly |
 | Slack bot token | api.slack.com/apps | does not expire; revoke by uninstalling | |
 | Foundry key (Key 1) | the Foundry resource, endpoint and keys | no expiry | switch `.env` to Key 2, then regenerate Key 1 |
 | Brake webhook | Automation account `thalam-brake` | one year after `make guardrails-apply` | two weeks before: delete the webhook in the portal, then `make guardrails-plan` and `make guardrails-apply` recreate it |

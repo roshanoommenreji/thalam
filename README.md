@@ -61,7 +61,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 1 — The release graph, local ([SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md), [ADR-0015](docs/adr/0015-phase-1-shape.md)): built, waiting for [Lab 01](docs/labs/01-release-graph.md) to be run. Phase 0 (foundations, started 2026-11-18) still has an open item ([ROADMAP](ROADMAP.md)) |
+| **Phase** | 0 (foundations, [SPEC-001](docs/specs/SPEC-001-phase-0-foundations.md)) and 1 (the release graph, local, [SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md), proved in [Lab 01](docs/labs/01-release-graph.md)) are done. Next: 2, the read-only chat agent ([ROADMAP](ROADMAP.md)) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
 | **Running cost** | ₹0 for Phase 1: it runs on the laptop. The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 

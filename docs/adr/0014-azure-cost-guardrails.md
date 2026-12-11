@@ -119,6 +119,10 @@ few tokens (well under ₹0.01). Within 72 hours its meter must show under Thala
 Cost Management. If it doesn't, the budgets see nothing, and they move to the subscription scope with a
 filter, by a SPEC amendment.
 
+*Note, 2026-12-11:* the meter shows under the group and passes the model budget's filter, so the
+budgets stay where they are. How long it took was not measured, and SPEC-001-R20 no longer asks.
+Nothing in this design assumes an alert is quick: the cap and the nightly brake do not wait for one.
+
 ## Alternatives rejected
 
 - **Budgets alone (the plan before this ADR):** they alert, they don't stop, and they alert late.
