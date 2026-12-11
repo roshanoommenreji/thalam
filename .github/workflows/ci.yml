@@ -75,6 +75,7 @@ jobs:
       POSTGRES_PASSWORD: ci-only-not-a-secret
       THALAM_LOADER_PASSWORD: ci-only-loader
       THALAM_READER_PASSWORD: ci-only-reader
+      THALAM_AGENT_PASSWORD: ci-only-agent
       THALAM_REQUIRE_DB: "1" # a database test that cannot connect fails here, never skips (SPEC-002-R14)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

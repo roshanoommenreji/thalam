@@ -8,6 +8,7 @@ Characterisation: it pins the grants as they are today.
 
 Skips without a migrated Postgres; CI sets THALAM_REQUIRE_DB=1, which makes a skip a failure.
 """
+# covers: SPEC-003-R10
 
 from __future__ import annotations
 
@@ -20,8 +21,8 @@ from sqlalchemy.orm import Session
 
 Switch = Callable[[str | None], Session]
 
-LOADER, READER = "thalam_loader", "thalam_reader"
-ROLE_NAMES = (LOADER, READER)
+LOADER, READER, AGENT = "thalam_loader", "thalam_reader", "thalam_agent"
+ROLE_NAMES = (LOADER, READER, AGENT)
 SEVEN = {"component", "dependency", "release", "release_need", "release_event", "release_item",
          "calendar_window"}
 
@@ -110,23 +111,29 @@ def test_no_role_holds_truncate_references_or_trigger_anywhere(as_role: Switch) 
         assert not every & {"TRUNCATE", "REFERENCES", "TRIGGER"}, role
 
 
-def test_the_loader_may_use_sequences_and_the_reader_may_not(as_role: Switch) -> None:
+def test_the_loader_may_use_its_sequences_and_nobody_else_may_use_any(as_role: Switch) -> None:
     db = as_role(None)
     sequences = [name for (name,) in db.execute(text(
         "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
         " WHERE n.nspname = 'public' AND c.relkind = 'S' ORDER BY c.relname"))]
     assert sequences, "no sequences in public: the check would prove nothing"
+    assert "audit_event_id_seq" in sequences
     for sequence in sequences:
+        # The loader never writes the audit trail, so it may not even draw its numbers. The agent
+        # needs no sequence at all: an identity column is filled on the strength of INSERT.
+        loader_uses = sequence != "audit_event_id_seq"
         for role, privilege, expected in (
-                (LOADER, "USAGE", True), (LOADER, "SELECT", False), (LOADER, "UPDATE", False),
-                (READER, "USAGE", False), (READER, "SELECT", False), (READER, "UPDATE", False)):
+                (LOADER, "USAGE", loader_uses), (LOADER, "SELECT", False),
+                (LOADER, "UPDATE", False),
+                (READER, "USAGE", False), (READER, "SELECT", False), (READER, "UPDATE", False),
+                (AGENT, "USAGE", False), (AGENT, "SELECT", False), (AGENT, "UPDATE", False)):
             held = db.execute(text(
                 f"SELECT has_sequence_privilege('{role}', 'public.{sequence}', '{privilege}')"
             )).scalar_one()
             assert held is expected, (role, sequence, privilege)
 
 
-def test_public_has_no_connect_or_temporary_and_only_the_two_roles_connect(
+def test_public_has_no_connect_or_temporary_and_only_the_three_roles_connect(
         as_role: Switch) -> None:
     db = as_role(None)
     public = {privilege for (privilege,) in db.execute(text(
@@ -146,7 +153,8 @@ def test_neither_role_has_a_special_attribute_or_belongs_to_another_role(as_role
     db = as_role(None)
     rows = db.execute(text(
         "SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication,"
-        " rolcanlogin FROM pg_roles WHERE rolname IN ('thalam_loader', 'thalam_reader')"
+        " rolcanlogin FROM pg_roles"
+        " WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent')"
     )).all()
     assert {row.rolname for row in rows} == set(ROLE_NAMES)
     for row in rows:
@@ -155,7 +163,7 @@ def test_neither_role_has_a_special_attribute_or_belongs_to_another_role(as_role
         assert row.rolcanlogin, row.rolname
     members = db.execute(text(
         "SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member"
-        " WHERE r.rolname IN ('thalam_loader', 'thalam_reader')")).all()
+        " WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent')")).all()
     assert members == []
 
 
@@ -164,3 +172,35 @@ def test_each_role_may_use_the_public_schema(as_role: Switch, role: str) -> None
     db = as_role(None)
     usage = db.execute(text(f"SELECT has_schema_privilege('{role}', 'public', 'USAGE')"))
     assert usage.scalar_one() is True
+
+
+def test_the_agent_holds_exactly_its_grants(as_role: Switch) -> None:
+    db = as_role(None)
+    assert _table_grants(db, AGENT) == {**{t: {"SELECT"} for t in SEVEN},
+                                        "audit_event": {"INSERT"}}
+    rows = db.execute(text(
+        "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
+        " WHERE table_schema = 'agent' AND grantee = :role"), {"role": AGENT}).all()
+    writable = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
+    assert set(rows) == {(t, p) for t in writable for p in ("SELECT", "INSERT", "UPDATE")}
+
+
+def test_the_agent_can_create_nothing(as_role: Switch) -> None:
+    db = as_role(None)
+    for schema in ("public", "agent"):
+        assert db.execute(text(
+            f"SELECT has_schema_privilege('{AGENT}', '{schema}', 'CREATE')")).scalar_one() is False
+
+
+def test_nobody_but_the_agent_may_write_the_audit_trail(as_role: Switch) -> None:
+    db = as_role(None)
+    assert "INSERT" not in _table_grants(db, LOADER).get("audit_event", set())
+    assert "INSERT" not in _table_grants(db, READER).get("audit_event", set())
+    assert _table_grants(db, LOADER).get("audit_event") is None  # not even to read it
+
+
+def test_the_agent_finds_its_checkpoints_before_anything_else(as_role: Switch) -> None:
+    db = as_role(None)
+    config = db.execute(text("SELECT rolconfig FROM pg_roles WHERE rolname = :r"),
+                        {"r": AGENT}).scalar_one()
+    assert "search_path=agent, public" in config

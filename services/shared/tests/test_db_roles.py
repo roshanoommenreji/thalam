@@ -1,10 +1,10 @@
-"""What thalam_loader and thalam_reader may and may not do (SPEC-002-R3).
+"""What the loader, reader and agent roles may and may not do (SPEC-002-R3, SPEC-003-R10).
 
 Runs the real scripts/ops/db-roles.sql inside the test's rolled-back transaction, then acts as each
 role. Kaval's lesson (KAV-82): a role that cannot do what its code does is found only by running
 the real script.
 """
-# covers: SPEC-002-R3
+# covers: SPEC-002-R3, SPEC-003-R10
 
 from __future__ import annotations
 
@@ -24,8 +24,10 @@ from thalam_shared.env import MissingSetting
 Switch = Callable[[str | None], Session]
 COLUMN = {"component": "name", "dependency": "src_id", "release": "version",
           "release_need": "spec", "release_event": "kind", "release_item": "summary",
-          "calendar_window": "name"}
-ROLE_NAMES = ("thalam_loader", "thalam_reader")
+          "calendar_window": "name", "audit_event": "question"}
+ROLE_NAMES = ("thalam_loader", "thalam_reader", "thalam_agent")
+GRAPH_TABLES = ("component", "dependency", "release", "release_need", "release_event",
+                "release_item", "calendar_window")
 WRITTEN_ONCE = ("release", "release_need", "release_event")
 
 
@@ -114,13 +116,16 @@ def test_the_loader_keeps_the_mirrors_but_never_deletes_a_component(as_role: Swi
 
 def test_the_script_can_run_twice(as_role: Switch) -> None:
     db = as_role(None)
-    db_roles.apply(db.connection(), "again-loader", "again-reader")
-    rows = db.execute(text("SELECT rolname, rolcanlogin, rolconfig FROM pg_roles "
-                           "WHERE rolname IN ('thalam_loader', 'thalam_reader')")).all()
+    db_roles.apply(db.connection(), "again-loader", "again-reader", "again-agent")
+    rows = db.execute(text(
+        "SELECT rolname, rolcanlogin, rolconfig FROM pg_roles"
+        " WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent')")).all()
     assert {r.rolname for r in rows} == set(ROLE_NAMES)
     assert all(r.rolcanlogin for r in rows)
     reader = next(r for r in rows if r.rolname == "thalam_reader")
     assert "default_transaction_read_only=on" in (reader.rolconfig or [])
+    agent = next(r for r in rows if r.rolname == "thalam_agent")
+    assert "default_transaction_read_only=on" not in (agent.rolconfig or [])
 
 
 def test_every_table_gets_a_grant_decision() -> None:
@@ -134,7 +139,8 @@ def test_a_failing_script_leaves_no_password_in_the_error(as_role: Switch) -> No
     db = as_role(None)
     with pytest.raises(psycopg.Error) as caught, db.begin_nested():
         as_role("thalam_reader")
-        db_roles.apply(db.connection(), "leak-probe-loader", "leak-probe-reader")
+        db_roles.apply(db.connection(), "leak-probe-loader", "leak-probe-reader",
+                       "leak-probe-agent")
     as_role(None)
     # Pin the cause: an unrelated earlier failure would also leave no password in its message.
     assert caught.value.sqlstate == "42501"  # insufficient_privilege: the reader cannot ALTER ROLE
@@ -148,7 +154,7 @@ def test_each_role_can_log_in(migrated_engine: Engine) -> None:
     """SET ROLE skips LOGIN, the password, pg_hba and the role's own settings: log in for real.
     Not the `db` fixture: its TRUNCATE locks would block a second connection."""
     logins: tuple[tuple[Role, str], ...] = (
-        ("reader", "thalam_reader"), ("loader", "thalam_loader"))
+        ("reader", "thalam_reader"), ("loader", "thalam_loader"), ("agent", "thalam_agent"))
     for role, user in logins:
         try:
             with engine(role).connect() as connection:
@@ -156,6 +162,8 @@ def test_each_role_can_log_in(migrated_engine: Engine) -> None:
                 if role == "reader":
                     assert connection.execute(
                         text("SHOW default_transaction_read_only")).scalar() == "on"
+                if role == "agent":  # LangGraph's unqualified table names must land in `agent`
+                    assert connection.execute(text("SHOW search_path")).scalar() == "agent, public"
                 with pytest.raises(DBAPIError) as refused:
                     connection.execute(text("CREATE TEMP TABLE t (x int)"))
                 state = getattr(refused.value.orig, "sqlstate", None)
@@ -167,3 +175,43 @@ def test_each_role_can_log_in(migrated_engine: Engine) -> None:
             pytest.fail(f"set {exc.args[0]} in .env (see .env.example)")
         except OperationalError:
             pytest.fail(f"cannot log in as {user}: run `make db-roles` with the passwords in .env")
+
+
+def _audit_row(outcome: str = "answered") -> str:
+    return ("INSERT INTO audit_event (actor, thread, question, lookup, component, version,"
+            f" outcome, verdict, model) VALUES ('u', 't', 'q', 'upstream', 'a', '', '{outcome}',"
+            " 'kept', 'm')")
+
+
+def test_the_agent_appends_audit_rows_and_cannot_read_or_change_them(as_role: Switch) -> None:
+    db = as_role(None)
+    assert _may(db, as_role, "thalam_agent", _audit_row())  # with no sequence grant at all
+    for sql in ("SELECT count(*) FROM audit_event", "UPDATE audit_event SET question = ''",
+                "DELETE FROM audit_event", "TRUNCATE audit_event"):
+        assert not _may(db, as_role, "thalam_agent", sql), sql
+
+
+def test_the_loader_cannot_touch_the_audit_trail(as_role: Switch) -> None:
+    db = as_role(None)
+    for sql in (_audit_row(), "SELECT count(*) FROM audit_event", "DELETE FROM audit_event"):
+        assert not _may(db, as_role, "thalam_loader", sql), sql
+
+
+@pytest.mark.parametrize("table", GRAPH_TABLES)
+def test_the_agent_reads_the_graph_and_writes_none_of_it(as_role: Switch, table: str) -> None:
+    db = as_role(None)
+    _seed(db)
+    assert _may(db, as_role, "thalam_agent", f"SELECT count(*) FROM {table}")
+    for kind, sql in _statements(table).items():
+        assert not _may(db, as_role, "thalam_agent", sql), (table, kind)
+
+
+def test_the_agent_keeps_checkpoints_but_cannot_delete_or_empty_them(as_role: Switch) -> None:
+    db = as_role(None)
+    for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes"):
+        assert _may(db, as_role, "thalam_agent", f"SELECT count(*) FROM agent.{table}"), table
+        for sql in (f"DELETE FROM agent.{table}", f"TRUNCATE agent.{table}",
+                    f"DROP TABLE agent.{table}"):
+            assert not _may(db, as_role, "thalam_agent", sql), sql
+    assert not _may(db, as_role, "thalam_agent", "CREATE TABLE agent.extra (x int)")
+    assert not _may(db, as_role, "thalam_agent", "SELECT count(*) FROM agent.checkpoint_migrations")

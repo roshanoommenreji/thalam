@@ -18,7 +18,7 @@ from thalam_shared.models import Base
 
 ROOT = Path(__file__).resolve().parents[3]
 TABLES = {"component", "dependency", "release", "release_need", "release_event", "release_item",
-          "calendar_window"}
+          "calendar_window", "audit_event"}
 # `alembic check` and compare_metadata never compare CHECK constraints, so a migration whose CHECK
 # differs from its model passes both. This reads every CHECK's definition from Postgres instead.
 CHECKS = text(
@@ -28,7 +28,7 @@ CHECKS = text(
 )
 
 
-def test_the_seven_tables_and_nothing_else(migrated_engine: Engine) -> None:
+def test_the_eight_tables_and_nothing_else(migrated_engine: Engine) -> None:
     assert set(inspect(migrated_engine).get_table_names()) == TABLES | {"alembic_version"}
 
 

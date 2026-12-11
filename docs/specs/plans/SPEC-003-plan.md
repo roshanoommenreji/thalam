@@ -1364,6 +1364,13 @@ git commit -m "feat: THL-3 phrase step with an output guard (SPEC-003-R7, SPEC-0
 
 Security-relevant (K2). Needs ACR-004 merged first.
 
+*Built with these changes from the steps below; the files are authoritative.* The loader's `USAGE ON
+ALL SEQUENCES` would have reached the audit table's counter, so the script revokes it and a test
+pins that. Behaviour tests run real statements as the agent (an insert with no sequence grant, no
+read-back, no graph write, no delete of a checkpoint). `test_db_guard.py` and the characterisation
+record named the renamed migration test, so both changed. LangGraph made exactly the three tables
+named here, plus `checkpoint_migrations`, which the agent cannot read.
+
 **Files:**
 - Create: `migrations/versions/0002_agent_state.py`
 - Modify: `services/shared/thalam_shared/{models.py,db.py}`, `scripts/ops/{db_roles.py,db-roles.sql}`, `services/conftest.py`, `services/shared/tests/{test_exact_grants.py,test_db_roles.py,test_migrations.py}`, `.env.example`, `.github/workflows/ci.yml`

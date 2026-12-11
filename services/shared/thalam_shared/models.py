@@ -1,4 +1,4 @@
-"""The release graph's seven tables (SPEC-002-R2).
+"""The release graph's seven tables (SPEC-002-R2), and the chat agent's audit table (SPEC-003).
 
 Two kinds, and scripts/ops/db-roles.sql holds each to its kind with grants (R3):
 - mirrors of a source file: component, dependency, release_item, calendar_window. The loader
@@ -6,6 +6,8 @@ Two kinds, and scripts/ops/db-roles.sql holds each to its kind with grants (R3):
   deleted, so its old releases keep their link.
 - written once: release, release_need, release_event. Nothing UPDATEs or DELETEs them; a state
   change or a re-plan is a new release_event row (Kaval's append-only spine, ADR-0002).
+- also written once, by another role: audit_event, one row per chat turn. thalam_agent may INSERT
+  it and nothing else, and cannot read it back (SPEC-003-R10, R11).
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Identity,
     MetaData,
     Text,
     UniqueConstraint,
@@ -139,3 +142,23 @@ class CalendarWindow(Base):
     kind: Mapped[str] = mapped_column(Text)
     starts: Mapped[date] = mapped_column(Date)
     ends: Mapped[date] = mapped_column(Date)
+
+
+class AuditEvent(Base):
+    """One row per chat turn (SPEC-003-R11). Written by thalam_agent, which cannot read it back."""
+
+    __tablename__ = "audit_event"
+    __table_args__ = (
+        CheckConstraint("outcome IN ('answered', 'refused', 'unavailable')", name="outcome"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    actor: Mapped[str] = mapped_column(Text)
+    thread: Mapped[str] = mapped_column(Text)
+    question: Mapped[str] = mapped_column(Text)  # untrusted, flattened and capped
+    lookup: Mapped[str] = mapped_column(Text)
+    component: Mapped[str] = mapped_column(Text)
+    version: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[str] = mapped_column(Text)
+    verdict: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
