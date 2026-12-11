@@ -36,6 +36,11 @@ class Reply:
     summary: str
     verdict: str
 
+    def text(self) -> str:
+        """Everything a person would have been shown for this turn."""
+        shown = render(self.facts)
+        return f"{shown}\nModel summary: {self.summary}" if self.summary else shown
+
 
 def thread_id(user: str, thread: str) -> str:
     if not _THREAD.fullmatch(thread) or thread.startswith("."):
