@@ -19,3 +19,13 @@ class FakeModel:
         if self._script is not None:
             return self._script(system, user)
         return self._replies.pop(0)
+
+
+def release_keys_from(company: Any) -> Callable[[str, str], list[str]]:
+    """The Jira keys of a release, from a company folder instead of Postgres."""
+
+    def keys(component: str, version: str) -> list[str]:
+        return [i.jira_key for i in company.items
+                if i.component == component and i.version == version]
+
+    return keys

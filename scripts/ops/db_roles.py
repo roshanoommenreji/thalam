@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Create or update thalam_loader and thalam_reader (SPEC-002-R3): `make db-roles`.
+"""Create or update thalam_loader, thalam_reader and thalam_agent (SPEC-002-R3, SPEC-003-R10):
+`make db-roles`, which also creates LangGraph's checkpoint tables in schema `agent`.
 
-Runs scripts/ops/db-roles.sql as the owner. THALAM_LOADER_PASSWORD and THALAM_READER_PASSWORD
-come from the environment, then .env. What is guaranteed about them:
+Runs scripts/ops/db-roles.sql as the owner. THALAM_LOADER_PASSWORD, THALAM_READER_PASSWORD and
+THALAM_AGENT_PASSWORD come from the environment, then .env. What is guaranteed about them:
   - the plaintext never leaves this process: libpq computes each SCRAM-SHA-256 verifier here, and
     only the verifier is sent, as a bound parameter, and put in the statements the server logs;
   - the script keeps statement text out of the errors it raises (see db-roles.sql);
@@ -16,20 +17,24 @@ import sys
 from pathlib import Path
 
 import psycopg
+from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg.rows import dict_row
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import DBAPIError, OperationalError
-from thalam_shared.db import engine
+from thalam_shared.db import database_url, engine
 from thalam_shared.env import MissingSetting, setting
 
 SQL = Path(__file__).with_name("db-roles.sql")
 
 
-def apply(connection: Connection, loader_password: str, reader_password: str) -> None:
+def apply(connection: Connection, loader_password: str, reader_password: str,
+          agent_password: str) -> None:
     """Run the roles script inside the caller's transaction (tests roll it back)."""
     raw = connection.connection.driver_connection
     if raw is None:
         raise RuntimeError("no DBAPI connection")
-    for name, value in (("loader", loader_password), ("reader", reader_password)):
+    for name, value in (("loader", loader_password), ("reader", reader_password),
+                        ("agent", agent_password)):
         # Computed here: the server, and so its log, only ever sees the verifier.
         verifier = raw.pgconn.encrypt_password(
             value.encode(), f"thalam_{name}".encode(), b"scram-sha-256").decode()
@@ -41,17 +46,31 @@ def apply(connection: Connection, loader_password: str, reader_password: str) ->
         cursor.execute(SQL.read_text(encoding="utf-8"))
 
 
+def checkpoint_tables() -> None:
+    """LangGraph's own tables, in schema `agent`, owned by the owner. Safe to repeat.
+
+    Outside any transaction: LangGraph builds its indexes CONCURRENTLY, which Postgres refuses
+    inside one. The connection's search_path decides which schema it writes to."""
+    url = database_url("owner")
+    with psycopg.connect(host=url.host, port=url.port, dbname=url.database, user=url.username,
+                         password=url.password, autocommit=True, row_factory=dict_row,
+                         connect_timeout=5, options="-c search_path=agent") as connection:
+        PostgresSaver(connection).setup()
+
+
 def main() -> int:
     try:
         loader = setting("THALAM_LOADER_PASSWORD")
         reader = setting("THALAM_READER_PASSWORD")
+        agent = setting("THALAM_AGENT_PASSWORD")
         owner = engine("owner")
+        checkpoint_tables()  # before the grants: a GRANT reaches only tables that exist
         with owner.begin() as connection:
-            apply(connection, loader, reader)
+            apply(connection, loader, reader, agent)
     except MissingSetting as exc:
         print(f"set {exc.args[0]} in .env (see .env.example)", file=sys.stderr)
         return 2
-    except OperationalError:
+    except (OperationalError, psycopg.OperationalError):
         print("Postgres is not reachable: run `make db-up`, then `make migrate`", file=sys.stderr)
         return 1
     except (DBAPIError, psycopg.Error) as exc:
@@ -64,7 +83,7 @@ def main() -> int:
         print(f"db-roles failed: {type(original).__name__}, SQLSTATE {state}{hint}"
               f"{': ' + message if message else ''}", file=sys.stderr)
         return 1
-    print("roles ready: thalam_loader, thalam_reader")
+    print("roles ready: thalam_loader, thalam_reader, thalam_agent")
     return 0
 
 

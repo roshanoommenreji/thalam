@@ -17,10 +17,12 @@ MAKEFILE = (ROOT / "Makefile").read_text(encoding="utf-8")
 # K9's table, in its order.
 K9_TARGETS = (
     "help", "sync", "lint", "test", "hooks", "secrets-scan", "sandboxes", "db-up", "db-down",
-    "migrate", "db-roles", "load", "ask", "guardrails-plan", "guardrails-apply", "foundry-up",
-    "foundry-down", "foundry-status", "azure-sweep", "dashboard", "dashboard-azure",
+    "migrate", "db-roles", "load", "ask", "chat", "evals", "guardrails-plan",
+    "guardrails-apply", "foundry-up", "foundry-down", "foundry-status", "azure-sweep",
+    "dashboard", "dashboard-azure",
 )
-# `load` joined K9 with ACR-001 (ARCH-1.1) and `ask` with ACR-002 (ARCH-1.2). A new target is free
+# `load` joined K9 with ACR-001 (ARCH-1.1), `ask` with ACR-002 (ARCH-1.2), `chat` and `evals` with
+# ACR-004. A new target is free
 # to add (K9's change rule) but must be added to K9 and to K9_TARGETS in the same PR.
 # K9 rule 3: the allow and ask lists in .claude/settings.json name targets the Makefile lacks.
 STALE_IN_SETTINGS = {"up", "down", "nuke", "lab-up"}
@@ -57,8 +59,8 @@ def test_phony_targets_match_the_documented_list() -> None:
     assert unexpected == set(), f"new target(s) {sorted(unexpected)}: add to K9 and K9_TARGETS"
 
 
-def test_k9_lists_twenty_one_distinct_targets() -> None:
-    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 21
+def test_k9_lists_twenty_three_distinct_targets() -> None:
+    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 23
 
 
 def test_every_phony_target_has_a_rule_and_every_rule_is_phony() -> None:
@@ -81,9 +83,9 @@ def test_help_is_the_default_goal_and_the_shell_is_bash() -> None:
 def test_ci_depends_on_sync_and_lint_by_name() -> None:
     assert _recipe("sync") == ["uv sync --locked --all-extras"]
     assert _recipe("lint") == [
-        "uv run ruff check services scripts infra migrations",
+        "uv run ruff check services scripts infra migrations evals",
         "uv run mypy services scripts/dev scripts/ops scripts/tracking "
-        "infra/modules/azure-guardrails",
+        "infra/modules/azure-guardrails evals/chat",
     ]
 
 

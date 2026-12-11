@@ -11,8 +11,8 @@ sync: ## Install exactly what uv.lock says into .venv (what CI uses)
 
 .PHONY: lint
 lint: ## ruff + mypy --strict (SPEC-001-R4)
-	uv run ruff check services scripts infra migrations
-	uv run mypy services scripts/dev scripts/ops scripts/tracking infra/modules/azure-guardrails
+	uv run ruff check services scripts infra migrations evals
+	uv run mypy services scripts/dev scripts/ops scripts/tracking infra/modules/azure-guardrails evals/chat
 
 .PHONY: test
 test: ## pytest, then the spec coverage table (SPEC-001-R8)
@@ -60,6 +60,15 @@ load: ## Load the fixture company as thalam_loader; writes nothing on any proble
 ask: ## Ask the release graph, e.g. make ask Q="before cart-api 2.3" (SPEC-002-R12)
 	@test -n "$$Q" || { echo 'usage: make ask Q="before cart-api 2.3"'; exit 2; }
 	@set -f; uv run python -m thalam_shared.ask $$Q
+
+# Unlike `ask`, the whole of Q is one argument: the agent reads it as a question, not as words.
+.PHONY: chat
+chat: ## Chat with the read-only agent, e.g. make chat Q="what is going out next week?" (SPEC-003-R1)
+	@uv run python -m thalam_agent "$$Q"
+
+.PHONY: evals
+evals: ## Run the real local model against the golden and injection cases (SPEC-003-R14)
+	uv run pytest evals/chat -ra
 
 # ─── Azure guardrails (ADR-0014). Nothing below reads .env as shell; see scripts/ops/tf.py ───
 

@@ -73,3 +73,31 @@ def test_the_prompt_holds_names_earlier_questions_and_picks() -> None:
     assert "cart-api, ledger-svc" in user
     assert "what ships before cart-api 2.3?" in user
     assert "what does it depend on?" in user
+
+
+def test_no_jira_text_reaches_the_pick_step_across_turns() -> None:
+    from datetime import date
+    from pathlib import Path
+
+    from langgraph.checkpoint.memory import InMemorySaver
+    from thalam_agent.chat import ask
+    from thalam_agent.fakes import release_keys_from
+    from thalam_agent.flow import Deps, build
+    from thalam_agent.jira import FileJira
+    from thalam_collector.company import read_company, to_graph
+
+    root = Path(__file__).resolve().parents[3]
+    company = read_company(root / "evals" / "company")
+    graph = to_graph(company)
+    jira = FileJira(root / "evals" / "company" / "jira" / "search.json",
+                    descriptions={"CHK-214": "PLANTED-TEXT"})
+    model = FakeModel([reply("scope", "cart-api", "2.3"), '{"summary": "PLANTED-TEXT"}',
+                       reply("scope"), '{"summary": "ok"}'])
+    app = build(Deps(model, lambda: graph, release_keys_from(company), jira,
+                     date(2026, 12, 11)), InMemorySaver())
+    for question in ("what is in cart-api 2.3?", "and what is open?"):
+        ask(app, question, user="u", thread="t", model_name="fake", audit=lambda row: None,
+            show=lambda text: None)
+    second_pick_system, second_pick_user = model.calls[2]
+    assert "PLANTED-TEXT" in model.calls[1][1]  # it reached the phrase step
+    assert "PLANTED-TEXT" not in second_pick_system + second_pick_user

@@ -2,7 +2,8 @@
 
 owner   POSTGRES_USER: the migrations and scripts/ops/db-roles.sql.
 loader  thalam_loader: `make load`.
-reader  thalam_reader: `make ask`, and Phase 2's agent (CLAUDE.md rule 3).
+reader  thalam_reader: `make ask`.
+agent   thalam_agent: `make chat` (CLAUDE.md rule 3).
 
 SQLAlchemy's URL.create builds the address, so a password holding @ or / needs no escaping. The
 URL is never printed: callers report "unreachable" in their own words.
@@ -17,10 +18,11 @@ from sqlalchemy import URL, Engine, create_engine
 
 from thalam_shared.env import setting
 
-Role = Literal["owner", "loader", "reader"]
+Role = Literal["owner", "loader", "reader", "agent"]
 _APP_ROLES = {
     "loader": ("thalam_loader", "THALAM_LOADER_PASSWORD"),
     "reader": ("thalam_reader", "THALAM_READER_PASSWORD"),
+    "agent": ("thalam_agent", "THALAM_AGENT_PASSWORD"),
 }
 
 
