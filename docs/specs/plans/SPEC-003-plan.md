@@ -1186,7 +1186,7 @@ written `v2.3`, and normalises look-alike characters. `pick.versions_in` is shar
 also fixes the pick step missing `v2.3`. `phrase` sends the text of at most six issues.
 
 *Carry into Task 8:* the phrase step took 6 to 23 s with `granite4:3b`, so facts and summary together
-can pass the 20 s target. A `ModelUnavailable` raised while wording must still print the facts.
+can pass the 20 s target.
 
 **Files:**
 - Create: `services/agent/thalam_agent/{guard.py,phrase.py}`, `services/agent/tests/test_output_guard.py`
@@ -1569,6 +1569,21 @@ git commit -m "feat: THL-3 audit_event, checkpoint schema and the thalam_agent r
 ---
 
 ## Task 8: The graph, the audit, threads and `make chat`
+
+**Changed before building (Roshan, 2026-12-11): the facts print first, the summary after.** The
+code below returns one `Reply` when both are done; build it this way instead, and write the tests
+first:
+
+- `ask` runs the graph with `app.stream(..., stream_mode="updates")` and takes a `show` callback.
+  When `look` finishes it records an audit row, then calls `show(render(facts))`. When `word`
+  finishes it records a second row holding the summary's verdict, then calls `show` with the summary
+  line. A row that cannot be written stops what it guards (R11): no row, nothing shown.
+- `ModelUnavailable` while wording must not hide the facts, which are already on screen: print the
+  one-line notice after them. `ModelUnavailable` while picking still ends the turn, as before.
+- Tests: the facts reach `show` before the model is asked to word them (a fake model that records
+  whether `show` has run); a failed first row shows nothing; a failed second row shows the facts but
+  not the summary; the summary is under the facts, labelled "Model summary:".
+- `__main__.py` passes `print` as `show`; `Reply.text()` is replaced by that order.
 
 **Files:**
 - Create: `services/agent/thalam_agent/{flow.py,chat.py,store.py,__main__.py}`, `services/agent/tests/{test_graph.py,test_threads.py,test_audit.py}`

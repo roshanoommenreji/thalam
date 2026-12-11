@@ -18,10 +18,13 @@ jobs and code does the rest:
 ```text
 question
   → [model] pick one lookup from a fixed menu, as checked JSON   (sees no Jira text)
-  → [code]  run the read-only lookup → facts
+  → [code]  run the read-only lookup → facts                     (printed at once)
   → [model] write a short summary                                (Jira text labelled as data)
-  → answer = summary + facts printed by code
+  → answer = the facts printed by code, then the summary under them
 ```
+
+*Amended 2026-12-11, with Roshan's go: the facts print first. Wording the summary took 6 to 23 s
+with `granite4:3b`, and nobody should wait for a convenience to read the answer.*
 
 The choice that matters: the step that decides what happens never reads outside text. An instruction
 planted in a Jira description cannot change which lookup runs or what the facts say.
