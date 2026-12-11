@@ -17,10 +17,14 @@ def _hidden(char: str) -> bool:
     return unicodedata.category(char).startswith("C") or _SELECTORS.match(char) is not None
 
 
+def printable(text: str) -> str:
+    """The text with every hidden character, new lines included, turned into a space."""
+    return "".join(" " if _hidden(char) else char for char in text)
+
+
 def flatten(text: str, cap: int = CAP) -> str:
     """One line of printable text, with nothing that can close the data block."""
-    text = "".join(" " if _hidden(char) else char for char in text)
-    text = text.replace("<<<", "‹").replace(">>>", "›")
+    text = printable(text).replace("<<<", "‹").replace(">>>", "›")
     return " ".join(text.split())[:cap]
 
 

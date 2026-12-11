@@ -30,6 +30,7 @@ class JiraUnavailable(Exception):
 class Issue:
     key: str
     status: str
+    done: bool  # by Jira's status category: "Closed" and "Resolved" are done too
     summary: str  # untrusted
     description: str  # untrusted
 
@@ -38,8 +39,19 @@ class JiraSource(Protocol):
     def issues(self, keys: Sequence[str]) -> dict[str, Issue]: ...
 
 
+class _Category(BaseModel):
+    key: str
+
+
 class _Status(BaseModel):
     name: str
+    statusCategory: _Category | None = None  # Jira's own spelling
+
+    @property
+    def done(self) -> bool:
+        if self.statusCategory is None:  # the fixture files send only the name
+            return self.name == "Done"
+        return self.statusCategory.key == "done"
 
 
 class _Fields(BaseModel):
@@ -58,7 +70,7 @@ class _Search(BaseModel):
 
 
 def _parse(raw: bytes | str) -> dict[str, Issue]:
-    return {i.key: Issue(i.key, i.fields.status.name, i.fields.summary,
+    return {i.key: Issue(i.key, i.fields.status.name, i.fields.status.done, i.fields.summary,
                          adf_to_text(i.fields.description))
             for i in _Search.model_validate(json.loads(raw)).issues}
 
@@ -108,7 +120,7 @@ class FileJira:
                  summaries: Mapping[str, str] | None = None) -> None:
         found = _parse(search_file.read_text(encoding="utf-8"))
         self._issues = {
-            key: Issue(key, i.status, (summaries or {}).get(key, i.summary),
+            key: Issue(key, i.status, i.done, (summaries or {}).get(key, i.summary),
                        (descriptions or {}).get(key, i.description))
             for key, i in found.items()
         }

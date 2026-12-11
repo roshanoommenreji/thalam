@@ -39,6 +39,19 @@ def test_it_sends_one_get_to_the_fixed_host_with_a_query_code_built() -> None:
     assert found["CHK-214"].description == "details"
 
 
+@pytest.mark.parametrize(("status", "done"), [
+    ({"name": "Closed", "statusCategory": {"key": "done"}}, True),
+    ({"name": "Done", "statusCategory": {"key": "indeterminate"}}, False),
+    ({"name": "Done"}, True),
+    ({"name": "To Do"}, False),
+], ids=["category done", "category not done", "no category, Done", "no category, open"])
+def test_done_comes_from_the_status_category_when_jira_sends_one(
+        status: dict[str, object], done: bool) -> None:
+    reply = json.dumps({"issues": [{"key": "CHK-214", "fields": {"status": status}}]}).encode()
+    found = LiveJira("cloud-1", "e", "t", lambda request: reply).issues(["CHK-214"])
+    assert found["CHK-214"].done is done
+
+
 def test_no_valid_key_means_no_request() -> None:
     def send(request: Request) -> bytes:
         raise AssertionError("nothing should be sent")

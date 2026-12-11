@@ -927,6 +927,11 @@ git commit -m "feat: THL-3 untrusted text handling and a GET-only Jira reader (S
 
 ## Task 5: Lookups and the printed facts
 
+*Built with these changes from the code below; the files are authoritative.* `Issue` gained `done`,
+from Jira's status category (a `Closed` ticket is not open work). `render` uses `untrusted`'s
+`printable`, so it removes the same characters. Dependency and order lists drop their repeated
+heading. Tests were added for those, and for upstream, downstream, release order and a loop.
+
 **Files:**
 - Create: `services/agent/thalam_agent/lookups.py`, `services/agent/tests/test_render.py`
 - Modify: `services/agent/tests/test_lookups.py`
