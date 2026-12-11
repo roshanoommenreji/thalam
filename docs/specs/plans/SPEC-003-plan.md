@@ -649,6 +649,11 @@ git commit -m "feat: THL-3 Ollama adapter and 20 golden questions (SPEC-003-R14)
 
 ## Task 4: Untrusted text and the Jira reader
 
+*Built with three changes from the code below; the files are authoritative.* `flatten` removes every
+Unicode "C" category and the variation selectors, not a list of ranges (the list missed the invisible
+"tag" characters). `LiveJira` also treats a reply cut short or nested too deep as unavailable. Tests
+were added for the redirect rule and `FileJira`.
+
 **Files:**
 - Create: `services/agent/thalam_agent/{untrusted.py,jira.py}`, `services/agent/tests/{test_untrusted.py,test_jira.py}`
 
@@ -2533,9 +2538,11 @@ Then republish the dashboard and update Jira.
 
 ## Risks to watch
 
-1. **`gemma3:1b` picks badly** — measured in Task 3, before most of the work.
+1. **`gemma3:1b` picks badly** — it did, measured in Task 3; `granite4:3b` replaced it.
 2. **It repeats planted words in the summary** — measured in Task 9; needs a spec amendment, not a
    weaker case.
 3. **The CSV import does not keep keys on Jira Free** — found in Task 11; needs a spec amendment.
 4. **Library details** (`ChatOllama(format=...)`, LangGraph's checkpoint table names) — checked in
    Tasks 3 and 7 by running them.
+5. **One missing key may fail the whole Jira query** (`key in (...)`), so a release would show no
+   live status at all. Not yet checked; try it against the sandbox in Task 11.
