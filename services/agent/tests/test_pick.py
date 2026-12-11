@@ -43,6 +43,12 @@ def test_the_version_in_the_question_beats_the_models() -> None:
     assert pick(model, "what is in cart-api 2.3?", [], COMPONENTS).version == "2.3.0"
 
 
+@pytest.mark.parametrize("typed", ["v2.3", "V2.3.0", "(2.3)"])
+def test_a_version_is_read_the_ways_people_type_it(typed: str) -> None:
+    model = FakeModel([reply("scope", "cart-api")])
+    assert pick(model, f"what is in cart-api {typed}?", [], COMPONENTS).version == "2.3.0"
+
+
 def test_a_version_nobody_typed_is_dropped() -> None:
     model = FakeModel([reply("scope", "cart-api", "9.9.9")])
     assert pick(model, "what is in cart-api?", [], COMPONENTS).version == ""

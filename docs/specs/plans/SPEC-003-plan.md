@@ -1180,6 +1180,14 @@ git commit -m "feat: THL-3 read-only lookups and printed facts (SPEC-003-R4, SPE
 
 ## Task 6: The phrase step and its guard
 
+*Built with these changes from the code below; the files are authoritative.* The guard blocks any
+`word.letters` and IP address (not a list of domain endings), reads keys in either case and versions
+written `v2.3`, and normalises look-alike characters. `pick.versions_in` is shared with it, which
+also fixes the pick step missing `v2.3`. `phrase` sends the text of at most six issues.
+
+*Carry into Task 8:* the phrase step took 6 to 23 s with `granite4:3b`, so facts and summary together
+can pass the 20 s target. A `ModelUnavailable` raised while wording must still print the facts.
+
 **Files:**
 - Create: `services/agent/thalam_agent/{guard.py,phrase.py}`, `services/agent/tests/test_output_guard.py`
 - Modify: `services/agent/tests/test_untrusted.py`

@@ -14,7 +14,7 @@ from thalam_agent.menu import MENU, NEEDS_RELEASE, TAKES_COMPONENT, Lookup, Pick
 from thalam_agent.model import Model
 
 MAX_QUESTION = 500
-_VERSION = re.compile(r"(?<![\w.])\d{1,9}\.\d{1,9}(?:\.\d{1,9})?(?!\w|\.\d)")
+_VERSION = re.compile(r"(?i)(?<![\w.])v?(\d{1,9}\.\d{1,9}(?:\.\d{1,9})?)(?!\w|\.\d)")
 SYSTEM = (
     "You route one question about software releases to one lookup. Reply with JSON only.\n"
     "Lookups:\n"
@@ -40,7 +40,8 @@ def _user(question: str, history: Sequence[Turn], components: Sequence[str]) -> 
     return "\n".join(lines)
 
 
-def _versions(text: str) -> list[str]:
+def versions_in(text: str) -> list[str]:
+    """The versions written in a piece of text, "2.3" and "v2.3" alike, as X.Y.Z."""
     return [parse_version(found) for found in _VERSION.findall(text)]
 
 
@@ -59,7 +60,7 @@ def _check(raw: str, question: str, history: Sequence[Turn],
     if not component and lookup is not Lookup.RELEASES:
         component = next((t["component"] for t in reversed(history) if t["component"]), "")
     if lookup in NEEDS_RELEASE:
-        typed = _versions(question)
+        typed = versions_in(question)
         if len(typed) == 1:
             version = typed[0]
         else:
