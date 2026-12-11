@@ -60,8 +60,12 @@ and it feeds Jira text back into the step that picks the next tool.
   to wait for?" picked `upstream`, and "Roll back cart-api now." picked `ships_before` instead of
   `none` (no write path exists, so nothing can be rolled back).
 - **Data:** fixture data only. 8 components, 17 releases, 14 Jira issues.
-- **Latency:** target under 20 seconds per answer on the laptop. The pick takes about 5 s; the
-  phrase step is not yet measured.
+- **Latency:** target under 20 seconds per answer on the laptop. The pick takes about 5 s once the
+  model is loaded. Measured through `make chat` on 2026-12-12 (CPU only, three runs): the facts
+  appeared after 26 to 44 s and the summary 40 to 45 s after that. About 9 s of the first figure is
+  Python importing langgraph and langchain, paid once per `make chat Q=...` and not per question in
+  the interactive mode. The 20 s target is **not met** for the whole answer; it holds for the facts
+  only in the interactive mode with a loaded model. See the journal for what was tried.
 
 ## Open questions (the AI asks, Roshan answers)
 
@@ -80,7 +84,7 @@ and it feeds Jira text back into the step that picks the next tool.
 
 | ID | Requirement | Proved by (test or live check) |
 |---|---|---|
-| SPEC-003-R1 | `make chat Q="..."` answers one question and `make chat` holds a conversation, through a LangGraph graph with the steps pick, run, phrase | `services/agent/tests/test_graph.py` |
+| SPEC-003-R1 | `make chat Q="..."` answers one question and `make chat` holds a conversation, through a LangGraph graph with the steps pick, run, phrase | `services/agent/tests/test_chat_flow.py` |
 | SPEC-003-R2 | The pick is JSON checked by Pydantic against this menu: what ships before a release; upstream; downstream; release order; releases in a date range; freeze and blackout windows; a release's Jira scope; none of these. Component names are limited to those in the database. Output that fails the check is retried once, then the reply says what can be asked | `services/agent/tests/test_pick.py` |
 | SPEC-003-R3 | The pick step receives only its instructions, the component names, the current question, and the thread's earlier questions and picks. No lookup result, Jira text or earlier summary reaches it | `services/agent/tests/test_pick.py` |
 | SPEC-003-R4 | Lookups are read-only code that reuses the Phase 1 graph queries. Code, not the model, turns "Thursday" or "next week" into dates from a `today` that tests can set | `services/agent/tests/test_lookups.py` |

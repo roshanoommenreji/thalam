@@ -1592,6 +1592,17 @@ first:
   not the summary; the summary is under the facts, labelled "Model summary:".
 - `__main__.py` passes `print` as `show`; `Reply.text()` is replaced by that order.
 
+*Built with these changes from the steps below; the files are authoritative.* `ask` streams the
+graph and takes `show`: the first audit row is written when `look` finishes, then the facts print;
+a second row (the summary's verdict) is written only when a summary was asked for, then the summary
+or its "dropped" line prints. `Reply.text()` is gone. A model that goes down while wording leaves the
+facts and a notice, and the turn still returns. The history is kept in the `look` step, not `word`,
+so such a turn is not forgotten. `thread_id` refuses a user name containing `:` instead of rewriting
+it (`a:b` and `a_b` would have shared threads). `test_graph.py` is `test_chat_flow.py`: mypy refuses
+two modules called `test_graph`. `lint` now covers `evals` and `evals/chat` (ACR-004), pinned in
+`test_makefile_targets.py`; `.env` had the placeholder `LLM_LOCAL_MODEL=<local-model>`, which
+Ollama rejects ("invalid model name"), so it was set to `granite4:3b` (local file, not in git).
+
 **Files:**
 - Create: `services/agent/thalam_agent/{flow.py,chat.py,store.py,__main__.py}`, `services/agent/tests/{test_graph.py,test_threads.py,test_audit.py}`
 - Modify: `services/agent/tests/test_pick.py`, `Makefile`, `scripts/dev/test_makefile_targets.py`
@@ -1612,7 +1623,7 @@ def release_keys_from(company: Any) -> Callable[[str, str], list[str]]:
     return keys
 ```
 
-`services/agent/tests/test_graph.py`:
+`services/agent/tests/test_chat_flow.py`:
 
 ```python
 # covers: SPEC-003-R1
