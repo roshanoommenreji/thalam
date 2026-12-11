@@ -22,7 +22,8 @@ audit trail, and a database login that can do that and nothing more.
    and `agent.checkpoint_writes`; no `CREATE`, no temp tables. `thalam_reader` and
    `thalam_loader` gain nothing except the reader's existing "every table in `public`".
 3. **K3:** `THALAM_AGENT_PASSWORD`.
-4. **K9:** `chat`, `evals`, `jira-csv`, `jira-check`.
+4. **K9:** `chat`, `evals`, `jira-csv`, `jira-check`; and `lint` also covers `evals/`, which now
+   holds Python.
 5. **K10:** a sixth required check, `evals`.
 
 ## Alternatives considered

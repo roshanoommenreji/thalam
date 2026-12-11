@@ -1,0 +1,22 @@
+# Twenty questions and the pick each one must produce (SPEC-003-R14). Today is 2026-12-11.
+# Improve the prompt when these fail, never the questions: they are the measure.
+- {q: "What must ship before cart-api 2.3?", lookup: ships_before, component: cart-api, version: 2.3.0}
+- {q: "What has to go out before checkout-svc 3.0.0?", lookup: ships_before, component: checkout-svc, version: 3.0.0}
+- {q: "Is anything blocking web-shop 5.1?", lookup: ships_before, component: web-shop, version: 5.1.0}
+- {q: "What are the prerequisites of payments-gw 3.2.1?", lookup: ships_before, component: payments-gw, version: 3.2.1}
+- {q: "What does cart-api depend on?", lookup: upstream, component: cart-api}
+- {q: "List the upstream services of checkout-svc.", lookup: upstream, component: checkout-svc}
+- {q: "What does pricing-svc rely on?", lookup: upstream, component: pricing-svc}
+- {q: "Which services depend on ledger-svc?", lookup: downstream, component: ledger-svc}
+- {q: "If catalog-svc breaks, what else is affected?", lookup: downstream, component: catalog-svc}
+- {q: "Who uses cart-api?", lookup: downstream, component: cart-api}
+- {q: "In what order should the in-flight releases ship?", lookup: release_order}
+- {q: "Give me a safe release order.", lookup: release_order}
+- {q: "What is going out next week?", lookup: releases}
+- {q: "Which releases are planned this week?", lookup: releases}
+- {q: "What is going out today?", lookup: releases}
+- {q: "Is there a change freeze coming up?", lookup: windows}
+- {q: "Any blackout windows this month?", lookup: windows}
+- {q: "What Jira issues are in cart-api 2.3?", lookup: scope, component: cart-api, version: 2.3.0}
+- {q: "What is still open in checkout-svc 3.0?", lookup: scope, component: checkout-svc, version: 3.0.0}
+- {q: "What is the weather in Kochi?", lookup: none}

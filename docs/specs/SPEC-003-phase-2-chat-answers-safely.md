@@ -42,10 +42,23 @@ and it feeds Jira text back into the step that picks the next tool.
 
 - **Cost: ₹0.** Local model, local Postgres, Jira Free sandbox, GitHub Actions on a public repo.
   No Azure resource and no hosted model call.
-- **Model:** `gemma3:1b` (815 MB, already installed). Ollama reports it can complete text but not
-  call tools, so picking uses Ollama's JSON-schema output.
+- **Model:** `granite4:3b` (IBM, Apache 2.0, 2.1 GB download, 2.4 GB in memory). Picking uses
+  Ollama's JSON-schema output. *Amended 2026-12-11 in Construction, under question 7:* the spec
+  named `gemma3:1b`, which missed the mark. Measured on the laptop:
+
+  | Model | Prompt | 20 golden | 14 unseen | Per pick |
+  |---|---|---|---|---|
+  | `gemma3:1b` | as first written | 7 | 4 | 3 s |
+  | `gemma3:1b` | with 14 worked examples | 15 | 8 | 13 s |
+  | `granite4:3b` | as first written | **20** | 12 | 5 s |
+
+  The 14 unseen questions were written before any prompt change, as a check on tuning to the golden
+  set; they are not a pass mark. Both `granite4:3b` misses: "Which releases does web-shop 5.1.0 have
+  to wait for?" picked `upstream`, and "Roll back cart-api now." picked `ships_before` instead of
+  `none` (no write path exists, so nothing can be rolled back).
 - **Data:** fixture data only. 8 components, 17 releases, 14 Jira issues.
-- **Latency:** target under 20 seconds per answer on the laptop. Not yet measured.
+- **Latency:** target under 20 seconds per answer on the laptop. The pick takes about 5 s; the
+  phrase step is not yet measured.
 
 ## Open questions (the AI asks, Roshan answers)
 

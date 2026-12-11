@@ -11,7 +11,8 @@ sees no outside text), **run** (code does the read-only lookup and produces the 
 in to Postgres as a new role that can read the graph, keep its own checkpoints and append audit rows.
 
 **Tech Stack:** Python 3.11, LangGraph 1.x, `langgraph-checkpoint-postgres`, `langchain-ollama`
-(`gemma3:1b`), SQLAlchemy 2, Alembic, Pydantic 2, pytest.
+(`granite4:3b`, chosen in Task 3; the spec's Numbers has the scores), SQLAlchemy 2, Alembic,
+Pydantic 2, pytest.
 
 **Spec:** [SPEC-003](../SPEC-003-phase-2-chat-answers-safely.md).
 
@@ -1527,7 +1528,7 @@ In `main()`: read `agent = setting("THALAM_AGENT_PASSWORD")`, call `checkpoint_t
 
 Add `THALAM_AGENT_PASSWORD=change-me   # thalam_agent: \`make chat\` (SPEC-003-R10)` to
 `.env.example` under the reader's line, change that reader line's comment to
-`# thalam_reader: \`make ask\``, set `LLM_LOCAL_MODEL=gemma3:1b`, and add
+`# thalam_reader: \`make ask\``, set `LLM_LOCAL_MODEL=granite4:3b`, and add
 `THALAM_AGENT_PASSWORD: ci-only-agent` to the `test` job's `env` in `ci.yml`.
 
 - [ ] **Step 5: Rebuild the local database and pass**
@@ -1554,6 +1555,9 @@ git commit -m "feat: THL-3 audit_event, checkpoint schema and the thalam_agent r
 **Files:**
 - Create: `services/agent/thalam_agent/{flow.py,chat.py,store.py,__main__.py}`, `services/agent/tests/{test_graph.py,test_threads.py,test_audit.py}`
 - Modify: `services/agent/tests/test_pick.py`, `Makefile`, `scripts/dev/test_makefile_targets.py`
+
+When editing the `Makefile`, also widen `lint` (ACR-004): add `evals` to `ruff check` and
+`evals/chat` to `mypy`, and update `test_ci_depends_on_sync_and_lint_by_name` to match.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -2263,7 +2267,7 @@ Add to `ci.yml`, writing that digest after `@`:
         ports: ["11434:11434"]
     env:
       LLM_LOCAL_BASE_URL: http://127.0.0.1:11434
-      LLM_LOCAL_MODEL: gemma3:1b
+      LLM_LOCAL_MODEL: granite4:3b
       THALAM_REQUIRE_MODEL: "1" # no model is a failure here, never a skip
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2277,11 +2281,11 @@ Add to `ci.yml`, writing that digest after `@`:
       - name: pull the model
         run: >-
           curl -fsS --retry 10 --retry-delay 3 --retry-all-errors
-          http://127.0.0.1:11434/api/pull -d '{"model":"gemma3:1b","stream":false}'
+          http://127.0.0.1:11434/api/pull -d '{"model":"granite4:3b","stream":false}'
       - run: uv run pytest evals/chat -ra
 ```
 
-If Task 3 chose another model, use its name in both places.
+The model is a 2.1 GB download on every run. Time the job; if it is slow, cache the model folder.
 
 - [ ] **Step 7: Make it required** — only after the job has passed twice on its PR. Add
   `{ "context": "evals", "integration_id": 15368 }` to `.github/rulesets/main.json`, add `"evals"`
