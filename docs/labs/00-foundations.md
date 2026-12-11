@@ -62,10 +62,13 @@ returned a `cloudId`. `make sandboxes`: R10 read `HTTP 200`, R10 write refused `
 ## 3. ServiceNow developer instance and its read-only user — SPEC-001-R11
 
 1. developer.servicenow.com → sign in → **Request instance**. Rules as ServiceNow states them
-   (checked 2026-11-18): an idle instance hibernates and wakes when you sign in to it. Since
-   2026-07-11, an instance at least 90 days old is reclaimed if nobody signs in **to the instance
-   itself** for 10 days; API calls (including `make sandboxes`) and visits to the developer site
-   do not count. Set a weekly reminder to sign in.
+   ([KB3140725](https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB3140725),
+   checked 2026-12-11): an idle instance hibernates and wakes when you sign in to it, and one that
+   nobody signs in to for 10 days can be reclaimed **at any age**, wiped and not recoverable. Only a
+   sign-in **to the instance itself** counts: API calls (including `make sandboxes`) and visits to
+   the developer site do not. Set a weekly reminder to sign in.
+   (Until this check the lab said only instances 90 or more days old were at risk. The instance
+   created on 2026-11-22 was gone on 2026-12-11.)
 2. As admin, type `Users` in the filter navigator → Users → New. User ID `thalam.read`, set a
    password, **Identity type = Machine** (this switches on *Web service access only*, which can no
    longer be ticked by hand). Roles: `itil` (to read `change_request`) and **`snc_read_only`**
@@ -375,7 +378,7 @@ PASS  R13 foundry: the Claude deployment answers a token count  (HTTP 200)
 |---|---|---|---|
 | Jira sandbox read token | bot account, id.atlassian.com | 2027-11-22 | 2027-11-08: create a new scoped token, update `.env`, run `make sandboxes`, revoke the old one |
 | ServiceNow `thalam.read` | the instance | password policy of the instance | |
-| ServiceNow instance | developer.servicenow.com | reclaimed after 10 days without a sign-in to it (once 90+ days old) | sign in weekly |
+| ServiceNow instance | developer.servicenow.com | reclaimed after 10 days without a sign-in to it, at any age | sign in weekly |
 | Slack bot token | api.slack.com/apps | does not expire; revoke by uninstalling | |
 | Foundry key (Key 1) | the Foundry resource, endpoint and keys | no expiry | switch `.env` to Key 2, then regenerate Key 1 |
 | Brake webhook | Automation account `thalam-brake` | one year after `make guardrails-apply` | two weeks before: delete the webhook in the portal, then `make guardrails-plan` and `make guardrails-apply` recreate it |
