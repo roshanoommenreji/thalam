@@ -1,0 +1,54 @@
+"""The only things the agent can be asked to do (SPEC-003-R2)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+
+class Lookup(StrEnum):
+    SHIPS_BEFORE = "ships_before"
+    UPSTREAM = "upstream"
+    DOWNSTREAM = "downstream"
+    RELEASE_ORDER = "release_order"
+    RELEASES = "releases"
+    WINDOWS = "windows"
+    SCOPE = "scope"
+    NONE = "none"
+
+
+MENU = {
+    Lookup.SHIPS_BEFORE: "what must ship before one release, its prerequisites and blockers",
+    Lookup.UPSTREAM: "what a component depends on",
+    Lookup.DOWNSTREAM: "which components depend on a component",
+    Lookup.RELEASE_ORDER: "a safe order for every release in flight",
+    Lookup.RELEASES: "which releases are going out, on a day or in a period",
+    Lookup.WINDOWS: "freeze and blackout windows",
+    Lookup.SCOPE: "the Jira issues in one release and which are still open",
+    Lookup.NONE: "anything else",
+}
+NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE})
+TAKES_COMPONENT = NEEDS_RELEASE | {Lookup.UPSTREAM, Lookup.DOWNSTREAM, Lookup.RELEASES}
+
+
+class Pick(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    lookup: Lookup
+    component: str = ""
+    version: str = ""
+
+
+def schema(components: Sequence[str]) -> dict[str, Any]:
+    """What Ollama constrains the reply to. The component can only be one that exists."""
+    return {
+        "type": "object",
+        "properties": {
+            "lookup": {"type": "string", "enum": [lookup.value for lookup in Lookup]},
+            "component": {"type": "string", "enum": ["", *components]},
+            "version": {"type": "string"},
+        },
+        "required": ["lookup", "component", "version"],
+    }
