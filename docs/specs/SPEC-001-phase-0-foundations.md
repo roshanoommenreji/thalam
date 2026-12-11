@@ -1,6 +1,6 @@
 # SPEC-001 — Phase 0 foundations: repo, CI, requirement check, sandboxes
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 0 · THL epic for Phase 0 (created by R9)
 - **Approved by / date:** Roshan, 2026-11-18
 - **Amended in planning:** 2026-11-18. R5's key rule applies on story branches; the R8 fixtures are built by the test in a temporary directory (approved with the plan)
@@ -10,6 +10,7 @@
 - **Amended during the sandbox sign-ups:** 2026-11-22, approved by Roshan. R12's channel is `#thalam-releases`: Slack refuses a channel named like a user, the bot user is named `thalam`, and Slack does not rename a bot user that already exists. The rule is unchanged: one channel only
 - **Amended for the cost guardrails:** 2026-11-22, approved by Roshan. Six guardrails are built and proven before the Claude deployment ([ADR-0014](../adr/0014-azure-cost-guardrails.md)): R14–R20 are added; Out of scope, Numbers, open question 3, Failure and safety, Done when and the folders R8 scans (`infra/` added) change
 - **Amended for SPEC-002's Inception:** 2026-11-23, approved by Roshan. R8 no longer fails a Draft or Approved spec whose proof files are not written yet: Inception writes the spec before the code ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)), and SPEC-002 failed the check on 17 such paths. The table lists them, their shape is still checked, and from Built a missing file fails as before
+- **Amended at the Phase 0 close:** 2026-12-11, approved by Roshan. R20 loses its 72-hour limit: the charge was not looked for inside that window, so how long it takes to appear is unmeasured. The token counts are no longer claimed to be confirmed free. R20, Failure and safety and Done when change
 
 > One page. `CLAUDE.md` wins over anything written here. Drafted through `superpowers:brainstorming`
 > on 2026-11-18 ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)).
@@ -77,7 +78,7 @@ file (CLAUDE.md rule 6).
 | SPEC-001-R17 | `make azure-sweep` changes nothing and fails when a model deployment exists while parked, a resource in the group has a type not on its list, a resource tagged `project=thalam` is outside the group, or the policy assignment, a budget or the brake is missing. It is clean at the end of Lab 00 | `scripts/ops/test_azure_sweep.py`, live: `docs/labs/00-foundations.md` |
 | SPEC-001-R18 | A test fails unless the ceiling (₹1,500), the brake line (₹1,425), the model budget (₹1,000), both budgets' alert thresholds, the capacity cap (3), the deployment's capacity (1) and the model (Claude Haiku 5.5) agree across ADR-0013, ADR-0014, CLAUDE.md, `docs/cost/README.md`, the Terraform, the policy files and the scripts, and unless three days at the cap, at ₹82 a unit a day, stay under ₹750 | `scripts/dev/test_budget_wiring.py` |
 | SPEC-001-R19 | `.claude/settings.json` denies Claude Code deleting the policy assignment, creating a policy exemption, deleting a budget or the action group, running `terraform destroy`, and listing Foundry keys | `scripts/dev/test_budget_wiring.py` |
-| SPEC-001-R20 | A real Claude call's charge shows under Thalam's resource group in Cost Management within 72 hours, so both budgets see the model's spend | live: `docs/labs/00-foundations.md` |
+| SPEC-001-R20 | A real Claude call's charge shows under Thalam's resource group in Cost Management, so both budgets see the model's spend | live: `docs/labs/00-foundations.md` |
 
 **How the check works (R8).** `scripts/dev/spec_coverage.py` reads `docs/specs/SPEC-*.md` (not the
 template): the Status line and every `| SPEC-NNN-Rn |` row. It looks for `covers: SPEC-…` tags in
@@ -111,15 +112,16 @@ health check. Its negative cases (refused writes) run against the sandboxes only
   night. Budgets alert late, so the brake is the backstop and the cap is the limit. **Off switch:**
   `make foundry-down`; the brake does the same on its own.
 - Non-negotiables touched: secrets (rule 6) and the read-only agent (rule 3). The model generates
-  almost nothing in Phase 0: R13 only counts tokens, and R20's single call asks for one token. That call is free on Anthropic's API; on Foundry it is
-  confirmed free on the first run (Lab 00 §5), or this line is amended.
+  almost nothing in Phase 0: R13 only counts tokens, and R20's single call asks for one token. A token count is free on Anthropic's API; on
+  Foundry the first bill fits the paid call alone, but one count's charge would be within its rounding, so
+  that is not proven (Lab 00 §5).
 
 ## Done when
 
 ROADMAP Phase 0 exit gate: sandboxes reachable with read-only tokens; CI green on an empty package.
 Concretely: R3–R8 and R18–R19 green in CI on `main`; the guardrails (R14–R17) proven live; one run of
 `check_sandboxes.py` passing R10–R13; then `make foundry-down` and a clean `make azure-sweep`; R20 seen
-within 72 hours. All of it is recorded in the lab. Docs follow: ADR-0011 (public repo, two Jira
+in Cost Management. All of it is recorded in the lab. Docs follow: ADR-0011 (public repo, two Jira
 sites), ADR-0012 (Microsoft Foundry and Azure) and ADR-0014 (the guardrails); ROADMAP (Azure budgets in Phase 0, Phase 7 on Azure, Phase 8 wording); journal;
 `vault/projects/thalam.md`; this spec set to Built.
 

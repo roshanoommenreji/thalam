@@ -226,7 +226,8 @@ moved, follow the step's intent and note the new label here.
     `max_tokens: 1`. That is a few tokens, well under ₹0.01.
 12. **R17, park and sweep:** `make foundry-down`, then `make azure-sweep`, which must end `CLEAN`.
     Run the sweep at the end of every session from now on.
-13. **Within 72 hours:** Cost analysis on `rg-thalam`, grouped by resource.
+13. **A few days later:** Cost analysis on `rg-thalam`, grouped by resource. Look daily if you want
+    to know how late the budgets are.
     - The Claude meter from step 11 must show under the Foundry account. If it doesn't, both
       budgets are blind to the model: re-scope them to the subscription, with a filter, by a SPEC
       amendment.
@@ -262,11 +263,25 @@ moved, follow the step's intent and note the new label here.
 twice: after `guardrails-apply`, and after `make foundry-down` (`PARKED  deleted 1 deployment(s)`,
 then `foundry-status`: `parked  (no deployment)`).
 
-**Evidence SPEC-001-R20 (meter):** _not run yet_
+**Evidence SPEC-001-R20 (meter, queried 2026-12-11):**
 - **The call:** sent 2026-11-22 14:34:43 UTC as a Messages API call with `max_tokens: 1`.
 - **The reply:** `HTTP 200`, `stop_reason: max_tokens`, 10 input tokens and 1 output token, about
   $0.0000015.
-- **Next:** check Cost analysis on `rg-thalam` by 2026-11-25 (step 13).
+- **The charge:** the Cost Management query API on `rg-thalam`, usage date 2026-11-22, shows meter
+  `Claude in Microsoft Foundry (Azure hosted) - … claude-consumption-units` on the Foundry account
+  (`microsoft.cognitiveservices/accounts`, publisher type Marketplace): 0.0002 units,
+  ₹0.000189098.
+- **Both budgets can see it:** `thalam-total` counts the whole group. The same query run through
+  `thalam-model`'s live filter (the Foundry account's resource ID) returns that one row.
+- **The token counts:** a unit is $0.01
+  ([Anthropic's pricing](https://platform.claude.com/docs/en/about-claude/pricing)), so 0.0002
+  units is $0.000002, which fits the paid call alone. One count's charge would be about the size of
+  the rounding, so this does not prove counts are free.
+- **Also on the invoice:** a Marketplace `Purchase` and `Refund` pair and two action-group e-mails,
+  all ₹0.
+- **Not measured:** how long the charge took to appear. The 2026-11-22 query, the same evening,
+  returned no rows, and nobody queried again until 2026-12-11. R20 first asked for 72 hours; that
+  limit was removed on 2026-12-11 (SPEC-001's last amendment).
 
 **Evidence R13:** in section 8. Never record names, IDs or the key.
 

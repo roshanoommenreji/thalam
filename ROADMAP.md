@@ -10,7 +10,7 @@ Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` retired
 
 ---
 
-## Phase 0 — Foundations · `[~]`
+## Phase 0 — Foundations · `[x]`
 
 - [x] Project charter, CLAUDE.md, README, roadmap (2026-11-18)
 - [x] Prior-art survey ([docs/prior-art.md](docs/prior-art.md))
@@ -44,11 +44,14 @@ Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` retired
 - [x] Progress dashboard: `make dashboard` builds it from this file, the specs and labs, git,
       [architecture.toml](docs/architecture/architecture.toml) and saved copies of Jira and Azure
       (THL-25, 2026-11-22)
-- [ ] Azure cost guardrails **before** the model deployment
+- [x] Azure cost guardrails **before** the model deployment
       ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md), THL-24; the brake moved here from
       Phase 2): parked by default (`make foundry-up` / `foundry-down`), capacity 1, Azure Policy
       (Haiku, Global Standard, a cap of 3, one region), the brake at ₹1,425 / ₹1,000 and nightly,
       `make azure-sweep`, and a test that the numbers agree
+
+Phase 0 closed on 2026-12-11: [SPEC-001](docs/specs/SPEC-001-phase-0-foundations.md) is Built. R20's
+72-hour limit was removed, so how late a model charge reaches the budgets is unmeasured.
 
 **Exit gate:** sandboxes reachable with read-only tokens; CI green on an empty package; the model
 deployment parked and `make azure-sweep` clean.
