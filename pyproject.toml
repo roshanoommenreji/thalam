@@ -10,6 +10,9 @@ dependencies = [
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
     "packaging>=26.3",
+    "langgraph>=1.3.2,<2",
+    "langgraph-checkpoint-postgres>=3.3.0,<4",
+    "langchain-ollama>=1.2.0,<2",
 ]
 
 [project.optional-dependencies]
@@ -25,7 +28,8 @@ requires = ["hatchling==1.33.0"]   # pinned, as in Kaval
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["services/shared/thalam_shared", "services/collector/thalam_collector"]
+packages = ["services/shared/thalam_shared", "services/collector/thalam_collector",
+            "services/agent/thalam_agent"]
 
 [tool.ruff]
 line-length = 100

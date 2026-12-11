@@ -81,6 +81,10 @@ SPEC-002 is Built (WP-07). THL-2 moves to Done in Jira by Roshan.
 
 ## Phase 2 — Read-only chat agent · `[ ]`
 
+Built in three slices (2026-12-11): [SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md),
+a command-line agent that answers safely on a local model (approved);
+SPEC-004, the hosted model and tracing; SPEC-005, web chat, ServiceNow read and Foundry IQ.
+
 - [ ] LangGraph chat graph with read-only tools (release search, graph queries, calendar, Jira
       read, ServiceNow read), Postgres checkpointer, per-user threads
 - [ ] Guardrails v1 ([ADR-0005](docs/adr/0005-layered-guardrails.md)): identity, input screen,
@@ -94,7 +98,8 @@ SPEC-002 is Built (WP-07). THL-2 moves to Done in Jira by Roshan.
 - [ ] Tracing to Langfuse; token cost per conversation recorded
 - [ ] Eval harness: 20 golden release questions + 10 injection cases (Kaval ADR-0018, 0072),
       as a CI gate
-- [ ] Compose gains Ollama and Langfuse (moved from Phase 1, ADR-0015)
+- [ ] Compose gains Langfuse (moved from Phase 1, ADR-0015). Ollama is the copy installed on the
+      laptop, not a Compose service (SPEC-003 question 8, 2026-12-11)
 - [ ] `audit_event` table
 
 **Exit gate:** evals pass; an injection planted in a Jira description changes nothing.
