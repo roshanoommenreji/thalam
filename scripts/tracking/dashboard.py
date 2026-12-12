@@ -1386,7 +1386,7 @@ def render_devops(d: Data, md: Md) -> str:
     nodes = _nodes("devops", d, _devops_look)
     pipeline = diagrams.graph(nodes, _edges("devops", d),
                               uid="dev", aria="From a story branch through two hooks and the "
-                                              "local checks to a pull request, five required "
+                                              "local checks to a pull request, six required "
                                               "checks, the ruleset and a squash merge to main; "
                                               "from Phase 7, one image built once and signed, "
                                               "staging, the promote gate and production.")
@@ -1403,9 +1403,9 @@ def render_devops(d: Data, md: Md) -> str:
     return f"""
 <section class="view" id="view-devops" aria-labelledby="h-devops" hidden>
   <h2 id="h-devops">DevOps</h2>
-  <p class="lede">How a change reaches <code>main</code>, how it will reach production, and how Azure changes. Code goes by pull request only, behind five required checks: that is CI, and it runs today. CD is Phase 7's: <code>main</code> builds one signed image that is proved in staging and promoted to prod by its digest, never rebuilt. Azure goes by a Terraform plan that is read before it is applied.</p>
+  <p class="lede">How a change reaches <code>main</code>, how it will reach production, and how Azure changes. Code goes by pull request only, behind six required checks: that is CI, and it runs today. CD is Phase 7's: <code>main</code> builds one signed image that is proved in staging and promoted to prod by its digest, never rebuilt. Azure goes by a Terraform plan that is read before it is applied.</p>
   {_legend(states)}
-  {_figure(pipeline, "Left to right: the laptop's hooks and checks, the pull request, the five checks the ruleset requires by name, the merge. The right-hand column is CD, Phase 7: build once, staging, the promote gate, production.")}
+  {_figure(pipeline, "Left to right: the laptop's hooks and checks, the pull request, the six checks the ruleset requires by name, the merge. The right-hand column is CD, Phase 7: build once, staging, the promote gate, production.")}
   <div class="two">
     <div class="card"><h3>Required on main</h3><p class="muted small">Read from <code>.github/rulesets/main.json</code>.</p><ul class="plain">{required}</ul></div>
     <div class="card"><h3>What the checks run</h3><dl class="facts"><dt>Tests</dt><dd>{total} test functions; pytest runs each parametrized case</dd><dt>Lint</dt><dd>ruff and mypy --strict</dd><dt>Secrets</dt><dd>gitleaks, before each commit and over all history in CI</dd><dt>Scanning</dt><dd>CodeQL on Python and on the workflows; Dependabot weekly</dd></dl></div>

@@ -1,7 +1,8 @@
 # K9: make targets (the developer command line)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C07 `ci-and-rules` (the `Makefile`),
-> which calls scripts owned by C02, C04, C05 and C06. This is the pilot's only CLI today: CI calls
+> **Live: frozen from day one.** Approved at G-truth (PR #26); four targets added by ACR-004
+> (ARCH-2.1), 25 in all. Provider: C07 `ci-and-rules` (the `Makefile`), which calls scripts owned
+> by C02, C04, C05, C06 and the chat agent. This is the pilot's only CLI today: CI calls
 > `make lint`, and Lab 00 and the plans tell Roshan to type the rest. Confidence: high (read from
 > the Makefile; no target was run). `SHELL := /bin/bash`; the default goal is `help`.
 
@@ -9,7 +10,7 @@
 |---|---|---|---|
 | `help` | lists targets from their `##` comments | | no |
 | `sync` | `uv sync --locked --all-extras` | | no |
-| `lint` | `ruff check services scripts infra migrations`, then `mypy --strict` on services, scripts/dev, ops, tracking and the guardrails module | sync | no |
+| `lint` | `ruff check services scripts infra migrations evals`, then `mypy --strict` on services, scripts/dev, ops, tracking, the guardrails module and `evals/chat` | sync | no |
 | `test` | `pytest -q`, then `scripts/dev/spec_coverage.py` | sync | no (database tests skip without Postgres) |
 | `hooks` | installs the pre-commit and commit-msg hooks | | no |
 | `secrets-scan` | `gitleaks git --config .gitleaks.toml --redact` over the whole history; fails if gitleaks is missing | gitleaks | no |
@@ -17,9 +18,13 @@
 | `db-up` | `docker compose up -d --wait postgres` | Docker, `.env` | compose reads it |
 | `db-down` | `docker compose down` (the volume stays) | Docker | no |
 | `migrate` | `alembic upgrade head` as the owner | `db-up` | in Python |
-| `db-roles` | `scripts/ops/db_roles.py` (K2), after every `migrate` | `migrate` | in Python |
+| `db-roles` | `scripts/ops/db_roles.py` (K2): the three roles, and LangGraph's checkpoint tables in schema `agent`, after every `migrate` | `migrate` | in Python |
 | `load` | `uv run python -m thalam_collector load evals/company`: loads the company folder as `thalam_loader` in one transaction; on any problem it writes nothing. Output is counts, names and warnings only (K7) | `db-roles` | in Python |
 | `ask` | `uv run python -m thalam_shared.ask $Q`, e.g. `make ask Q="before cart-api 2.3"`: answers from Postgres as `thalam_reader` at REPEATABLE READ (K8 rule 6). `Q` reaches the recipe as an environment variable and is only split into words; an empty `Q` prints usage and exits 2 | `load` | in Python |
+| `chat` | `uv run python -m thalam_agent "$Q"`: the read-only chat agent (SPEC-003). Unlike `ask`, the whole of `Q` is **one** argument, read as a question; with no `Q` it opens a conversation (an empty line ends it). Runs as `thalam_agent`, reads the Jira sandbox with the read token, asks the local model. Prints the facts, then `Model summary: ...` if the guard keeps it. Exit codes: 0 answered; 1 the model or Postgres is unavailable, or a step could not be recorded (so nothing is shown); 2 bad input or a missing setting | `load`, Ollama with `LLM_LOCAL_MODEL` pulled, `.env` | in Python |
+| `evals` | `uv run pytest evals/chat -ra`: the real model against 20 golden questions and 10 injection cases (SPEC-003-R14). About 12 to 22 minutes on a CPU. Reads the fixture company from files, so no Postgres and no Jira: only Ollama. A missing model fails when `THALAM_REQUIRE_MODEL=1` and skips otherwise | `sync`, Ollama with `granite4:3b` | no (the two `LLM_LOCAL_*` names, if set in the environment) |
+| `jira-csv` | `scripts/dev/jira_csv.py`: writes `build/jira-import.csv` (git-ignored) from `evals/company/jira/search.json` and `evals/chat/jira_descriptions.yaml`: 14 issues, their keys, one fix version, statuses mapped to Jira's default workflow, and one planted instruction on CHK-215. Roshan imports it by hand (Lab 02) | | no |
+| `jira-check` | `scripts/dev/jira_check.py`: compares the sandbox with that file (status, summary, description) using the read token, GET only. Exit codes: 0 matches; 1 differences or Jira unreachable; 2 a setting is missing | `.env` | in Python |
 | `guardrails-plan` | `tf.py plan`: changes nothing | az login, `.env` | in Python |
 | `guardrails-apply` | `tf.py apply`: **creates Azure resources, Roshan's go** | a saved plan | in Python |
 | `foundry-up` | `foundry_park.py up`: creates the Claude deployment only if every guardrail holds | | in Python |
@@ -37,7 +42,7 @@
 3. `.claude/settings.json` also allows and asks for targets the Makefile does not have
    (`up`, `down`, `nuke`, `lab-up`): stale, see the drift report.
 
-Nothing is planned any more: `load` joined with ACR-001 and `ask` with ACR-002. `make` turns any
+Nothing is planned any more: `load` joined with ACR-001, `ask` with ACR-002 and the four above with ACR-004. `make` turns any
 recipe failure into its own exit 2, so a script's exit code (such as `ask`'s 3) is read from the
 direct command, not from `make`.
 

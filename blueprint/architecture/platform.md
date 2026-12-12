@@ -8,7 +8,7 @@
 | Place | What runs there | Evidence | Confirmed? |
 |---|---|---|---|
 | The laptop (Windows, Git Bash, uv, make, Docker Desktop) | all code, all tests, Postgres in Docker, every `make` target | `Makefile`, `compose.yaml`, journals | yes (code), not run here |
-| Postgres 16 + pgvector in Docker | seven tables, `127.0.0.1` only, credentials from `.env`, image pinned by digest | `compose.yaml`, `test_compose.py` | code yes; no container was started |
+| Postgres 16 + pgvector in Docker | eight tables (ARCH-2.1), `127.0.0.1` only, credentials from `.env`, image pinned by digest | `compose.yaml`, `test_compose.py` | code yes; no container was started |
 | GitHub (public repo) | CI, CodeQL, Dependabot, the ruleset | `.github/`, `gh pr list` showed 24 PRs | PRs yes; live ruleset UNCONFIRMED |
 | Azure (one resource group) | Foundry account and project, policy, two budgets, brake runbook, nightly schedule, action group | `infra/`, Lab 00, journal 2026-11-22 | UNCONFIRMED live |
 | Claude on Microsoft Foundry | one parked deployment, Claude Haiku 5.5, capacity 1 | `foundry_park.py` | UNCONFIRMED: parked by default |

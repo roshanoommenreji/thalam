@@ -1,13 +1,15 @@
 # K10: repo gates (CI checks, ruleset, commit rules, the spec-to-test table)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26). Providers: C07 `ci-and-rules`
+> **Live: frozen from day one.** Approved at G-truth (PR #26); the sixth check added by ACR-004
+> (ARCH-2.1, ruleset changed in PR #54). Providers: C07 `ci-and-rules`
 > (`.github/`, hooks) and C04 `repo-checks` (`scripts/dev/`). These are the interfaces between a
-> change and `main`. Confidence: high for the files; the live GitHub ruleset was **not** read
-> (UNCONFIRMED that it matches `.github/rulesets/main.json`).
+> change and `main`. Confidence: high for the files, and for the ruleset: on 2026-12-12 the live
+> GitHub ruleset was written from `.github/rulesets/main.json` and a merge was refused until its
+> checks were green.
 
 ## Required checks on `main` (`.github/rulesets/main.json`)
 
-`lint`, `test`, `secrets`, `codeql (python)`, `codeql (actions)`. Pull request only; squash merge
+`lint`, `test`, `secrets`, `codeql (python)`, `codeql (actions)`, `evals`. Pull request only; squash merge
 only; linear history; no deletion; no force push; zero required approvals; no bypass actors.
 Job names in `ci.yml` and `codeql.yml` are short on purpose: renaming one un-requires it.
 
@@ -17,6 +19,7 @@ Job names in `ci.yml` and `codeql.yml` are short on purpose: renaming one un-req
 | `test` | Postgres service (the compose image, by digest); `alembic upgrade head`, `alembic check`, downgrade to base then upgrade, `db_roles.py`, `pytest -ra` with `THALAM_REQUIRE_DB=1`, `spec_coverage.py` |
 | `secrets` | gitleaks v8.30.1 (sha256-checked), `gitleaks git` over the whole history |
 | `codeql` | python and actions, from `codeql.yml` |
+| `evals` | Ollama as a service (the image pinned by digest); pulls `granite4:3b`; `pytest evals/chat -ra` with `THALAM_REQUIRE_MODEL=1`, so a missing model fails. About 13 minutes, 30-minute timeout (SPEC-003-R14) |
 
 Actions are pinned to full commit SHAs; the token is read-only; no job reads a secret. Dependabot
 opens weekly grouped PRs (Saturdays) for `github-actions` and `uv`.

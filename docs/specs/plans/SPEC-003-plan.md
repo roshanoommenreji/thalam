@@ -16,6 +16,27 @@ Pydantic 2, pytest.
 
 **Spec:** [SPEC-003](../SPEC-003-phase-2-chat-answers-safely.md).
 
+## As built (2026-12-12)
+
+The code blocks below are the plan as approved on 2026-12-11 and are kept as written. Where `main`
+differs, the code wins. The places, with the PR that changed each:
+
+- **Task 3 (#50):** the model is `granite4:3b`, not `gemma3:1b` (spec question 7; measured table in
+  the spec's Numbers).
+- **Tasks 7 and 8 (#51):** the graph is streamed so the facts print before the model words them
+  (spec amendment of 2026-12-11), and the wording step is one sentence under 25 words over at most
+  8 fact lines (`phrase.MAX_LINES`), after profiling the latency (spec Numbers).
+- **Task 9 (#52):** the `evals` job pulls the model with `curl` to Ollama's `/api/pull`, and runs
+  `pytest evals/chat -ra` with `THALAM_REQUIRE_MODEL=1`.
+- **Task 10 (#53, #55):** the import file has a **Project type** column and maps statuses to Jira's
+  default workflow (spec R12, amended 2026-12-12), both found at the live import. Risk 3 and risk 5
+  below are resolved: the CSV import keeps keys, and a missing key does not fail a `key in (...)`
+  search.
+- **Ruleset (#54):** `evals` became required after three green runs, and the live ruleset was
+  changed with Roshan's go (ACR-004).
+- **Task 11:** the latency target was not met and is recorded as hardware-bound; the live proof is
+  Lab 02 and the shape is ADR-0016.
+
 ## How every task ends
 
 - One branch per task, `feat/THL-3-<slug>`, one PR, squash merge after CI is green. If stories are
@@ -2588,7 +2609,9 @@ Then republish the dashboard and update Jira.
 2. **It repeats planted words in the summary** — measured in Task 9; needs a spec amendment, not a
    weaker case.
 3. **The CSV import does not keep keys on Jira Free** — found in Task 11; needs a spec amendment.
+   *Resolved 2026-12-12: it keeps them (Lab 02).*
 4. **Library details** (`ChatOllama(format=...)`, LangGraph's checkpoint table names) — checked in
    Tasks 3 and 7 by running them.
 5. **One missing key may fail the whole Jira query** (`key in (...)`), so a release would show no
    live status at all. Not yet checked; try it against the sandbox in Task 11.
+   *Resolved 2026-12-12: it does not (Lab 02).*

@@ -1,6 +1,6 @@
 # SPEC-003 — Phase 2, slice 1: a chat agent that answers safely
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 2 · THL-3 (the Phase 2 epic); one story per plan task
 - **Approved by / date:** Roshan, 2026-12-11, including the proposals for questions 4–8
 - **Plan:** [SPEC-003-plan.md](plans/SPEC-003-plan.md)
@@ -135,5 +135,24 @@ Phase 2 itself closes after SPEC-005.
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Filled in on 2026-12-12, when Lab 02's evidence closed this slice. Phase 2 itself stays open for
+SPEC-004 and SPEC-005.
+
+- **Hours:** not measured. Calendar span 2026-12-11 (approved) to 2026-12-12 (Built), two days, in
+  eleven plan tasks and PRs #50 to #55.
+- **Pages reviewed:** not measured.
+- **Defects after merge:** one, in two parts. The import file merged in #53 lacked a **Project
+  type** column and used statuses the importer cannot create; the live import found both and #55
+  fixed them (R12 amended). Separately, #55's first push failed `lint` on a line of 101
+  characters, and CI refused the merge until it was fixed, so that one never reached `main`.
+- **Tokens used:** not measured.
+- **Numbers:** 20 of 20 golden questions and 10 of 10 injection cases on `granite4:3b`; a hostile
+  scripted model changes nothing; latency 46 to 108 s per question on the laptop CPU against a
+  target of 20 s, **not met** (see Numbers). Cost ₹0.
+- **Did the spec catch anything the old way would have missed?** Yes. Measuring the riskiest
+  assumption in Task 3 found that the named model picked 7 of 20, so `granite4:3b` replaced it
+  before eight more tasks were built on it. The "Not verified yet" list named the CSV import and
+  the Free plan, and the live import then found two things it had not foreseen. The first live
+  run also showed what the spec's own failure section predicted: the model's summary can be wrong
+  (it counted "open: 2 of 2" as one), with nothing planted, which is why the facts print first and
+  carry the weight.

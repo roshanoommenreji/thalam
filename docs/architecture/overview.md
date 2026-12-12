@@ -37,10 +37,45 @@ design below, only a file-reading collector, Postgres and a read-only CLI exist.
    `SELECT`, and builds one `Graph`. `must_ship_before` follows each release's needs upstream
    first, skips what prod already satisfies and reports what nothing can satisfy.
 
-Not built yet: the agent, guard, gateway, executor, policy and web chat, Ollama, Langfuse and
-Foundry IQ. Phase 1 calls no model.
+Phase 1 calls no model. Phase 2's first slice adds one, below.
 
-## Components: the full design (Phases 2 to 8, not built)
+## Built today: Phase 2, slice 1, a chat agent that answers safely
+
+[SPEC-003](../specs/SPEC-003-phase-2-chat-answers-safely.md) and
+[ADR-0016](../adr/0016-phase-2-chat-agent-shape.md): `make chat` answers a release question in
+plain words, on a small local model, and cannot be steered by what Jira says. The proof to run is
+[Lab 02](../labs/02-chat-answers.md).
+
+```
+ question ─▶ flatten, cap
+    ▼
+ PICK    model (Ollama, granite4:3b): one entry of a fixed menu, as JSON a Pydantic schema checks
+         sees: instructions, component names, the question, earlier questions and picks. No Jira text
+    ▼
+ RUN     read-only code: Phase 1 graph queries (as thalam_agent) · Jira read (GET, read token)
+         ─▶ audit_event row written (no row, no answer) ─▶ FACTS print here
+    ▼
+ PHRASE  model: one sentence; Jira text only flattened, capped and labelled as data
+         guard: dropped if it holds a URL or a key, component or version the facts lack
+         ─▶ "Model summary: ..." under the facts
+```
+
+- **Who can do what.** `thalam_agent` reads the graph tables, appends to `audit_event`, and reads
+  and writes only its own checkpoint tables (schema `agent`, one thread per user and name). It
+  cannot write the graph, and there is no Jira write call in its code (rule 3).
+- **What the model never does.** It never reads Jira text when it picks, and it does not decide what
+  the facts say: code prints them. A poisoned description can at worst make the summary wrong, and
+  the facts above it stay right.
+- **What runs it.** Ollama on the laptop (not in Compose), and the Jira sandbox, seeded by a CSV
+  import (`make jira-csv`, then Lab 02). CI runs the same model as the `evals` job, the sixth
+  required check on `main`.
+
+Not built yet: the hosted model and its router (SPEC-004), Langfuse, the guard's input screen, the
+gateway and web chat, ServiceNow read and Foundry IQ (SPEC-005), the executor and policy. The graph
+does not work out compound questions, such as "is payments-api safe to release before ledger-svc?":
+each needs a menu entry first.
+
+## Components: the full design (Phases 2 to 8; only the first slice of Phase 2 is built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.
 
@@ -83,8 +118,9 @@ None of these is reachable from `agent` or `executor`.
 
 ## Core entities
 
-The seven tables below exist (migration 0001, live contract K1). Two kinds: a mirror is made to
-match its file on every load, and a written-once table only gains rows.
+The eight tables below exist (migrations 0001 and 0002, live contract K1). Three kinds: a mirror
+is made to match its file on every load, a written-once table only gains rows, and `audit_event`
+is appended to by the agent and never read back by it.
 
 | Table | Meaning |
 |---|---|
@@ -95,10 +131,12 @@ match its file on every load, and a written-once table only gains rows.
 | `release_event` | every state change and re-plan of a release, with its time and window; the current state and window are the latest events. Written once |
 | `release_item` | the Jira issues in that release: key, summary, status. Mirror |
 | `calendar_window` | freeze and blackout windows. Mirror |
+| `audit_event` | one row per chat turn: who, which thread, the question (capped), the lookup picked, its component and version, the outcome, the guard's verdict and the model. Append-only for the agent |
 
-Not built yet, and added by the phase that needs it: `audit_event` and the LangGraph checkpoint
-tables in Phase 2; `proposal` → `decision` → `execution` → `outcome`, Kaval's chain unchanged, in
-Phase 3; `check` and `check_result` in Phase 4.
+LangGraph's three checkpoint tables live in schema `agent`, apart from these.
+
+Not built yet, and added by the phase that needs it: `proposal` → `decision` → `execution` →
+`outcome`, Kaval's chain unchanged, in Phase 3; `check` and `check_result` in Phase 4.
 
 ## Release life cycle
 

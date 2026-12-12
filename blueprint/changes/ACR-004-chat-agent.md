@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | Kind | minor (additive), with one security-relevant part (K2) |
-| Version | next after the current `BASELINE.lock` |
+| Version | ARCH-2.0 → ARCH-2.1 |
 | Affects | K1, K2, K3, K9, K10, `blueprint/BASELINE.lock` |
 | Impact | Adds the first model-driven component. No existing command, table or role changes behaviour |
-| Status | proposed. Approval = Roshan merges this PR; closing it rejects it |
+| Status | approved (Roshan merged it with PR #50); applied to the contracts and the lock on 2026-12-12 |
 
 ## Why
 

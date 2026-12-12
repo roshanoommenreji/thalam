@@ -1,12 +1,15 @@
-# K1: release-graph schema (Postgres, migration 0001)
+# K1: release-graph schema (Postgres, migrations 0001 and 0002)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C02 `release-store`. Source of truth
-> is `migrations/versions/0001_release_graph.py`; `services/shared/thalam_shared/models.py` must
-> match it, and CI proves that (`alembic check`, `test_the_check_constraints_and_the_models_agree`).
-> Confidence: high. Read from the code on `origin/main` 2829a63; no database was opened.
+> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1). Provider:
+> C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py` and
+> `0002_agent_state.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
+> that (`alembic check`, `test_the_check_constraints_and_the_models_agree`). Confidence: high. Read
+> from the code; no database was opened.
 
-Seven tables. Naming convention: `pk_<table>`, `uq_<table>_<cols>`, `fk_<table>_<col>_<ref>`,
-`ck_<table>_<name>`. No foreign key cascades. Revision `0001`, `down_revision = None`.
+Eight tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
+`fk_<table>_<col>_<ref>`, `ck_<table>_<name>`. No foreign key cascades. Revision `0001` has
+`down_revision = None` and makes the first seven tables; revision `0002` (`down_revision = '0001'`)
+makes `audit_event` and the schema.
 
 | Table | Kind | Columns (all NOT NULL unless marked `?`) |
 |---|---|---|
@@ -17,6 +20,7 @@ Seven tables. Naming convention: `pk_<table>`, `uq_<table>_<cols>`, `fk_<table>_
 | `release_event` | written once | `id` pk; `release_id` fk; `kind` text; `state` text `?`; `window_start` date `?`; `window_end` date `?`; `at` timestamptz; unique (`release_id`, `at`); checks `kind`, `state`, `shape`, `window` below |
 | `release_item` | mirror | `id` pk; `release_id` fk; `jira_key` text; `summary` text (untrusted, capped 255); `status` text; unique (`release_id`, `jira_key`) |
 | `calendar_window` | mirror | `id` pk; `name` text unique; `kind` text; `starts` date; `ends` date; checks `kind`: `kind IN ('freeze','blackout')`, `order`: `ends >= starts` |
+| `audit_event` | append-only | `id` pk identity; `at` timestamptz default `now()`; `actor`, `thread`, `question` (flattened and capped before it is written), `lookup`, `component`, `version`, `outcome`, `verdict`, `model` text; check `outcome`: `outcome IN ('answered','refused','unavailable')` |
 
 `release_event` checks, exactly:
 - `kind`: `kind IN ('state', 'replan')`
@@ -34,10 +38,18 @@ Seven tables. Naming convention: `pk_<table>`, `uq_<table>_<cols>`, `fk_<table>_
 3. The nine state names live twice, in `lifecycle.STATES` and in the migration (a migration must not
    import app code). A test fails if the two drift.
 4. Free text from catalogs and Jira (`description`, `summary`) is flattened and capped before it
-   reaches a row, and is never printed by any CLI (CLAUDE.md rule 4).
-5. Documented but **not** in the schema: `proposal`, `decision`, `execution`, `outcome`, `check`,
-   `check_result`, `audit_event`, LangGraph checkpoint tables, and a version range on `dependency`
-   (the range moved to `release_need`). See the drift report.
+   reaches a row, and is never printed by any CLI. `chat` also reads Jira's own text, but only to
+   hand it, flattened, capped at 500 characters and labelled as data, to the model; it prints keys
+   and plain-word statuses, never the text (CLAUDE.md rule 4, SPEC-003-R5 and R7).
+5. **Append-only** (`audit_event`): the chat agent only `INSERT`s, one row per turn (SPEC-003-R11),
+   and K2 gives it no `SELECT`, `UPDATE` or `DELETE` there. The owner could still change a row, so
+   this is not tamper evidence.
+6. **Schema `agent`** holds LangGraph's three checkpoint tables (`checkpoints`, `checkpoint_blobs`,
+   `checkpoint_writes`). The migration only creates the schema; `scripts/ops/db_roles.py` creates
+   the tables with LangGraph's own setup, as the owner, so the agent never has `CREATE`.
+7. Documented but **not** in the schema: `proposal`, `decision`, `execution`, `outcome`, `check`,
+   `check_result`, and a version range on `dependency` (the range moved to `release_need`). See the
+   drift report.
 
 ## Change rule
 

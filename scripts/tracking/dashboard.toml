@@ -37,7 +37,7 @@ guardrail_requirements = ["SPEC-001-R13", "SPEC-001-R14", "SPEC-001-R15", "SPEC-
 [[links]]
 label = "GitHub repository"
 url   = "https://github.com/roshanoommenreji/thalam"
-note  = "Public since 2026-11-18. main takes pull requests only, behind five required checks."
+note  = "Public since 2026-11-18. main takes pull requests only, behind six required checks."
 
 [[links]]
 label = "Roadmap"
