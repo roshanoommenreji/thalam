@@ -28,7 +28,8 @@
           { "context": "test", "integration_id": 15368 },
           { "context": "secrets", "integration_id": 15368 },
           { "context": "codeql (python)", "integration_id": 15368 },
-          { "context": "codeql (actions)", "integration_id": 15368 }
+          { "context": "codeql (actions)", "integration_id": 15368 },
+          { "context": "evals", "integration_id": 15368 }
         ]
       }
     }

@@ -1,4 +1,4 @@
-"""K10: the five checks the ruleset requires on `main` are job names in the workflows.
+"""K10: the six checks the ruleset requires on `main` are job names in the workflows.
 
 GitHub matches a required check by the name a job reports. Rename a job and the ruleset keeps
 asking for a name that no longer runs: the check is silently un-required. Nothing compared the two
@@ -17,7 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 RULESET = json.loads((ROOT / ".github" / "rulesets" / "main.json").read_text(encoding="utf-8"))
-REQUIRED = ["lint", "test", "secrets", "codeql (python)", "codeql (actions)"]
+REQUIRED = ["lint", "test", "secrets", "codeql (python)", "codeql (actions)", "evals"]
 EXPRESSION = re.compile(r"\$\{\{\s*matrix\.(\w+)\s*\}\}")
 
 
@@ -54,7 +54,7 @@ def _required_contexts() -> list[str]:
     return [check["context"] for check in checks]
 
 
-def test_the_ruleset_requires_exactly_the_five_checks_in_k10() -> None:
+def test_the_ruleset_requires_exactly_the_six_checks_in_k10() -> None:
     assert _required_contexts() == REQUIRED
 
 
