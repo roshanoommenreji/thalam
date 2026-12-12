@@ -1,8 +1,8 @@
 # SPEC-004 — Phase 2, slice 2: a hosted pick, a cost cap in code, and traces
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 2 · THL-3 (the Phase 2 epic); one story per plan task
-- **Approved by / date:** _not yet_ (Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-12, including the proposals for questions 4–8
 
 > `CLAUDE.md` wins over anything written here. Drafted through `superpowers:brainstorming` on
 > 2026-12-12 ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)). Phase 2 is split in three:
@@ -83,7 +83,7 @@ and send Jira text off the laptop.
 | 8 | When is the spend go? | `make foundry-up` only for the live proof, on Roshan's go, then `make foundry-down` and `make azure-sweep` | 2026-12-12 |
 
 Questions 4 to 8 are proposals made with the design on 2026-12-12 and approved with it ("write the
-spec"); they are re-confirmed when Roshan approves this document.
+spec"); Roshan re-confirmed them when he approved this document on the same day.
 
 ## Requirements
 
