@@ -1,6 +1,6 @@
 # K3: settings by name (`.env` and the environment)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1). Provider: C02 `release-store`
+> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1), the hosted and tracing names by ACR-005 (ARCH-2.2). Provider: C02 `release-store`
 > (`services/shared/thalam_shared/env.py`), plus `.env.example`, which is the list of every name.
 > Confidence: high. No `.env` was opened: only the code and `.env.example` were read.
 
@@ -22,11 +22,12 @@ Nothing sources `.env` into a shell. The Makefile never exports it. A caller ask
 | `THALAM_REQUIRE_MODEL` | `evals/chat/test_chat_evals.py` | `1` turns a missing local model into a failure instead of a skip (the `evals` job sets it) |
 | `LLM_LOCAL_MODEL`, `LLM_LOCAL_BASE_URL` | `thalam_agent/__main__.py`, `evals/chat/test_chat_evals.py` (environment only, with defaults) | the Ollama model name (`granite4:3b`) and its address, for `make chat` |
 | `JIRA_SANDBOX_CLOUD_ID`, `JIRA_SANDBOX_EMAIL`, `JIRA_READ_TOKEN` | `thalam_agent/__main__.py`, `scripts/dev/jira_check.py`, and below | the sandbox Jira, read only: `make chat` and `make jira-check` |
+| `LLM_HOSTED_ROUTES`, `LLM_HOSTED_PROVIDER`, `LLM_HOSTED_MODEL`, `LLM_MONTHLY_TOKEN_BUDGET_USD`, `ANTHROPIC_FOUNDRY_RESOURCE`, `ANTHROPIC_FOUNDRY_API_KEY` | `thalam_agent/__main__.py`, `hosted.py`, `evals/chat/test_chat_evals.py` | the hosted pick (SPEC-004). `LLM_HOSTED_ROUTES` is empty or `pick` and nothing else; empty means no hosted call and none of the other five is read. `LLM_HOSTED_PROVIDER` must be `foundry-anthropic`. `LLM_MONTHLY_TOKEN_BUDGET_USD` must be above 0 and at most 10, or the agent exits 2. Resource name and key are never printed. `THALAM_EVAL_HOSTED=1` (environment only) points the live evals at it |
+| `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | `thalam_agent/tracing.py` | traces. Export is on only when the host is `https` and both keys are real; a missing or placeholder value means no tracing and no error |
 | `JIRA_SANDBOX_CLOUD_ID`, `JIRA_SANDBOX_EMAIL`, `JIRA_READ_TOKEN`, `SERVICENOW_BASE_URL`, `SERVICENOW_READ_USER`, `SERVICENOW_READ_PASSWORD`, `SLACK_BOT_TOKEN`, `ANTHROPIC_FOUNDRY_RESOURCE`, `ANTHROPIC_FOUNDRY_API_KEY`, `LLM_HOSTED_MODEL` | `scripts/dev/check_sandboxes.py` | read-only sandbox checks |
 | `ANTHROPIC_FOUNDRY_RESOURCE`, `LLM_HOSTED_MODEL`, `THALAM_ALERT_EMAIL`, `CLAUDE_ORGANIZATION_NAME`, `CLAUDE_COUNTRY_CODE`, `CLAUDE_INDUSTRY` | `scripts/ops/foundry_park.py`, `tf.py` | Azure guardrails; `tf.py` passes them to Terraform as `TF_VAR_*`, and `ARM_SUBSCRIPTION_ID` comes from `az account show` |
 
-`.env.example` also lists names nothing reads yet (`LLM_MONTHLY_TOKEN_BUDGET_USD`,
-`LANGFUSE_*`, `OTEL_*`, `JIRA_WRITE_TOKEN`, `SERVICENOW_WRITE_*`, `SLACK_APP_TOKEN`): placeholders for
+`.env.example` also lists names nothing reads yet (`OTEL_*`, `JIRA_WRITE_TOKEN`, `SERVICENOW_WRITE_*`, `SLACK_APP_TOKEN`): placeholders for
 phases not built. They stay in the file; they are not part of the live contract until code reads them.
 
 ## Rules that hold
