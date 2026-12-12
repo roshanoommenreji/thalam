@@ -35,8 +35,9 @@ def build(root: Path) -> str:
         versions = fields["fixVersions"]
         if len(versions) != 1:
             raise SystemExit(f"{key}: the import file holds exactly one fix version per issue")
-        writer.writerow([key, "Task", fields["summary"], JIRA_STATUS[fields["status"]["name"]],
-                         versions[0]["name"], texts.get(key, ""), project, PROJECTS[project], "software"])
+        status = JIRA_STATUS[fields["status"]["name"]]
+        writer.writerow([key, "Task", fields["summary"], status, versions[0]["name"],
+                         texts.get(key, ""), project, PROJECTS[project], "software"])
     return out.getvalue()
 
 
