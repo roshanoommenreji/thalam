@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from thalam_agent.model import Usage
+
 
 class FakeModel:
     name = "fake"
@@ -13,12 +15,13 @@ class FakeModel:
         self._script = replies if callable(replies) else None
         self._replies = [] if callable(replies) else list(replies)
         self.calls: list[tuple[str, str]] = []
+        self.usage = Usage()
 
     def complete(self, system: str, user: str, schema: dict[str, Any]) -> str:
         self.calls.append((system, user))
-        if self._script is not None:
-            return self._script(system, user)
-        return self._replies.pop(0)
+        reply = self._script(system, user) if self._script is not None else self._replies.pop(0)
+        self.usage = Usage(len(system + user) // 4, len(reply) // 4)
+        return reply
 
 
 def release_keys_from(company: Any) -> Callable[[str, str], list[str]]:
