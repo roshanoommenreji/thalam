@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-TARGET = "services/shared/tests/test_migrations.py::test_the_eight_tables_and_nothing_else"
+TARGET = "services/shared/tests/test_migrations.py::test_the_nine_tables_and_nothing_else"
 
 
 def _run(require: str) -> subprocess.CompletedProcess[str]:

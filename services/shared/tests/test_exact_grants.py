@@ -8,7 +8,7 @@ Characterisation: it pins the grants as they are today.
 
 Skips without a migrated Postgres; CI sets THALAM_REQUIRE_DB=1, which makes a skip a failure.
 """
-# covers: SPEC-003-R10
+# covers: SPEC-003-R10, SPEC-004-R1
 
 from __future__ import annotations
 
@@ -117,11 +117,11 @@ def test_the_loader_may_use_its_sequences_and_nobody_else_may_use_any(as_role: S
         "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
         " WHERE n.nspname = 'public' AND c.relkind = 'S' ORDER BY c.relname"))]
     assert sequences, "no sequences in public: the check would prove nothing"
-    assert "audit_event_id_seq" in sequences
+    assert {"audit_event_id_seq", "model_call_id_seq"} <= set(sequences)
     for sequence in sequences:
         # The loader never writes the audit trail, so it may not even draw its numbers. The agent
         # needs no sequence at all: an identity column is filled on the strength of INSERT.
-        loader_uses = sequence != "audit_event_id_seq"
+        loader_uses = sequence not in ("audit_event_id_seq", "model_call_id_seq")
         for role, privilege, expected in (
                 (LOADER, "USAGE", loader_uses), (LOADER, "SELECT", False),
                 (LOADER, "UPDATE", False),
@@ -177,7 +177,8 @@ def test_each_role_may_use_the_public_schema(as_role: Switch, role: str) -> None
 def test_the_agent_holds_exactly_its_grants(as_role: Switch) -> None:
     db = as_role(None)
     assert _table_grants(db, AGENT) == {**{t: {"SELECT"} for t in SEVEN},
-                                        "audit_event": {"INSERT"}}
+                                        "audit_event": {"INSERT"},
+                                        "model_call": {"SELECT", "INSERT"}}
     rows = db.execute(text(
         "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
         " WHERE table_schema = 'agent' AND grantee = :role"), {"role": AGENT}).all()
