@@ -19,7 +19,7 @@ K9_TARGETS = (
     "help", "sync", "lint", "test", "hooks", "secrets-scan", "sandboxes", "db-up", "db-down",
     "migrate", "db-roles", "load", "ask", "chat", "evals", "guardrails-plan",
     "guardrails-apply", "foundry-up", "foundry-down", "foundry-status", "azure-sweep",
-    "dashboard", "dashboard-azure",
+    "dashboard", "dashboard-azure", "jira-csv", "jira-check",
 )
 # `load` joined K9 with ACR-001 (ARCH-1.1), `ask` with ACR-002 (ARCH-1.2), `chat` and `evals` with
 # ACR-004. A new target is free
@@ -59,8 +59,8 @@ def test_phony_targets_match_the_documented_list() -> None:
     assert unexpected == set(), f"new target(s) {sorted(unexpected)}: add to K9 and K9_TARGETS"
 
 
-def test_k9_lists_twenty_three_distinct_targets() -> None:
-    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 23
+def test_k9_lists_twenty_five_distinct_targets() -> None:
+    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 25
 
 
 def test_every_phony_target_has_a_rule_and_every_rule_is_phony() -> None:
