@@ -5,11 +5,13 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
+from decimal import Decimal
+from typing import Any
 
 import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.rows import dict_row
-from sqlalchemy import Connection, insert, select
+from sqlalchemy import Connection, Select, func, insert, select
 from sqlalchemy.orm import Session
 from thalam_shared import models
 from thalam_shared.db import database_url, engine
@@ -62,6 +64,20 @@ def write_call(row: CallRow) -> None:
     # inline(): no RETURNING needed, and a failure here must surface (the cap reads these rows).
     with engine("agent").begin() as connection:
         connection.execute(insert(models.ModelCall).values(**asdict(row)).inline())
+
+
+def month_spend_query() -> Select[Any]:
+    """This UTC month's hosted cost (R6). Failed and unusable replies carry their cost too."""
+    month = func.timezone("UTC", func.date_trunc("month", func.timezone("UTC", func.now())))
+    return select(func.coalesce(func.sum(models.ModelCall.cost_usd), 0)).where(
+        models.ModelCall.provider == "hosted", models.ModelCall.at >= month
+    )
+
+
+def month_spend() -> Decimal:
+    """Raises if the spend cannot be read: the cap then treats the month as spent."""
+    with Session(engine("agent")) as session:
+        return Decimal(session.scalar(month_spend_query()) or 0)
 
 
 @contextmanager
