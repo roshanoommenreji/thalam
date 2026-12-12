@@ -1,6 +1,6 @@
 # K3: settings by name (`.env` and the environment)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26). Provider: C02 `release-store`
+> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1). Provider: C02 `release-store`
 > (`services/shared/thalam_shared/env.py`), plus `.env.example`, which is the list of every name.
 > Confidence: high. No `.env` was opened: only the code and `.env.example` were read.
 
@@ -17,12 +17,15 @@ Nothing sources `.env` into a shell. The Makefile never exports it. A caller ask
 | Name | Reader | Meaning |
 |---|---|---|
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `db.py`, `migrations/env.py`, `compose.yaml` | the owner connection |
-| `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD` | `db.py`, `db_roles.py` | K2 role passwords |
+| `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD`, `THALAM_AGENT_PASSWORD` | `db.py`, `db_roles.py`, `thalam_agent/store.py` | K2 role passwords |
 | `THALAM_REQUIRE_DB` | `services/conftest.py` | `1` turns a skipped database test into a failure (CI sets it) |
+| `THALAM_REQUIRE_MODEL` | `evals/chat/test_chat_evals.py` | `1` turns a missing local model into a failure instead of a skip (the `evals` job sets it) |
+| `LLM_LOCAL_MODEL`, `LLM_LOCAL_BASE_URL` | `thalam_agent/__main__.py`, `evals/chat/test_chat_evals.py` (environment only, with defaults) | the Ollama model name (`granite4:3b`) and its address, for `make chat` |
+| `JIRA_SANDBOX_CLOUD_ID`, `JIRA_SANDBOX_EMAIL`, `JIRA_READ_TOKEN` | `thalam_agent/__main__.py`, `scripts/dev/jira_check.py`, and below | the sandbox Jira, read only: `make chat` and `make jira-check` |
 | `JIRA_SANDBOX_CLOUD_ID`, `JIRA_SANDBOX_EMAIL`, `JIRA_READ_TOKEN`, `SERVICENOW_BASE_URL`, `SERVICENOW_READ_USER`, `SERVICENOW_READ_PASSWORD`, `SLACK_BOT_TOKEN`, `ANTHROPIC_FOUNDRY_RESOURCE`, `ANTHROPIC_FOUNDRY_API_KEY`, `LLM_HOSTED_MODEL` | `scripts/dev/check_sandboxes.py` | read-only sandbox checks |
 | `ANTHROPIC_FOUNDRY_RESOURCE`, `LLM_HOSTED_MODEL`, `THALAM_ALERT_EMAIL`, `CLAUDE_ORGANIZATION_NAME`, `CLAUDE_COUNTRY_CODE`, `CLAUDE_INDUSTRY` | `scripts/ops/foundry_park.py`, `tf.py` | Azure guardrails; `tf.py` passes them to Terraform as `TF_VAR_*`, and `ARM_SUBSCRIPTION_ID` comes from `az account show` |
 
-`.env.example` also lists names nothing reads yet (`LLM_LOCAL_*`, `LLM_MONTHLY_TOKEN_BUDGET_USD`,
+`.env.example` also lists names nothing reads yet (`LLM_MONTHLY_TOKEN_BUDGET_USD`,
 `LANGFUSE_*`, `OTEL_*`, `JIRA_WRITE_TOKEN`, `SERVICENOW_WRITE_*`, `SLACK_APP_TOKEN`): placeholders for
 phases not built. They stay in the file; they are not part of the live contract until code reads them.
 

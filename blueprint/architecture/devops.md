@@ -7,9 +7,9 @@
 
 1. A story branch `type/THL-<n>-slug`, one per story (a Jira story per plan task).
 2. Local hooks (pre-commit secrets scan, commit-msg rules) where `make hooks` was run.
-3. A pull request. Five required checks: `lint`, `test` (with a Postgres service), `secrets`,
-   `codeql (python)`, `codeql (actions)`. Zero approvals required. Squash merge only, linear history.
-4. **The merge.** Per the SPEC-002 plan, Claude merges with `gh pr merge --squash` once the five
+3. A pull request. Six required checks: `lint`, `test` (with a Postgres service), `secrets`,
+   `codeql (python)`, `codeql (actions)`, `evals` (the real local model, about 13 minutes). Zero approvals required. Squash merge only, linear history.
+4. **The merge.** Per the SPEC-002 plan, Claude merges with `gh pr merge --squash` once the six
    checks are green, on Roshan's approval of the plan; "Roshan's approval of this plan is the go for each
    task's push, PR and merge". This is the sharpest difference from Melam, where Roshan merges every PR.
 5. After the merge: move the Jira story, rebuild the dashboard and republish it, append the journal.

@@ -20,6 +20,13 @@ should match it line for line.
 
 **Cost:** ₹0. Postgres uses about 200 MB of RAM, and the image is pulled once.
 
+> **Since Phase 2 (2026-12-12):** the repository has a fourth setting and a second migration, so
+> what you see differs from the blocks below in three small ways. `.env` also needs
+> `THALAM_AGENT_PASSWORD` (the agent's password; [Lab 02](02-chat-answers.md) section 1), because
+> `make db-roles` creates the agent's role too and stops without it. `make migrate` also prints
+> `Running upgrade 0001 -> 0002`. And `make db-roles` ends `roles ready: thalam_loader,
+> thalam_reader, thalam_agent`. Nothing else here changes: the agent is Lab 02's.
+
 ## 1. Settings in `.env`
 
 ```bash

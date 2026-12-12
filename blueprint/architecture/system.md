@@ -15,12 +15,13 @@ writer is the brake runbook, and the only user is Roshan at a terminal.
 | Id | Component | Owns (draft) | Confidence | What it is today |
 |---|---|---|---|---|
 | C01 | collector (reader half) | `services/collector/` | high | Hardened readers for the Backstage catalog, release manifests, Jira-shaped JSON and the calendar; every problem collected with file and field; `to_graph`. No loader yet. 7 source files, 4 test files, 1 import into `thalam_shared`. |
-| C02 | release-store | `migrations/`, `alembic.ini`, `compose.yaml`, `services/conftest.py`, `thalam_shared/{models,db,env,lifecycle,__init__}.py`, their tests, `scripts/ops/db-roles.sql`, `scripts/ops/db_roles.py` | medium | Seven tables, nine-state life cycle, one engine per role, settings by name, two database roles. Split from `services/shared/` because `graph.py` is a different kind of thing. |
+| C02 | release-store | `migrations/`, `alembic.ini`, `compose.yaml`, `services/conftest.py`, `thalam_shared/{models,db,env,lifecycle,__init__}.py`, their tests, `scripts/ops/db-roles.sql`, `scripts/ops/db_roles.py` | medium | Eight tables (ARCH-2.1: `audit_event`), nine-state life cycle, one engine per role, settings by name, three database roles. Split from `services/shared/` because `graph.py` is a different kind of thing. |
 | C03 | graph-queries | `thalam_shared/graph.py`, `tests/test_graph.py` | high | Pure queries over one snapshot. 323 lines, imports only `lifecycle`. |
 | C04 | repo-checks | `scripts/dev/` | high | Spec coverage, commit rules, sandbox checks, compose and budget-wiring tests. Stdlib only. |
 | C05 | dashboard | `scripts/tracking/` | high | `dashboard.py` (1,503 lines) and `diagrams.py` generate `docs/dashboard.html`, which is gitignored. |
 | C06 | azure-guardrails | `infra/`, nine files in `scripts/ops/` | high | Terraform, `guardrails.json`, policy JSON, the brake runbook, park, sweep and plan scripts. |
 | C07 | ci-and-rules | `.github/`, `.gitleaks.toml`, `.claude/settings.json`, `.env.example`, `.gitattributes`, `.gitignore`, `Makefile`, `pyproject.toml`, `uv.lock` | **low** | The repo's plumbing. Nobody owns the Makefile or `.env.example` in practice: every story touches them. |
+| C08 | chat-agent | `services/agent/`, `evals/chat/`, `scripts/dev/{jira_csv,jira_check}.py` | high | Added by ACR-004 (ARCH-2.1), SPEC-003. The read-only chat agent: pick, run, phrase on a local model; runs as `thalam_agent`; Jira read with the read token only; an audit row per turn. `make chat`, `make evals`, `make jira-csv`, `make jira-check`. Its `evals` job is the sixth required check. |
 
 Not a component: `docs/` (31 files), `README.md`, `ROADMAP.md`, `CLAUDE.md`. They are the project's
 own documentation and Definition of Done, kept as they are (Adopt rule: the project keeps its own
@@ -67,9 +68,10 @@ component, so this draft leaves them unowned on purpose and flags it for Roshan.
 
 ## Documented but absent from the code
 
-`agent` (LangGraph), `guard` layers, `router`, `gateway` and web chat, `proposals`, OPA `policy/`,
-`executor`, Slack approval, Langfuse, Ollama, Foundry IQ, the Kaval link, Prometheus, ServiceNow and Jira
-collectors, `policy/` and `evals/` folders. They are planned in later phases and are not in
+Since ARCH-2.1 the chat graph of `agent` and the `evals/chat/` folder exist (C08). Still absent: the
+other graphs, `guard` layers, `router`, `gateway` and web chat, `proposals`, OPA `policy/`,
+`executor`, Slack approval, Langfuse, Foundry IQ, the Kaval link, Prometheus, ServiceNow and Jira
+collectors, and the `policy/` folder. They are planned in later phases and are not in
 `architecture.toml` here. The drift report ranks what matters.
 
 ## In flight

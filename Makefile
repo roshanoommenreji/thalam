@@ -45,7 +45,7 @@ migrate: ## Apply the migrations as the owner, then run `make db-roles` (SPEC-00
 	uv run alembic upgrade head
 
 .PHONY: db-roles
-db-roles: ## Create or update thalam_loader and thalam_reader, after every migrate (SPEC-002-R3)
+db-roles: ## Create or update the three database roles, after every migrate (SPEC-002-R3, SPEC-003-R10)
 	uv run python scripts/ops/db_roles.py
 
 .PHONY: load

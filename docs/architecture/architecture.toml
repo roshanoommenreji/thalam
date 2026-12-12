@@ -130,7 +130,7 @@ col = 3
 row = 2
 access = "Thalam's own database"
 code = "`services/shared/thalam_shared/models.py`, `migrations/`, `services/shared/thalam_shared/graph.py`"
-definition = "The system of record: components, dependencies, releases with their needs and events (written once, enforced by grants), Jira items and calendar windows. Later phases add checks, proposals, the audit trail and LangGraph's checkpoints."
+definition = "The system of record: components, dependencies, releases with their needs and events (written once, enforced by grants), Jira items and calendar windows. The audit trail (audit_event, append-only for the agent) and LangGraph's checkpoints (schema agent) arrived with the chat agent; later phases add checks and proposals."
 inputs = ["Collector events", "Check results", "Proposals, decisions, executions, outcomes"]
 outputs = ["Answers to dependency questions (upstream, downstream, release order by topological sort)"]
 
@@ -169,7 +169,8 @@ phase = 2
 col = 6
 row = 2.4
 access = "local only"
-definition = "A small model on the laptop for guard checks, classification and offline eval runs. Free, and what the router falls back to when the hosted cap is reached (ADR-0006)."
+code = "`services/agent/thalam_agent/model.py` (the installed copy on the laptop, not a Compose service)"
+definition = "A small model on the laptop (granite4:3b today). In the chat agent it picks the lookup and words the summary, and it is the model the evals job runs in CI. Free, and what the router falls back to when the hosted cap is reached (ADR-0006, ADR-0016)."
 inputs = ["Short classification prompts"]
 outputs = ["Labels and verdicts"]
 
@@ -195,7 +196,8 @@ phase = 2
 col = 3
 row = 3
 access = "read-only credentials; one write: a proposal row"
-definition = "The reasoning part. Graphs for chat, readiness, release notes, the post-release watch and the CAB summary. It can read everything and change nothing (CLAUDE.md rule 3)."
+code = "`services/agent/thalam_agent/` (the first slice of the chat graph, SPEC-003; `make chat`)"
+definition = "The reasoning part. Graphs for chat, readiness, release notes, the post-release watch and the CAB summary. It can read everything and change nothing (CLAUDE.md rule 3). Built so far: the chat graph, as pick, run, phrase. The model picks one lookup from a fixed menu and never sees Jira text; code runs it as the database role thalam_agent and prints the facts; the model then words one sentence, which a guard may drop. Its only writes are its own checkpoints and an append-only audit row per turn (ADR-0016)."
 inputs = ["Questions from the gateway", "Release graph rows", "Foundry IQ passages", "Executor outcomes (to resume)"]
 outputs = ["Chat answers", "Proposals", "Traces"]
 
@@ -1392,7 +1394,7 @@ row = 1.7
 file = ".github/rulesets/main.json"
 definition = "Opened from the story branch. Its description ends with the Claude Code line; merging needs every required check green."
 inputs = ["A pushed branch"]
-outputs = ["Five required checks start"]
+outputs = ["Six required checks start"]
 
 [[devops.node]]
 id = "dependabot"
@@ -1467,15 +1469,27 @@ inputs = ["The workflow files"]
 outputs = ["Alerts; pass or fail, required by name"]
 
 [[devops.node]]
+id = "evals"
+label = "evals"
+sub = "real model, 30 cases"
+kind = "check"
+col = 3
+row = 4.25
+file = ".github/workflows/ci.yml"
+definition = "Starts Ollama (pinned by digest), pulls the local model and runs the real model over 20 golden questions and 10 injection cases. Slow, about 13 minutes, and required: a prompt change that makes the agent obey a planted instruction cannot merge (SPEC-003-R14, ACR-004). A missing model is a failure, never a skip."
+inputs = ["The pull request's head commit"]
+outputs = ["Pass or fail, required by name"]
+
+[[devops.node]]
 id = "ruleset"
 label = "Ruleset on main"
-sub = "5 checks, PR only"
+sub = "6 checks, PR only"
 kind = "gate"
 col = 4.5
 row = 1.7
 file = ".github/rulesets/main.json"
-definition = "Changes reach main by pull request only, with lint, test, secrets and both CodeQL jobs green; linear history; no force-push; no deletion; zero required approvals (one person); nobody can bypass it."
-inputs = ["The five check results"]
+definition = "Changes reach main by pull request only, with lint, test, secrets, both CodeQL jobs and evals green; linear history; no force-push; no deletion; zero required approvals (one person); nobody can bypass it."
+inputs = ["The six check results"]
 outputs = ["Merge allowed or blocked"]
 
 [[devops.node]]
@@ -1610,6 +1624,11 @@ to = "codeql-act"
 kind = "control"
 
 [[devops.edge]]
+from = "pr"
+to = "evals"
+kind = "control"
+
+[[devops.edge]]
 from = "lint"
 to = "ruleset"
 kind = "data"
@@ -1632,6 +1651,11 @@ kind = "data"
 
 [[devops.edge]]
 from = "codeql-act"
+to = "ruleset"
+kind = "data"
+
+[[devops.edge]]
+from = "evals"
 to = "ruleset"
 kind = "data"
 
@@ -1678,7 +1702,7 @@ kind = "write"
 id = "cd-release"
 title = "From a merge on main to production"
 phase = 7
-trigger = "A story's pull request is squash-merged to `main` after the five required checks, and it changes a service."
+trigger = "A story's pull request is squash-merged to `main` after the six required checks, and it changes a service."
 outcome = "Production runs the exact image that passed staging, and Git records who approved it and when. No CI job ever held a credential to a cluster."
 lanes = [["you", "Roshan"], ["release", "release.yml"], ["registry", "Image registry"], ["gitops", "Environment files in Git"], ["staging", "Staging + Flux"], ["promote", "promote.yml"], ["prod", "Prod + Flux"]]
 steps = [
@@ -2046,7 +2070,7 @@ where = "Azure: Cost Management"
 [[glossary]]
 term = "Ruleset"
 group = "DevOps"
-definition = "GitHub's rules for a branch. main takes pull requests only, with five checks green, linear history and no force-push."
+definition = "GitHub's rules for a branch. main takes pull requests only, with six checks green, linear history and no force-push."
 where = "DevOps"
 
 [[glossary]]

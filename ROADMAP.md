@@ -79,16 +79,21 @@ SPEC-002 is Built (WP-07). THL-2 moves to Done in Jira by Roshan.
 
 **Exit gate:** "what must ship before `cart-api 2.3`?" answered from the database, no model.
 
-## Phase 2 — Read-only chat agent · `[ ]`
+## Phase 2 — Read-only chat agent · `[~]`
 
 Built in three slices (2026-12-11): [SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md),
-a command-line agent that answers safely on a local model (approved);
+a command-line agent that answers safely on a local model (**built 2026-12-12**, its shape is
+[ADR-0016](docs/adr/0016-phase-2-chat-agent-shape.md), its proof [Lab 02](docs/labs/02-chat-answers.md));
 SPEC-004, the hosted model and tracing; SPEC-005, web chat, ServiceNow read and Foundry IQ.
 
-- [ ] LangGraph chat graph with read-only tools (release search, graph queries, calendar, Jira
-      read, ServiceNow read), Postgres checkpointer, per-user threads
-- [ ] Guardrails v1 ([ADR-0005](docs/adr/0005-layered-guardrails.md)): identity, input screen,
-      untrusted-text handling, output schema and escaping
+- [x] LangGraph chat graph with read-only lookups (graph queries, calendar windows, Jira read),
+      Postgres checkpointer, per-user threads. Pick, run, phrase; facts print first (THL-3, SPEC-003)
+- [ ] ServiceNow read in the chat graph (SPEC-005: the instance is gone and is requested again then)
+- [x] Guardrails v1, the parts that need no web chat ([ADR-0005](docs/adr/0005-layered-guardrails.md)):
+      untrusted-text handling (flatten, cap, label), the pick checked against a schema, the
+      summary checked against the facts, a separate database role (SPEC-003)
+- [ ] Guardrails v1, the rest: real identity (today the user is the operating-system login) and the
+      input screen (SPEC-005)
 - [ ] Model router ([ADR-0006](docs/adr/0006-model-provider-and-routing.md)): Ollama locally, Claude
       on Microsoft Foundry hosted, model IDs priced on the day, Haiku first, the $10 (about ₹950) monthly cap in code.
       The automated brake already exists from Phase 0 (ADR-0014); raising capacity above the
@@ -96,13 +101,14 @@ SPEC-004, the hosted model and tracing; SPEC-005, web chat, ServiceNow read and 
 - [ ] Foundry IQ knowledge base (Free or Serverless tier only) for release policies, runbooks, CAB
       rules and freeze calendars; Postgres stays the record for the release graph (ADR-0012)
 - [ ] Tracing to Langfuse; token cost per conversation recorded
-- [ ] Eval harness: 20 golden release questions + 10 injection cases (Kaval ADR-0018, 0072),
-      as a CI gate
+- [x] Eval harness: 20 golden release questions + 10 injection cases (Kaval ADR-0018, 0072),
+      as a CI gate: the `evals` job, a required check on `main` (SPEC-003, ACR-004)
 - [ ] Compose gains Langfuse (moved from Phase 1, ADR-0015). Ollama is the copy installed on the
       laptop, not a Compose service (SPEC-003 question 8, 2026-12-11)
-- [ ] `audit_event` table
+- [x] `audit_event` table (migration 0002; one append-only row per chat turn)
 
-**Exit gate:** evals pass; an injection planted in a Jira description changes nothing.
+**Exit gate:** evals pass; an injection planted in a Jira description changes nothing. Met for the
+command-line slice on 2026-12-12 (SPEC-003); Phase 2 closes after SPEC-005.
 
 ## Phase 3 — Proposals, policy, approval, executor · `[ ]`
 
