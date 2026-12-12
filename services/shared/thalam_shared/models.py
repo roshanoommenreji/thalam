@@ -1,4 +1,4 @@
-"""The release graph's seven tables (SPEC-002-R2), and the chat agent's audit table (SPEC-003).
+"""The release graph's seven tables (SPEC-002-R2), and the chat agent's two (SPEC-003, SPEC-004).
 
 Two kinds, and scripts/ops/db-roles.sql holds each to its kind with grants (R3):
 - mirrors of a source file: component, dependency, release_item, calendar_window. The loader
@@ -8,11 +8,15 @@ Two kinds, and scripts/ops/db-roles.sql holds each to its kind with grants (R3):
   change or a re-plan is a new release_event row (Kaval's append-only spine, ADR-0002).
 - also written once, by another role: audit_event, one row per chat turn. thalam_agent may INSERT
   it and nothing else, and cannot read it back (SPEC-003-R10, R11).
+- also written once, by the same role: model_call, one row per model call. Unlike the audit rows
+  thalam_agent may read these back, because the monthly cost cap is a sum over them. They hold
+  numbers and names from our own vocabulary and no free text (SPEC-004-R1).
 """
 
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
@@ -21,6 +25,7 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     MetaData,
+    Numeric,
     Text,
     UniqueConstraint,
     func,
@@ -162,3 +167,26 @@ class AuditEvent(Base):
     outcome: Mapped[str] = mapped_column(Text)
     verdict: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(Text)
+
+
+class ModelCall(Base):
+    """One row per model call, local or hosted (SPEC-004-R1). The cost cap reads these back."""
+
+    __tablename__ = "model_call"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('pick', 'phrase')", name="purpose"),
+        CheckConstraint("provider IN ('local', 'hosted')", name="provider"),
+        CheckConstraint("outcome IN ('ok', 'failed', 'skipped')", name="outcome"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    thread: Mapped[str] = mapped_column(Text)
+    purpose: Mapped[str] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    tokens_in: Mapped[int] = mapped_column()
+    tokens_out: Mapped[int] = mapped_column()
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(14, 8))
+    latency_ms: Mapped[int] = mapped_column()
+    outcome: Mapped[str] = mapped_column(Text)  # ok | failed | skipped
+    detail: Mapped[str] = mapped_column(Text)  # a short reason from our own vocabulary

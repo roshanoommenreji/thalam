@@ -107,8 +107,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON release_item, calendar_window TO thalam_
 -- Written once: INSERT, never UPDATE or DELETE.
 GRANT SELECT, INSERT ON release, release_need, release_event TO thalam_loader;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO thalam_loader;
--- The loader never writes the audit trail, so it may not draw its numbers either.
+-- The loader never writes the audit trail or the model calls, so it may not draw their numbers either.
 REVOKE ALL ON SEQUENCE audit_event_id_seq FROM thalam_loader;
+REVOKE ALL ON SEQUENCE model_call_id_seq FROM thalam_loader;
 
 -- The chat agent (SPEC-003-R10): reads the graph, keeps its own checkpoints, appends audit rows.
 -- It may not read audit rows back, and may create nothing. Its INSERT needs no sequence grant: an
@@ -116,6 +117,9 @@ REVOKE ALL ON SEQUENCE audit_event_id_seq FROM thalam_loader;
 GRANT SELECT ON component, dependency, release, release_need, release_event, release_item,
   calendar_window TO thalam_agent;
 GRANT INSERT ON audit_event TO thalam_agent;
+-- SPEC-004-R1: it appends model calls and reads them back, because the monthly cost cap is a sum
+-- over them. The rows hold numbers and names only. Its INSERT needs no sequence grant either.
+GRANT INSERT, SELECT ON model_call TO thalam_agent;
 GRANT USAGE ON SCHEMA agent TO thalam_agent;
 REVOKE ALL ON ALL TABLES IN SCHEMA agent FROM thalam_agent;
 -- No DELETE: LangGraph's own delete_thread would need it, and this agent never calls it.

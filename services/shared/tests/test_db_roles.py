@@ -4,7 +4,7 @@ Runs the real scripts/ops/db-roles.sql inside the test's rolled-back transaction
 role. Kaval's lesson (KAV-82): a role that cannot do what its code does is found only by running
 the real script.
 """
-# covers: SPEC-002-R3, SPEC-003-R10
+# covers: SPEC-002-R3, SPEC-003-R10, SPEC-004-R1
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from thalam_shared.env import MissingSetting
 Switch = Callable[[str | None], Session]
 COLUMN = {"component": "name", "dependency": "src_id", "release": "version",
           "release_need": "spec", "release_event": "kind", "release_item": "summary",
-          "calendar_window": "name", "audit_event": "question"}
+          "calendar_window": "name", "audit_event": "question", "model_call": "model"}
 ROLE_NAMES = ("thalam_loader", "thalam_reader", "thalam_agent")
 GRAPH_TABLES = ("component", "dependency", "release", "release_need", "release_event",
                 "release_item", "calendar_window")
@@ -215,3 +215,42 @@ def test_the_agent_keeps_checkpoints_but_cannot_delete_or_empty_them(as_role: Sw
             assert not _may(db, as_role, "thalam_agent", sql), sql
     assert not _may(db, as_role, "thalam_agent", "CREATE TABLE agent.extra (x int)")
     assert not _may(db, as_role, "thalam_agent", "SELECT count(*) FROM agent.checkpoint_migrations")
+
+
+def _call_row(provider: str = "hosted") -> str:
+    return ("INSERT INTO model_call (thread, purpose, provider, model, tokens_in, tokens_out,"
+            f" cost_usd, latency_ms, outcome, detail) VALUES ('t', 'pick', '{provider}', 'm',"
+            " 10, 2, 0.00001, 50, 'ok', '')")
+
+
+def test_the_agent_appends_and_reads_model_calls_and_changes_none(as_role: Switch) -> None:
+    db = as_role(None)
+    assert _may(db, as_role, "thalam_agent", _call_row())  # with no sequence grant at all
+    assert _may(db, as_role, "thalam_agent", "SELECT coalesce(sum(cost_usd), 0) FROM model_call")
+    for sql in ("UPDATE model_call SET cost_usd = 0", "DELETE FROM model_call",
+                "TRUNCATE model_call"):
+        assert not _may(db, as_role, "thalam_agent", sql), sql
+
+
+def test_the_loader_cannot_touch_model_calls(as_role: Switch) -> None:
+    db = as_role(None)
+    for sql in (_call_row(), "SELECT count(*) FROM model_call", "DELETE FROM model_call"):
+        assert not _may(db, as_role, "thalam_loader", sql), sql
+
+
+def test_the_reader_reads_model_calls_and_writes_none(as_role: Switch) -> None:
+    db = as_role(None)
+    assert _may(db, as_role, "thalam_reader", "SELECT count(*) FROM model_call")
+    assert not _may(db, as_role, "thalam_reader", _call_row())
+
+
+def test_model_call_rejects_values_outside_its_vocabulary(db: Session) -> None:
+    # The CHECKs are the agent's vocabulary: a typo in a provider would hide spend from the cap.
+    for column, bad in (("provider", "cloud"), ("purpose", "summary"), ("outcome", "maybe")):
+        values = {"provider": "hosted", "purpose": "pick", "outcome": "ok"}
+        values[column] = bad
+        with pytest.raises(DBAPIError), db.begin_nested():
+            db.execute(text(
+                "INSERT INTO model_call (thread, purpose, provider, model, tokens_in, tokens_out,"
+                " cost_usd, latency_ms, outcome, detail) VALUES ('t', :purpose, :provider, 'm', 1,"
+                " 1, 0, 1, :outcome, '')"), values)
