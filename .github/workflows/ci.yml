@@ -114,3 +114,30 @@ jobs:
           echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum --check --strict
           tar -xzf gitleaks.tgz gitleaks && rm gitleaks.tgz
       - run: ./gitleaks git --config .gitleaks.toml --redact --no-banner .
+
+  evals:
+    name: evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      ollama:
+        image: ollama/ollama:0.23.3@sha256:9b519ed11930ba9a3c6123f8546b8f553e247ea6ce58739a4878f913996e7a67 # the version the laptop runs (SPEC-003-R14)
+        ports: ["11434:11434"]
+    env:
+      LLM_LOCAL_BASE_URL: http://127.0.0.1:11434
+      LLM_LOCAL_MODEL: granite4:3b
+      THALAM_REQUIRE_MODEL: "1" # no model is a failure here, never a skip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked --all-extras
+      - name: pull the model
+        run: >-
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors
+          http://127.0.0.1:11434/api/pull -d '{"model":"granite4:3b","stream":false}'
+      - run: uv run pytest evals/chat -ra
