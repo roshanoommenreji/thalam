@@ -16,6 +16,8 @@ from thalam_shared.db import database_url, engine
 from thalam_shared.graph import Graph
 from thalam_shared.graph_read import load_graph
 
+from thalam_agent.calls import CallRow
+
 
 @dataclass(frozen=True)
 class AuditRow:
@@ -54,6 +56,12 @@ def insert_audit(connection: Connection, row: AuditRow) -> None:
 def write_audit(row: AuditRow) -> None:
     with engine("agent").begin() as connection:
         insert_audit(connection, row)
+
+
+def write_call(row: CallRow) -> None:
+    # inline(): no RETURNING needed, and a failure here must surface (the cap reads these rows).
+    with engine("agent").begin() as connection:
+        connection.execute(insert(models.ModelCall).values(**asdict(row)).inline())
 
 
 @contextmanager

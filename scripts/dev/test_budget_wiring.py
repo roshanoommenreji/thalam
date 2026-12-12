@@ -26,7 +26,8 @@ DOCS = {
     "CLAUDE.md": ROOT / "CLAUDE.md",
     "docs/cost": ROOT / "docs" / "cost" / "README.md",
 }
-CODE = [*MODULE.glob("*.tf"), *(ROOT / "scripts" / "ops").glob("*.py")]
+CODE = [*MODULE.glob("*.tf"), *(ROOT / "scripts" / "ops").glob("*.py"),
+        *(ROOT / "services" / "agent" / "thalam_agent").glob("*.py")]
 CODE = [p for p in CODE if not p.name.startswith("test_") and p.name != "az_fakes.py"]
 
 

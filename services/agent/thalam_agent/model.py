@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
@@ -13,8 +14,15 @@ class ModelUnavailable(Exception):
     """The model server is down, or the model is not there."""
 
 
+@dataclass(frozen=True)
+class Usage:
+    tokens_in: int = 0
+    tokens_out: int = 0
+
+
 class Model(Protocol):
     name: str
+    usage: Usage  # tokens of the most recent `complete`; this program asks one question at a time
 
     def complete(self, system: str, user: str, schema: dict[str, Any]) -> str:
         """The model's reply, which the caller must still validate."""
@@ -28,6 +36,7 @@ class OllamaModel:
     def __init__(self, name: str, base_url: str) -> None:
         self.name = name
         self._base_url = base_url
+        self.usage = Usage()
 
     def complete(self, system: str, user: str, schema: dict[str, Any]) -> str:
         # reasoning=False: some small models "think" first by default, which costs seconds
@@ -38,4 +47,6 @@ class OllamaModel:
             message = chat.invoke([("system", system), ("human", user)])
         except (ConnectionError, httpx.HTTPError, ResponseError) as exc:
             raise ModelUnavailable(type(exc).__name__) from exc
+        meta: dict[str, Any] = dict(message.usage_metadata or {})
+        self.usage = Usage(meta.get("input_tokens", 0), meta.get("output_tokens", 0))
         return message.content if isinstance(message.content, str) else ""

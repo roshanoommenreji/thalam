@@ -15,6 +15,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
+from thalam_agent.errors import AuditFailed as AuditFailed  # re-exported: callers import it here
 from thalam_agent.flow import facts_from
 from thalam_agent.lookups import Facts, render
 from thalam_agent.model import ModelUnavailable
@@ -24,10 +25,6 @@ from thalam_agent.untrusted import flatten
 _THREAD = re.compile(r"[A-Za-z0-9_.-]{1,40}")
 _FACTS_SHOWN = "-"  # the first row's verdict: no summary has been judged yet
 _DOWN = "dropped: model unavailable"
-
-
-class AuditFailed(Exception):
-    """A step could not be recorded, so it is not shown."""
 
 
 @dataclass(frozen=True)
