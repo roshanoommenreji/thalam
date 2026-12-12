@@ -15,8 +15,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = {"SHOP": "Storefront", "CHK": "Checkout", "PRC": "Pricing", "FIN": "Finance"}
+# The CSV importer can only use the statuses of Jira's default workflow, so the fixtures' names
+# are mapped to the nearest one (SPEC-003-R12, amended 2026-12-12). "In Review" has no twin.
+JIRA_STATUS = {"To Do": "Open", "In Progress": "In Progress", "In Review": "In Progress",
+               "Done": "Closed"}
 HEADER = ["Issue key", "Issue Type", "Summary", "Status", "Fix versions", "Description",
-          "Project key", "Project name"]
+          "Project key", "Project name", "Project type"]
 
 
 def build(root: Path) -> str:
@@ -31,8 +35,9 @@ def build(root: Path) -> str:
         versions = fields["fixVersions"]
         if len(versions) != 1:
             raise SystemExit(f"{key}: the import file holds exactly one fix version per issue")
-        writer.writerow([key, "Task", fields["summary"], fields["status"]["name"],
-                         versions[0]["name"], texts.get(key, ""), project, PROJECTS[project]])
+        status = JIRA_STATUS[fields["status"]["name"]]
+        writer.writerow([key, "Task", fields["summary"], status, versions[0]["name"],
+                         texts.get(key, ""), project, PROJECTS[project], "software"])
     return out.getvalue()
 
 
