@@ -85,3 +85,6 @@ docs/azure-snapshot.json
 
 # Melam local state (events, generated graph, lane briefs)
 .melam/
+
+# The Jira import file made by `make jira-csv` (SPEC-003-R12)
+/build/

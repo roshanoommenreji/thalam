@@ -70,6 +70,14 @@ chat: ## Chat with the read-only agent, e.g. make chat Q="what is going out next
 evals: ## Run the real local model against the golden and injection cases (SPEC-003-R14)
 	uv run pytest evals/chat -ra
 
+.PHONY: jira-csv
+jira-csv: ## Write build/jira-import.csv from the fixtures (SPEC-003-R12)
+	uv run python scripts/dev/jira_csv.py
+
+.PHONY: jira-check
+jira-check: ## Compare the Jira sandbox with the fixtures, read token only (SPEC-003-R12)
+	uv run python scripts/dev/jira_check.py
+
 # ─── Azure guardrails (ADR-0014). Nothing below reads .env as shell; see scripts/ops/tf.py ───
 
 .PHONY: guardrails-plan
