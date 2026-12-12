@@ -84,7 +84,8 @@ SPEC-002 is Built (WP-07). THL-2 moves to Done in Jira by Roshan.
 Built in three slices (2026-12-11): [SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md),
 a command-line agent that answers safely on a local model (**built 2026-12-12**, its shape is
 [ADR-0016](docs/adr/0016-phase-2-chat-agent-shape.md), its proof [Lab 02](docs/labs/02-chat-answers.md));
-SPEC-004, the hosted model and tracing; SPEC-005, web chat, ServiceNow read and Foundry IQ.
+[SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), a hosted pick, the router with its cap and
+tracing (approved 2026-12-12); SPEC-005, web chat, ServiceNow read and Foundry IQ.
 
 - [x] LangGraph chat graph with read-only lookups (graph queries, calendar windows, Jira read),
       Postgres checkpointer, per-user threads. Pick, run, phrase; facts print first (THL-3, SPEC-003)
