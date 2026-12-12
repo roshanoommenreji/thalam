@@ -19,6 +19,7 @@ class FakeModel:
 
     def complete(self, system: str, user: str, schema: dict[str, Any]) -> str:
         self.calls.append((system, user))
+        self.usage = Usage()  # as a real model does: a call that fails leaves no tokens behind
         reply = self._script(system, user) if self._script is not None else self._replies.pop(0)
         self.usage = Usage(len(system + user) // 4, len(reply) // 4)
         return reply

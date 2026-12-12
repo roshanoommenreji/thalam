@@ -58,8 +58,10 @@ class Recorded:
                 reply = self.inner.complete(system, user, schema)
             except ModelUnavailable as exc:
                 ms = (time.monotonic_ns() - started) // 1_000_000
-                self._record(Usage(), ms, "failed", str(exc))
-                tracing.finish_model_span(span, Usage(), Decimal(0), "failed")
+                # A reply that came back unusable was still billed, so the cap must see its tokens.
+                usage = self.inner.usage
+                cost = self._record(usage, ms, "failed", str(exc))
+                tracing.finish_model_span(span, usage, cost, "failed")
                 raise
             ms = (time.monotonic_ns() - started) // 1_000_000
             self.usage = self.inner.usage

@@ -39,6 +39,7 @@ class OllamaModel:
         self.usage = Usage()
 
     def complete(self, system: str, user: str, schema: dict[str, Any]) -> str:
+        self.usage = Usage()
         # reasoning=False: some small models "think" first by default, which costs seconds
         # and adds nothing to a one-line routing reply.
         chat = ChatOllama(model=self.name, base_url=self._base_url, temperature=0, seed=7,

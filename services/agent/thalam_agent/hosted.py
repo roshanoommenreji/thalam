@@ -14,15 +14,18 @@ from typing import Any
 from pydantic import ValidationError
 
 from thalam_agent.menu import Pick
-from thalam_agent.model import Usage
+from thalam_agent.model import ModelUnavailable, Usage
 
 TOOL = "route"
 MAX_TOKENS = 200
 TIMEOUT_SECONDS = 5
 
 
-class HostedUnavailable(Exception):
-    """The hosted pick cannot be used; the message is a short reason from this file's vocabulary."""
+class HostedUnavailable(ModelUnavailable):
+    """The hosted pick cannot be used; the message is a short reason from this file's vocabulary.
+
+    A kind of `ModelUnavailable`, so the recorder writes a failed row for it like any other model
+    that did not answer; only the router catches this one by name and falls back."""
 
 
 class HostedModel:
