@@ -15,6 +15,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
+from thalam_agent import tracing
 from thalam_agent.errors import AuditFailed as AuditFailed  # re-exported: callers import it here
 from thalam_agent.flow import facts_from
 from thalam_agent.lookups import Facts, render
@@ -66,26 +67,32 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
         record(wanted["lookup"], wanted["component"], wanted["version"], outcome, verdict)
 
     summary, verdict = "", "not summarised"
-    try:
-        for update in app.stream({"question": question}, config, stream_mode="updates"):
-            if "choose" in update:
-                wanted = update["choose"]["pick"]
-            if "look" in update:
-                facts = facts_from(update["look"]["facts"])
-                record_pick(facts.outcome, _FACTS_SHOWN)
-                show(render(facts))
-            if "word" in update:
-                summary, verdict = update["word"]["summary"], update["word"]["verdict"]
-    except ModelUnavailable:
-        if facts is None:
-            record("none", "", "", "unavailable", "model unavailable")
-            raise
-        summary, verdict = "", _DOWN  # the facts are already on screen
-    assert facts is not None
-    if facts.outcome == "answered":  # a summary was asked for, so its verdict is recorded
-        record_pick(facts.outcome, verdict)
-        if summary:
-            show(f"Model summary: {summary}")
-        elif verdict.startswith("dropped"):
-            show(f"(model summary {verdict})")
+    # One trace per turn. The attributes are names and numbers the code chose: never the question.
+    with tracing.span("chat turn", **{"langfuse.trace.name": "chat turn",
+                                      "langfuse.session.id": thread}) as root:
+        try:
+            for update in app.stream({"question": question}, config, stream_mode="updates"):
+                if "choose" in update:
+                    wanted = update["choose"]["pick"]
+                if "look" in update:
+                    facts = facts_from(update["look"]["facts"])
+                    record_pick(facts.outcome, _FACTS_SHOWN)
+                    show(render(facts))
+                if "word" in update:
+                    summary, verdict = update["word"]["summary"], update["word"]["verdict"]
+        except ModelUnavailable:
+            if facts is None:
+                record("none", "", "", "unavailable", "model unavailable")
+                root.set_attribute("thalam.outcome", "unavailable")
+                raise
+            summary, verdict = "", _DOWN  # the facts are already on screen
+        assert facts is not None
+        if facts.outcome == "answered":  # a summary was asked for, so its verdict is recorded
+            record_pick(facts.outcome, verdict)
+            if summary:
+                show(f"Model summary: {summary}")
+            elif verdict.startswith("dropped"):
+                show(f"(model summary {verdict})")
+        root.set_attribute("thalam.outcome", facts.outcome)
+        root.set_attribute("thalam.verdict", verdict.split(":")[0])
     return Reply(facts, summary, verdict)

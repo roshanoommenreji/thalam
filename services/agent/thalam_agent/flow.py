@@ -12,6 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from thalam_shared.graph import Graph
 
+from thalam_agent import tracing
 from thalam_agent.jira import JiraSource
 from thalam_agent.lookups import Facts, KeysOf, run
 from thalam_agent.menu import Pick
@@ -38,6 +39,7 @@ class Deps:
     release_keys: KeysOf
     jira: JiraSource
     today: date
+    pick_model: Model | None = None  # the pick may use another model than the phrase step
 
 
 def facts_from(data: dict[str, Any]) -> Facts:
@@ -47,14 +49,18 @@ def facts_from(data: dict[str, Any]) -> Facts:
 
 def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any, Any, Any, Any]:
     def pick_step(state: ChatState) -> ChatState:
-        found = pick(deps.model, state["question"], state.get("history", []),
-                     sorted(deps.read_graph().components))
+        with tracing.span("pick"):
+            found = pick(deps.pick_model or deps.model, state["question"],
+                         state.get("history", []), sorted(deps.read_graph().components))
         return {"pick": found.model_dump(mode="json")}
 
     def run_step(state: ChatState) -> ChatState:
-        facts = run(Pick.model_validate(state["pick"]), deps.read_graph(), state["question"],
-                    deps.today, deps.release_keys, deps.jira)
         wanted = state["pick"]
+        with tracing.span("run") as current:
+            facts = run(Pick.model_validate(state["pick"]), deps.read_graph(), state["question"],
+                        deps.today, deps.release_keys, deps.jira)
+            current.set_attribute("thalam.lookup", wanted["lookup"])
+            current.set_attribute("thalam.lines", len(facts.lines))
         # The history is kept here, not after wording: a model that goes down while wording
         # must not make the thread forget a turn whose facts were already shown.
         turn = Turn(question=state["question"], lookup=wanted["lookup"],
@@ -65,8 +71,9 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
         facts = facts_from(state["facts"])
         summary, verdict = "", "not summarised"
         if facts.outcome == "answered":
-            summary, verdict = phrase(deps.model, state["question"], facts,
-                                      sorted(deps.read_graph().components))
+            with tracing.span("phrase"):
+                summary, verdict = phrase(deps.model, state["question"], facts,
+                                          sorted(deps.read_graph().components))
         return {"summary": summary, "verdict": verdict}
 
     # The node names differ from the state keys: LangGraph refuses a node called "pick".
