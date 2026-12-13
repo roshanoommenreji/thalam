@@ -149,8 +149,11 @@ def _change(g: Graph, pick: Pick, snow: ChangeSource | None) -> Facts:
         lines.append(f"the graph and ServiceNow disagree: the graph "
                      f"{'records' if graph_says else 'does not record'} an approved change; "
                      f"ServiceNow approval is {_plain(change.approval)}")
-    return Facts(title, tuple(lines),
-                 ((change.number, f"{change.short_description}. {change.justification}"),))
+    # The change's own words (short description, justification) are written by people and are not
+    # needed for any line above, so they are left out of the facts altogether: nothing the model
+    # reads or the page prints can carry them (SPEC-006-R4; a local model repeated a planted one
+    # when they were in the data block).
+    return Facts(title, tuple(lines))
 
 
 QUOTE = 300

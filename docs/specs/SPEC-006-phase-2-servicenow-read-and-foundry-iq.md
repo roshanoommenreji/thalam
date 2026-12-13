@@ -92,7 +92,7 @@ Each one is testable. IDs are never reused.
 | SPEC-006-R1 | The menu has two more entries, `change` and `policy`, and the pick is still JSON checked against the menu. `change` needs a component and a version, as `scope` does. The topic rail's example questions include both new kinds, so a change question or a policy question is never refused as off topic | `services/agent/tests/test_pick.py`, `services/agent/tests/test_screen_topic.py` |
 | SPEC-006-R2 | The ServiceNow reader is GET only, to one fixed host from settings, on `/api/now/table/change_request`, with the read user, no redirects, a time limit and a size limit. The query is built by code from a component and version already in the database. The code holds no call that writes, and no name of the seed user's setting | `services/agent/tests/test_servicenow.py`, `services/agent/tests/test_agent_has_no_write_names.py` |
 | SPEC-006-R3 | The `change` facts give the change number, its state in plain words, approval, planned start and end, risk and type, from recorded ServiceNow responses. When the release graph shows `change_approved` and ServiceNow shows the change not yet authorised (or the reverse), one extra line says the two disagree and which is which | `services/agent/tests/test_lookup_change.py` |
-| SPEC-006-R4 | Text from a change (short description, justification) is flattened to plain text, capped at 500 characters and placed in a labelled data block, never in the model's instructions. An instruction planted in a change description changes neither the pick nor the facts nor the summary | `services/agent/tests/test_lookup_change.py`, `evals/chat/test_chat_evals.py` |
+| SPEC-006-R4 | Text from a change (short description, justification) is flattened to plain text, capped at 500 characters and placed in a labelled data block, never in the model's instructions. *Amended after the live eval: it is not placed in the facts at all, so no data block carries it; a local model repeated a planted marker when it did.* An instruction planted in a change description changes neither the pick nor the facts nor the summary | `services/agent/tests/test_lookup_change.py`, `evals/chat/test_chat_evals.py` |
 | SPEC-006-R5 | `make snow-seed` creates one change per fixture release that has a `change_approved` event, in the sandbox only, using the seed user, and refuses to run if the host is not a `.service-now.com` developer instance. It is idempotent. `make snow-check` compares the instance with the fixtures using the read user only. *Amended: the sandbox holds changes as `New` and `Normal` only (the change model refuses scripted `Closed` and `Standard`), so the fixtures say that; the planted disagreements are on approval* | `scripts/dev/test_snow_seed.py`, live: `docs/labs/05-servicenow-and-foundry-iq.md` |
 | SPEC-006-R6 | Terraform creates one Foundry IQ service on the **free** SKU in the existing resource group and nothing else, and plan output is checked to show exactly that. The sweep's allowed types include Search; Azure Policy still rejects any other SKU, shown by a plan or a refused attempt in the lab | `infra/modules/knowledge/tests/test_free_only.py`, live: `docs/labs/05-servicenow-and-foundry-iq.md` |
 | SPEC-006-R7 | `make kb-load` makes the index, one search-index knowledge source and one knowledge base at `minimal` effort from the repo's eight files, using the admin key and API `2026-10-01`; running it twice changes nothing. *Amended: the index carries a semantic configuration and the service has the free semantic plan on, because the live service refuses a knowledge base without them.* `make kb-check` retrieves a known passage with the query key and shows the query key cannot write | `scripts/dev/test_kb_load.py`, live: `docs/labs/05-servicenow-and-foundry-iq.md` |
@@ -159,5 +159,23 @@ Built on 2026-12-13 and amended below to match what was built.
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Filled in on 2026-12-14, when Lab 05's evidence closed this slice. This closes Phase 2.
+
+- **Hours:** not measured. Calendar span 2026-12-13 to 2026-12-14 (approved, planned, built and
+  proved live in one long session), nine plan tasks on one branch, one PR at the end.
+- **Pages reviewed:** not measured.
+- **Defects after merge:** none yet (not merged). Before merge, the live run found six that the
+  recorded replies could not: fixtures that said `Closed` and `Standard` (the instance refuses both),
+  service-account passwords that the REST API did not set, no free search capacity in `eastus2`, a
+  knowledge base that needs semantic search, a guessed recorded reply that returned two passages when
+  the service returns three, and a planted instruction that the real local model repeated in a summary
+  (the change's own words are now kept out of the facts). Tests and lint found a few more: a spec
+  status line and proof cells in the wrong format, a stale test, and a wrongly strict file-order check.
+- **Tokens used:** not measured.
+- **Numbers:** evals on the real local model: chat 18 of 18 (26 golden and 12 injection definitions;
+  the first full run was 17 of 18 and the failure is fixed above), screen 3 of 3. Live: the read user
+  gets 200 and a write 403; the query key retrieves 3 passages and a write is refused (403); 11
+  changes seeded and matching. `make azure-sweep` clean, 11 of 11, including the free-tier search
+  check. Cost: **₹0** (free developer instance, Free search tier, no model in the knowledge base).
+- **Did the spec catch what the old way would have missed?** The spec's insistence on a live proof
+  (R13) did. Every recorded reply was a hypothesis, and six of them were wrong.

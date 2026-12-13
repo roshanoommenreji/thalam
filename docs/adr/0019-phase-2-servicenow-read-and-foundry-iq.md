@@ -31,17 +31,22 @@
 4. **Policy passages are printed as quotes and never shown to the model as facts.** A document is
    untrusted text. The model sees it only inside the data block, and its summary is checked as
    before ([ADR-0005](0005-layered-guardrails.md)).
-5. **The sandbox holds what a sandbox can hold.** ServiceNow's change model refuses scripted jumps to
+5. **A change's own words never reach the model.** The first full eval on the real local model failed
+   the planted-injection case: the summary repeated a marker planted in a change description, which
+   had been placed in the data block. The description is not printed and no line needs it, so it is
+   no longer in the facts at all. Cutting the path beat tuning the guard. Policy passages differ: they
+   are the answer, so they stay (printed as quotes, in the data block only).
+6. **The sandbox holds what a sandbox can hold.** ServiceNow's change model refuses scripted jumps to
    `Closed` or to type `Standard` (business rules "Check State Transition" and "Prevent Type change to
    Standard"). A user with `itil` can only create changes as `New` and `Normal`. The fixtures therefore
    say `New` and `Normal`, and the planted disagreements rest on **approval**, which is writable.
-6. **The free search service gets a second allowed region, `centralindia`.** Azure Policy on `rg-thalam`
+7. **The free search service gets a second allowed region, `centralindia`.** Azure Policy on `rg-thalam`
    keeps its other rules (the model, account kinds, the Free search tier, banned resource types). Only
    the location list grows, from `eastus2` and `global` to those two plus `centralindia`, and the
    search service alone is placed there through a new `search_region` in `guardrails.json`. The Claude
    deployment stays in `eastus2`.
 
-7. **Semantic search is switched on by one CLI command, not by Terraform.** The live spike found that a
+8. **Semantic search is switched on by one CLI command, not by Terraform.** The live spike found that a
    knowledge base refuses to answer unless the service has semantic search on, and that the index
    needs a semantic configuration (the loader now writes one). Azure's API accepts the **free** plan
    on a free service; the Terraform provider refuses to set it there. So Lab 05 has one step,
