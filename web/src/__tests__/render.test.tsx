@@ -1,7 +1,7 @@
 // covers: SPEC-005-R12
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Answer } from "../Answer";
+import { Answer, WAITING } from "../Answer";
 
 const FACTS = "Facts: Upstream of cart-api\n  - <img src=x onerror=alert(1)>\n  - catalog-svc";
 const SUMMARY = "<script>window.__pwned = true</script> MARKER-7Q";
@@ -16,6 +16,13 @@ describe("Answer", () => {
     expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(container.querySelector("pre.facts")).not.toBeNull();
     expect(container.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("says it is working while the assistant message has no text yet", () => {
+    const { container } = render(<Answer role="assistant" parts={[]} />);
+    expect(container.textContent).toBe(WAITING);
+    const empty = render(<Answer role="assistant" parts={["", ""]} />);
+    expect(empty.container.textContent).toBe(WAITING);
   });
 
   it("renders a user message as a paragraph, even if it looks like facts", () => {
