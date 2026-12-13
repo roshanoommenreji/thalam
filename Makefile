@@ -90,6 +90,14 @@ evals: ## Run the real local model against the golden and injection cases (SPEC-
 jira-csv: ## Write build/jira-import.csv from the fixtures (SPEC-003-R12)
 	uv run python scripts/dev/jira_csv.py
 
+.PHONY: snow-seed
+snow-seed: ## Create the fixture changes in the ServiceNow sandbox, seed user only (SPEC-006-R5)
+	uv run python scripts/dev/snow_seed.py
+
+.PHONY: snow-check
+snow-check: ## Compare the ServiceNow sandbox with the fixtures, read user only (SPEC-006-R5)
+	uv run python scripts/dev/snow_check.py
+
 .PHONY: jira-check
 jira-check: ## Compare the Jira sandbox with the fixtures, read token only (SPEC-003-R12)
 	uv run python scripts/dev/jira_check.py
