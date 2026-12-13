@@ -1,8 +1,8 @@
 # SPEC-005 — Phase 2, slice 3: a web chat behind a login, with an input screen
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 2 · THL-3 (the Phase 2 epic); one story per plan task
-- **Approved by / date:** (not yet. Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-13, including the proposals for questions 9 to 12
 
 > `CLAUDE.md` wins over anything written here. Drafted through `superpowers:brainstorming` on
 > 2026-12-13 ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)). Phase 2 now runs in four slices:
