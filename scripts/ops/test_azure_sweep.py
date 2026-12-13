@@ -118,3 +118,22 @@ def test_it_checks_the_deployments_of_every_foundry_account_in_the_group() -> No
     prefix = ["cognitiveservices", "account", "deployment", "list"]
     lists = [c for c in fake.calls if c[:4] == prefix]
     assert len(lists) == 1
+
+
+def test_a_free_search_service_passes(capsys: pytest.CaptureFixture[str]) -> None:
+    # covers: SPEC-006-R6
+    assert _sweep(FakeAz()) == 0
+    assert "1 Foundry IQ service(s), all on the free tier" in _out(capsys)
+
+
+@pytest.mark.parametrize("tier", ["basic", "standard", "standard2", "storage_optimized_l1"])
+def test_a_search_service_above_free_fails(tier: str,
+                                           capsys: pytest.CaptureFixture[str]) -> None:
+    # covers: SPEC-006-R6
+    fake = FakeAz()
+    assert fake.resources is not None
+    for resource in fake.resources:
+        if resource["type"] == "Microsoft.Search/searchServices":
+            resource["sku"] = {"name": tier}
+    assert _sweep(fake) == 1
+    assert f"not free: {tier}" in _out(capsys)

@@ -7,7 +7,8 @@ import pytest
 import tf
 
 SUB = "00000000-0000-0000-0000-000000000000"
-ENV = {"ANTHROPIC_FOUNDRY_RESOURCE": "xxxx-foundry", "THALAM_ALERT_EMAIL": "you@example.com"}
+ENV = {"ANTHROPIC_FOUNDRY_RESOURCE": "xxxx-foundry", "THALAM_ALERT_EMAIL": "you@example.com",
+       "SEARCH_SERVICE_NAME": "xxxx-search"}
 
 
 class FakeRun:
@@ -37,8 +38,10 @@ def test_plan_passes_the_three_values_as_environment_variables_only() -> None:
         assert env["ARM_SUBSCRIPTION_ID"] == SUB
         assert env["TF_VAR_foundry_name"] == "xxxx-foundry"
         assert env["TF_VAR_alert_email"] == "you@example.com"
+        assert env["TF_VAR_search_name"] == "xxxx-search"
         joined = " ".join(args)
         assert SUB not in joined and "xxxx-foundry" not in joined and "you@" not in joined
+        assert "xxxx-search" not in joined
     assert terraform[1][0][3:] == ["-input=false", "-out=tfplan"]
 
 
@@ -49,7 +52,8 @@ def test_apply_applies_only_the_saved_plan() -> None:
     assert applied == [["terraform", "-chdir=infra/envs/azure", "apply", "-input=false", "tfplan"]]
 
 
-@pytest.mark.parametrize("missing", ["ANTHROPIC_FOUNDRY_RESOURCE", "THALAM_ALERT_EMAIL"])
+@pytest.mark.parametrize("missing", ["ANTHROPIC_FOUNDRY_RESOURCE", "THALAM_ALERT_EMAIL",
+                                     "SEARCH_SERVICE_NAME"])
 def test_a_missing_value_stops_before_terraform(missing: str) -> None:
     fake = FakeRun()
     env = {k: v for k, v in ENV.items() if k != missing}

@@ -37,8 +37,12 @@ def main(argv: list[str] | None = None, run: Run = real_run, env: dict[str, str]
     values = azure_cli.read_env() if env is None else env
     name = values.get("ANTHROPIC_FOUNDRY_RESOURCE", "")
     email = values.get("THALAM_ALERT_EMAIL", "")
+    search = values.get("SEARCH_SERVICE_NAME", "")
     if not azure_cli.RESOURCE_NAME.match(name):
         print("FAIL  set ANTHROPIC_FOUNDRY_RESOURCE in .env to the Foundry name (not a URL)")
+        return 1
+    if not azure_cli.RESOURCE_NAME.match(search):
+        print("FAIL  set SEARCH_SERVICE_NAME in .env to the Foundry IQ name (not a URL)")
         return 1
     if "@" not in email:
         print("FAIL  set THALAM_ALERT_EMAIL in .env to where the budget alerts should go")
@@ -53,6 +57,7 @@ def main(argv: list[str] | None = None, run: Run = real_run, env: dict[str, str]
         "ARM_SUBSCRIPTION_ID": sub.strip(),
         "TF_VAR_foundry_name": name,
         "TF_VAR_alert_email": email,
+        "TF_VAR_search_name": search,
     }
     code, _ = run(["terraform", CHDIR, "init", "-input=false"], child, False)
     if code != 0:

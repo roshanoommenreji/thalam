@@ -60,6 +60,7 @@
       "Microsoft.Automation/automationAccounts",
       "Microsoft.Automation/automationAccounts/runbooks",
       "Microsoft.Automation/automationAccounts/runtimeEnvironments",
+      "Microsoft.Search/searchServices",
       "microsoft.insights/actionGroups"
     ]
   }

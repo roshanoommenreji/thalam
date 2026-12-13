@@ -31,6 +31,11 @@ variable "foundry_name" {
   sensitive = true
 }
 
+variable "search_name" {
+  type      = string
+  sensitive = true
+}
+
 variable "alert_email" {
   type      = string
   sensitive = true
@@ -40,6 +45,15 @@ module "guardrails" {
   source       = "../../modules/azure-guardrails"
   foundry_name = var.foundry_name
   alert_email  = var.alert_email
+}
+
+# The knowledge layer (SPEC-006): one free Foundry IQ service in the same resource group.
+module "knowledge" {
+  source              = "../../modules/knowledge"
+  search_name         = var.search_name
+  resource_group_name = module.guardrails.resource_group
+  location            = "eastus2"
+  tags                = { project = "thalam" }
 }
 
 output "guardrails" {

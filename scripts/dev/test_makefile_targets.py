@@ -20,7 +20,7 @@ K9_TARGETS = (
     "migrate", "db-roles", "load", "ask", "chat", "evals", "guardrails-plan",
     "guardrails-apply", "foundry-up", "foundry-down", "foundry-status", "azure-sweep",
     "dashboard", "dashboard-azure", "jira-csv", "jira-check", "screen-models", "web",
-    "web-build", "web-test",
+    "web-build", "web-test", "snow-seed", "snow-check",
 )
 # `load` joined K9 with ACR-001 (ARCH-1.1), `ask` with ACR-002 (ARCH-1.2), `chat` and `evals` with
 # ACR-004. A new target is free
