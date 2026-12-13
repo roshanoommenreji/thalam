@@ -19,8 +19,8 @@ def wire(kind: str, payload: Any) -> dict[str, Any]:
     if kind in ("summary", "note"):
         return {"text": printable(str(payload))}
     if kind == "screen":
-        notice = printable(str(payload.get("notice", "")))
-        return {**payload, "notice": notice}
+        return {**payload, "notice": printable(str(payload.get("notice", ""))),
+                "reply": printable(str(payload.get("reply", "")))}
     if kind == "error":
         return {"text": printable(str(payload))}
     return dict(payload) if isinstance(payload, dict) else {"value": printable(str(payload))}

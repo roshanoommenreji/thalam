@@ -3,6 +3,7 @@ import type { ChatModelAdapter } from "@assistant-ui/react";
 export type Event = { kind: string; data: Record<string, unknown> };
 
 export const SESSION_ENDED = "Your session has ended: sign in again.";
+export const NO_ANSWER = "No answer came back. Try again.";
 export const UNREACHABLE = "The service could not be reached. Try again in a moment.";
 
 /** Server-Sent Events: blocks of `event:` and `data:` lines, separated by a blank line.
@@ -92,7 +93,7 @@ export function thalamAdapter(csrf: () => string): ChatModelAdapter {
       }
       const say: Say = { notice: "", facts: "", tail: "" };
       for await (const { kind, data } of readEvents(response.body)) {
-        if (kind === "screen") say.notice = String(data.notice ?? "");
+        if (kind === "screen") say.notice = String(data.reply || data.notice || "");
         else if (kind === "facts") say.facts = formatFacts(data);
         else if (kind === "summary") say.tail = `Model summary: ${String(data.text ?? "")}`;
         else if (kind === "note" || kind === "error") say.tail = String(data.text ?? "");
@@ -100,6 +101,7 @@ export function thalamAdapter(csrf: () => string): ChatModelAdapter {
         // Every yield replaces the whole message so far (assistant-ui's contract).
         yield { content: parts(say) };
       }
+      if (!parts(say).length) yield { content: [{ type: "text", text: NO_ANSWER }] };
     },
   };
 }

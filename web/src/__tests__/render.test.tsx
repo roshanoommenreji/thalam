@@ -25,6 +25,17 @@ describe("Answer", () => {
     expect(empty.container.textContent).toBe(WAITING);
   });
 
+  it("keeps saying it is working under a notice until the facts arrive", () => {
+    const { container } = render(
+      <Answer role="assistant" running parts={["(Redacted before answering: 1 email.)"]} />);
+    expect(container.textContent).toContain("Redacted before answering");
+    expect(container.textContent).toContain(WAITING);
+    const done = render(<Answer role="assistant" running parts={[FACTS, SUMMARY]} />);
+    expect(done.container.textContent).not.toContain(WAITING);
+    const finished = render(<Answer role="assistant" parts={["I can only help with release questions."]} />);
+    expect(finished.container.textContent).not.toContain(WAITING);
+  });
+
   it("renders a user message as a paragraph, even if it looks like facts", () => {
     const { container } = render(<Answer role="user" parts={["Facts: not really"]} />);
     expect(container.querySelector("pre")).toBeNull();

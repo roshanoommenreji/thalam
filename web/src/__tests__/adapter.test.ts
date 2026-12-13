@@ -1,6 +1,6 @@
 // covers: SPEC-005-R11
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SESSION_ENDED, formatFacts, readEvents, thalamAdapter } from "../adapter";
+import { NO_ANSWER, SESSION_ENDED, formatFacts, readEvents, thalamAdapter } from "../adapter";
 
 const enc = new TextEncoder();
 
@@ -68,7 +68,8 @@ describe("thalamAdapter", () => {
 
   it("a blocked turn yields one message holding the refusal", async () => {
     const yields = await run(reply(wire(
-      ["screen", { blocked: true, notice: "I only answer release questions." }], ["done", {}])));
+      ["screen", { blocked: true, notice: "", reply: "I only answer release questions." }],
+      ["done", {}])));
     expect(yields.at(-1)?.content.map((p) => p.text)).toEqual(["I only answer release questions."]);
   });
 
@@ -83,6 +84,13 @@ describe("thalamAdapter", () => {
     const yields = await run(reply("", 401));
     expect(yields[0].content[0].text).toBe(SESSION_ENDED);
     expect(assign).toHaveBeenCalledWith("/login");
+  });
+});
+
+describe("a stream that ends with nothing to show", () => {
+  it("says so instead of leaving the page waiting", async () => {
+    const yields = await run(reply(wire(["done", {}])));
+    expect(yields.at(-1)?.content[0].text).toBe(NO_ANSWER);
   });
 });
 

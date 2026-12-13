@@ -101,5 +101,16 @@ def test_the_observer_hears_the_screen_first_then_facts_then_the_summary() -> No
     assert heard == ["screen", "facts", "summary"]
 
 
+def test_a_blocked_turn_hands_the_observer_the_refusal_text() -> None:
+    model = FakeModel([PICK, SUMMARY])
+    graph, _ = app(model)
+    heard: list[tuple[str, Any]] = []
+    reply = ask(graph, "what does cart-api depend on", user="u", thread="t", model_name="f",
+                audit=lambda row: None, show=lambda t: None, screen=screen(scorer=0.99),
+                observe=lambda kind, payload: heard.append((kind, payload)))
+    assert heard[0][0] == "screen" and heard[0][1]["blocked"] is True
+    assert heard[0][1]["reply"] == reply.facts.title and heard[0][1]["reply"]
+
+
 def test_open_screen_passes_a_release_question() -> None:
     assert not open_screen().check("what does cart-api depend on").blocked

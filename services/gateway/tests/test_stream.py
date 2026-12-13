@@ -47,9 +47,11 @@ def test_the_events_arrive_in_the_fixed_order(world: World) -> None:
 
 def test_a_blocked_turn_gives_screen_then_done_and_no_facts(world: World) -> None:
     world.script = lambda u, q, t, emit: emit(
-        "screen", {"blocked": True, "notice": "I only answer release questions.", "layers": []})
+        "screen", {"blocked": True, "notice": "", "reply": "I only answer release questions.",
+                   "layers": []})
     text = full(world)
     assert kinds(text) == ["screen", "done"] and '"blocked": true' in text
+    assert "I only answer release questions." in text and "\u001b" not in text
 
 
 def test_the_facts_leave_before_the_model_has_phrased_anything() -> None:

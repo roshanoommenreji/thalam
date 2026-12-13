@@ -82,6 +82,7 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
                                       "langfuse.user.id": user,
                                       "thalam.screen": checked.line()}) as root:
         observe("screen", {"blocked": checked.blocked, "notice": checked.notice,
+                           "reply": checked.reply,
                            "layers": [{"layer": v.layer, "blocked": v.blocked,
                                        "score": round(v.score, 3), "ms": v.ms}
                                       for v in checked.verdicts]})

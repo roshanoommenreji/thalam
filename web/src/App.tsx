@@ -20,7 +20,9 @@ const EXAMPLES = [
 function Message() {
   const message = useAuiState((s) => s.message);
   const parts = message.content.map((p) => (p.type === "text" ? p.text : ""));
-  return <Answer parts={parts} role={message.role === "user" ? "user" : "assistant"} />;
+  const running = message.role === "assistant" && message.status?.type === "running";
+  return <Answer parts={parts} running={running}
+                 role={message.role === "user" ? "user" : "assistant"} />;
 }
 
 function Chat({ me }: { me: Me }) {
