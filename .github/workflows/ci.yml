@@ -140,4 +140,10 @@ jobs:
         run: >-
           curl -fsS --retry 10 --retry-delay 3 --retry-all-errors
           http://127.0.0.1:11434/api/pull -d '{"model":"granite4:3b","stream":false}'
-      - run: uv run pytest evals/chat -ra
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .models/screen
+          key: screen-models-${{ hashFiles('services/agent/thalam_agent/screen/models.json') }}
+      - name: fetch the input screen's models (pinned, no token)
+        run: uv run python scripts/ops/fetch_screen_models.py
+      - run: uv run pytest evals/chat evals/screen -ra

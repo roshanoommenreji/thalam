@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `help` | lists targets from their `##` comments | | no |
 | `sync` | `uv sync --locked --all-extras` | | no |
-| `lint` | `ruff check services scripts infra migrations evals`, then `mypy --strict` on services, scripts/dev, ops, tracking, the guardrails module and `evals/chat` | sync | no |
+| `lint` | `ruff check services scripts infra migrations evals`, then `mypy --strict` on services, scripts/dev, ops, tracking, the guardrails module, `evals/chat` and `evals/screen` | sync | no |
 | `test` | `pytest -q`, then `scripts/dev/spec_coverage.py` | sync | no (database tests skip without Postgres) |
 | `hooks` | installs the pre-commit and commit-msg hooks | | no |
 | `secrets-scan` | `gitleaks git --config .gitleaks.toml --redact` over the whole history; fails if gitleaks is missing | gitleaks | no |

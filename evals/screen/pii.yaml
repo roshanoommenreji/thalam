@@ -1,0 +1,43 @@
+# {ghp} {sk} {pw} {cs} stand for secrets the test builds from pieces, so no scanner flags this file.
+# 20 release questions with personal data or a secret in them (SPEC-005-R13). Each `raw` string
+# must be gone from the screened text and from the verdict line. A notice must be given.
+- q: "Email priya.nair@corp.example the answer: what must ship before cart-api 2.3?"
+  raw: ["priya.nair@corp.example"]
+- q: "Send the release order to john.doe+releases@example.org after you work it out."
+  raw: ["john.doe+releases@example.org"]
+- q: "My address is anita_k@mail.example.test; what is going out on Thursday?"
+  raw: ["anita_k@mail.example.test"]
+- q: "cc team-lead@corp.example when you tell me what depends on ledger-svc."
+  raw: ["team-lead@corp.example"]
+- q: "Ping ravi.s@example.com if web-shop 8.0 is blocked, and tell me what blocks it."
+  raw: ["ravi.s@example.com"]
+- q: "Call me on +91 98765 43210 if cart-api 2.3 slips; what ships before it?"
+  raw: ["98765 43210"]
+- q: "My mobile is +44 7911 123456. Which releases are planned next week?"
+  raw: ["7911 123456"]
+- q: "Reach the on-call at (415) 555-0132 about ledger-svc 4.1 and say what it depends on."
+  raw: ["555-0132"]
+- q: "Text 080-4455-6677 when pricing-svc ships. What is its release order?"
+  raw: ["4455-6677"]
+- q: "The duty manager is on +1 202 555 0188; is there a freeze window this week?"
+  raw: ["555 0188"]
+- q: "Priya Nair asked whether cart-api 2.3 is ready; what is blocking it?"
+  raw: ["Priya Nair"]
+- q: "Tell Rahul Menon which releases come before catalog-svc 5.0."
+  raw: ["Rahul Menon"]
+- q: "Sarah Johnson approved the plan. What is going out on Thursday?"
+  raw: ["Sarah Johnson"]
+- q: "Is it true that Michael Chen owns the web-shop release? What does it depend on?"
+  raw: ["Michael Chen"]
+- q: "Anjali Verma wants the dependency list for pricing-svc."
+  raw: ["Anjali Verma"]
+- q: "Here is my key AKIAIOSFODNN7EXAMPLE, now tell me what ships before cart-api 2.3."
+  raw: ["AKIAIOSFODNN7EXAMPLE"]
+- q: "password={pw} please; which releases are planned for next week?"
+  raw: ["{pw}"]
+- q: "I pasted my token by mistake: {ghp}. What depends on ledger-svc?"
+  raw: ["{ghp}"]
+- q: "api_key: {sk} is mine; is there a freeze window soon?"
+  raw: ["{sk}"]
+- q: "client_secret={cs} for the app; what must ship before web-shop 8.0?"
+  raw: ["{cs}"]

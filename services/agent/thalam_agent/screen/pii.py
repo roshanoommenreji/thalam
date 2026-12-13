@@ -1,6 +1,6 @@
 """PII and secrets, redacted before anything else reads the question (SPEC-005-R6).
 
-Presidio finds email addresses, phone numbers and person names (spaCy `en_core_web_sm`); our own
+Presidio finds email addresses, phone numbers and person names (spaCy `en_core_web_md`); our own
 patterns find secrets. Only these four kinds are asked for: asking for locations or dates would
 redact "Thursday" and "2026-12-17". The release graph's component names are passed as an allow
 list, so "Ledger-svc" is not taken for a person."""
@@ -36,12 +36,18 @@ class PresidioRedactor:
 
         nlp = NlpEngineProvider(nlp_configuration={
             "nlp_engine_name": "spacy",
-            "models": [{"lang_code": "en", "model_name": "en_core_web_sm"}],
+            "models": [{"lang_code": "en", "model_name": "en_core_web_md"}],
         }).create_engine()
         self._analyzer = AnalyzerEngine(nlp_engine=nlp, supported_languages=["en"])
         self._analyzer.registry.add_recognizer(PatternRecognizer(
             supported_entity="SECRET",
             patterns=[Pattern(name, regex, 0.95) for name, regex in SECRET_PATTERNS]))
+        # Presidio's own email check validates the top-level domain, so a made-up or internal one
+        # (".corp", ".example") slips through. Redacting too much is the safe way to be wrong.
+        self._analyzer.registry.add_recognizer(PatternRecognizer(
+            supported_entity="EMAIL_ADDRESS",
+            patterns=[Pattern("any email", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+",
+                              0.9)]))
         self._anonymizer = AnonymizerEngine()  # type: ignore[no-untyped-call]
         self._operators = {
             entity: OperatorConfig("replace", {"new_value": f"<{label.upper()}>"})
