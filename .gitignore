@@ -88,3 +88,4 @@ docs/azure-snapshot.json
 
 # The Jira import file made by `make jira-csv` (SPEC-003-R12)
 /build/
+.models/

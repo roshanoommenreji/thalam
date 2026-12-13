@@ -140,4 +140,42 @@ jobs:
         run: >-
           curl -fsS --retry 10 --retry-delay 3 --retry-all-errors
           http://127.0.0.1:11434/api/pull -d '{"model":"granite4:3b","stream":false}'
-      - run: uv run pytest evals/chat -ra
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .models/screen
+          key: screen-models-${{ hashFiles('services/agent/thalam_agent/screen/models.json') }}
+      - name: fetch the input screen's models (pinned, no token)
+        run: uv run python scripts/ops/fetch_screen_models.py
+      - run: uv run pytest evals/chat evals/screen -ra
+
+  # The chat page (SPEC-005-R15): installed from the lock file, tested, built, and audited. Node is a
+  # build tool only; the gateway serves the static files.
+  web:
+    name: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      # The built page is checked by the Python side too: no inline script, no id baked in.
+      - run: uv sync --locked --all-extras
+        working-directory: .
+      - run: uv run pytest scripts/dev/test_web_build.py services/gateway/tests/test_csp.py -q
+        working-directory: .

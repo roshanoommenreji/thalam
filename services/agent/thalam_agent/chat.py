@@ -20,6 +20,7 @@ from thalam_agent.errors import AuditFailed as AuditFailed  # re-exported: calle
 from thalam_agent.flow import facts_from
 from thalam_agent.lookups import Facts, render
 from thalam_agent.model import ModelUnavailable
+from thalam_agent.screen import NOT_RECORDED, Checker
 from thalam_agent.store import AuditRow
 from thalam_agent.untrusted import flatten
 
@@ -48,18 +49,26 @@ def thread_id(user: str, thread: str) -> str:
     return f"{user}:{thread}"
 
 
+def _nobody(kind: str, payload: Any) -> None:
+    """The default observer: the command line shows text, and needs nothing structured."""
+
+
 def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str, thread: str,
         model_name: str, audit: Callable[[AuditRow], None],
-        show: Callable[[str], None]) -> Reply:
-    question = flatten(question)
+        show: Callable[[str], None], screen: Checker,
+        observe: Callable[[str, Any], None] = _nobody) -> Reply:
     config: RunnableConfig = {"configurable": {"thread_id": thread_id(user, thread)}}
+    # The screen runs here, before the graph: LangGraph checkpoints a turn's input before any
+    # node runs, so a screen inside the graph would store the raw question (SPEC-005-R6, R10).
+    checked = screen.check(flatten(question))
+    question = checked.text or NOT_RECORDED  # raw text goes no further than this line
     wanted: dict[str, str] = {"lookup": "none", "component": "", "version": ""}
     facts: Facts | None = None
 
     def record(lookup: str, component: str, version: str, outcome: str, verdict: str) -> None:
         try:
             audit(AuditRow(user, thread, question, lookup, component, version, outcome, verdict,
-                           model_name))
+                           model_name, checked.line()))
         except Exception as exc:  # fail closed whatever the cause
             raise AuditFailed(type(exc).__name__) from exc
 
@@ -69,7 +78,23 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
     summary, verdict = "", "not summarised"
     # One trace per turn. The attributes are names and numbers the code chose: never the question.
     with tracing.span("chat turn", **{"langfuse.trace.name": "chat turn",
-                                      "langfuse.session.id": thread}) as root:
+                                      "langfuse.session.id": thread,
+                                      "langfuse.user.id": user,
+                                      "thalam.screen": checked.line()}) as root:
+        observe("screen", {"blocked": checked.blocked, "notice": checked.notice,
+                           "reply": checked.reply,
+                           "layers": [{"layer": v.layer, "blocked": v.blocked,
+                                       "score": round(v.score, 3), "ms": v.ms}
+                                      for v in checked.verdicts]})
+        if checked.blocked:
+            verdict = f"blocked: {checked.blocked_by()}"
+            record("none", "", "", "refused", verdict)
+            show(checked.reply)
+            root.set_attribute("thalam.outcome", "refused")
+            root.set_attribute("thalam.verdict", "blocked")
+            return Reply(Facts(checked.reply, (), outcome="refused"), "", verdict)
+        if checked.notice:
+            show(checked.notice)
         try:
             for update in app.stream({"question": question}, config, stream_mode="updates"):
                 if "choose" in update:
@@ -78,6 +103,7 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
                     facts = facts_from(update["look"]["facts"])
                     record_pick(facts.outcome, _FACTS_SHOWN)
                     show(render(facts))
+                    observe("facts", facts)
                 if "word" in update:
                     summary, verdict = update["word"]["summary"], update["word"]["verdict"]
         except ModelUnavailable:
@@ -91,8 +117,10 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
             record_pick(facts.outcome, verdict)
             if summary:
                 show(f"Model summary: {summary}")
+                observe("summary", summary)
             elif verdict.startswith("dropped"):
                 show(f"(model summary {verdict})")
+                observe("note", f"(model summary {verdict})")
         root.set_attribute("thalam.outcome", facts.outcome)
         root.set_attribute("thalam.verdict", verdict.split(":")[0])
     return Reply(facts, summary, verdict)

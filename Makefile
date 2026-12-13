@@ -12,7 +12,7 @@ sync: ## Install exactly what uv.lock says into .venv (what CI uses)
 .PHONY: lint
 lint: ## ruff + mypy --strict (SPEC-001-R4)
 	uv run ruff check services scripts infra migrations evals
-	uv run mypy services scripts/dev scripts/ops scripts/tracking infra/modules/azure-guardrails evals/chat
+	uv run mypy services scripts/dev scripts/ops scripts/tracking infra/modules/azure-guardrails evals/chat evals/screen
 
 .PHONY: test
 test: ## pytest, then the spec coverage table (SPEC-001-R8)
@@ -66,9 +66,25 @@ ask: ## Ask the release graph, e.g. make ask Q="before cart-api 2.3" (SPEC-002-R
 chat: ## Chat with the read-only agent, e.g. make chat Q="what is going out next week?" (SPEC-003-R1)
 	@uv run python -m thalam_agent "$$Q"
 
+.PHONY: screen-models
+screen-models: ## Download the input screen's two models at their pinned revisions (SPEC-005-R9)
+	uv run python scripts/ops/fetch_screen_models.py
+
+.PHONY: web-build
+web-build: ## Install the chat page from its lock file and build it to web/dist (SPEC-005-R15)
+	cd web && npm ci && npm run build
+
+.PHONY: web-test
+web-test: ## Run the chat page's tests (SPEC-005-R12)
+	cd web && npm test
+
+.PHONY: web
+web: ## Serve the web chat on 127.0.0.1:8000 after `make web-build` (SPEC-005)
+	uv run python -m thalam_gateway
+
 .PHONY: evals
 evals: ## Run the real local model against the golden and injection cases (SPEC-003-R14)
-	uv run pytest evals/chat -ra
+	uv run pytest evals/chat evals/screen -ra
 
 .PHONY: jira-csv
 jira-csv: ## Write build/jira-import.csv from the fixtures (SPEC-003-R12)

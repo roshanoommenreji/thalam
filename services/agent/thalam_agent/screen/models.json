@@ -1,0 +1,12 @@
+{
+  "injection": {
+    "repo": "protectai/deberta-v3-base-prompt-injection-v2",
+    "revision": "90c9989b1a342275dd0d1a95aad283c04e075671",
+    "licence": "Apache-2.0"
+  },
+  "embedding": {
+    "repo": "sentence-transformers/all-MiniLM-L6-v2",
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "licence": "Apache-2.0"
+  }
+}

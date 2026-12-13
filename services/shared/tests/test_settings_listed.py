@@ -31,6 +31,8 @@ NOT_IN_ENV_EXAMPLE = {
 NOT_SETTINGS = {
     "GITHUB_STEP_SUMMARY": "set by the GitHub runner; spec_coverage.py appends the table to it",
     "ARM_SUBSCRIPTION_ID": "tf.py sets it for Terraform from `az account show`, never from .env",
+    "EMAIL_ADDRESS": "a Presidio entity name in screen/pii.py, not a setting",
+    "PHONE_NUMBER": "a Presidio entity name in screen/pii.py, not a setting",
 }
 
 # K3's table, "Names the code reads today": a floor, so the scan below can never go vacuous.

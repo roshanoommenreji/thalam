@@ -167,6 +167,8 @@ class AuditEvent(Base):
     outcome: Mapped[str] = mapped_column(Text)
     verdict: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(Text)
+    # each input-screen layer's verdict: names, scores and counts, never a value (SPEC-005-R9)
+    screen: Mapped[str] = mapped_column(Text, server_default="")
 
 
 class ModelCall(Base):

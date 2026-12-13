@@ -32,6 +32,7 @@ class AuditRow:
     outcome: str
     verdict: str
     model: str
+    screen: str = ""  # the input screen's verdicts: names, scores and counts (SPEC-005-R9)
 
 
 def read_graph() -> Graph:

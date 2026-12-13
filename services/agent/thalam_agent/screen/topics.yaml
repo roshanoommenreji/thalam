@@ -1,0 +1,33 @@
+# Example release questions for the topic rail (SPEC-005-R8). One per line.
+# Not the golden or unseen eval questions: the gate must measure, not recite.
+examples:
+  - what must ship before cart-api 2.3
+  - what has to be released ahead of pricing-svc 4.1
+  - which releases does web-shop 8.0 depend on
+  - what depends on ledger-svc
+  - what is downstream of catalog-svc
+  - what does cart-api rely on
+  - in what order should these releases go out
+  - give me the release order for this week
+  - what is going out on Thursday
+  - which releases are planned for next week
+  - what is scheduled between the 14th and the 21st
+  - is there a freeze window coming up
+  - are there blackout dates in December
+  - is it safe to release cart-api before ledger-svc
+  - can pricing-svc ship ahead of its dependencies
+  - what is the scope of cart-api 2.3
+  - which Jira issues are in this release and are they done
+  - what is the status of the issues in ledger-svc 4.1
+  - list the releases for pricing-svc
+  - which version of catalog-svc is next
+  - what are the upstream dependencies of web-shop
+  - what else ships with this release
+  - is anything blocking the release
+  - show me the calendar for the month
+  - and downstream
+  - and upstream of that
+  - what about 2.4
+  - and the one before it
+  - what about next week
+  - why is it blocked

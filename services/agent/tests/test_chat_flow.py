@@ -6,8 +6,8 @@ from datetime import date
 from pathlib import Path
 
 from langgraph.checkpoint.memory import InMemorySaver
-from thalam_agent.chat import ask
 from thalam_agent.fakes import FakeModel, release_keys_from
+from thalam_agent.fakes import ask_open as ask
 from thalam_agent.flow import Deps, build
 from thalam_agent.jira import FileJira
 from thalam_collector.company import read_company, to_graph

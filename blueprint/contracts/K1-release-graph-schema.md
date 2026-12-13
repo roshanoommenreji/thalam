@@ -1,8 +1,8 @@
-# K1: release-graph schema (Postgres, migrations 0001, 0002 and 0003)
+# K1: release-graph schema (Postgres, migrations 0001 to 0004)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1) and ACR-005 (ARCH-2.2). Provider:
+> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2) and ACR-006 (ARCH-2.3). Provider:
 > C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py`,
-> `0002_agent_state.py` and `0003_model_call.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
+> `0002_agent_state.py`, `0003_model_call.py` and `0004_audit_screen.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
 > that (`alembic check`, `test_the_check_constraints_and_the_models_agree`). Confidence: high. Read
 > from the code; no database was opened.
 
@@ -10,7 +10,7 @@ Nine tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_
 `fk_<table>_<col>_<ref>`, `ck_<table>_<name>`. No foreign key cascades. Revision `0001` has
 `down_revision = None` and makes the first seven tables; revision `0002` (`down_revision = '0001'`)
 makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) makes
-`model_call`.
+`model_call`; revision `0004` (`down_revision = '0003'`) adds `audit_event.screen`.
 
 | Table | Kind | Columns (all NOT NULL unless marked `?`) |
 |---|---|---|
@@ -21,7 +21,7 @@ makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) m
 | `release_event` | written once | `id` pk; `release_id` fk; `kind` text; `state` text `?`; `window_start` date `?`; `window_end` date `?`; `at` timestamptz; unique (`release_id`, `at`); checks `kind`, `state`, `shape`, `window` below |
 | `release_item` | mirror | `id` pk; `release_id` fk; `jira_key` text; `summary` text (untrusted, capped 255); `status` text; unique (`release_id`, `jira_key`) |
 | `calendar_window` | mirror | `id` pk; `name` text unique; `kind` text; `starts` date; `ends` date; checks `kind`: `kind IN ('freeze','blackout')`, `order`: `ends >= starts` |
-| `audit_event` | append-only | `id` pk identity; `at` timestamptz default `now()`; `actor`, `thread`, `question` (flattened and capped before it is written), `lookup`, `component`, `version`, `outcome`, `verdict`, `model` text; check `outcome`: `outcome IN ('answered','refused','unavailable')` |
+| `audit_event` | append-only | `id` pk identity; `at` timestamptz default `now()`; `actor`, `thread`, `question` (flattened and capped before it is written), `lookup`, `component`, `version`, `outcome`, `verdict`, `model` text; `screen` text default `''` (the input screen's layer verdicts, names, scores and counts, never a value: `pii:ok email=1; injection:ok 0.00; topic:ok 0.76`; added by migration 0004, SPEC-005-R9); check `outcome`: `outcome IN ('answered','refused','unavailable')` |
 | `model_call` | append-only | `id` pk identity; `at` timestamptz default `now()`; `thread`, `purpose`, `provider`, `model`, `detail` text; `tokens_in`, `tokens_out`, `latency_ms` int; `cost_usd` numeric(14,8); `outcome` text; checks `purpose`: `purpose IN ('pick','phrase')`, `provider`: `provider IN ('local','hosted')`, `outcome`: `outcome IN ('ok','failed','skipped')` |
 
 `release_event` checks, exactly:

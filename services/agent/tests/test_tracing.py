@@ -20,9 +20,9 @@ from opentelemetry.sdk.trace.export import (
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from thalam_agent import tracing
 from thalam_agent.calls import CallRow, Recorded
-from thalam_agent.chat import ask
 from thalam_agent.cost import cost_usd
 from thalam_agent.fakes import FakeModel
+from thalam_agent.fakes import ask_open as ask
 from thalam_agent.flow import Deps, build
 from thalam_agent.model import Model
 from thalam_shared.graph import make_graph

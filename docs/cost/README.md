@@ -55,6 +55,10 @@ Since SPEC-004 the router also refuses hosted calls past its cap and falls back 
 (ADR-0006, ADR-0017). The cap sums this UTC month's hosted cost from `model_call`, so it needs no
 Azure data and has no billing lag.
 
+SPEC-005's web chat and input screen add **₹0**: a Microsoft Entra app registration is free and adds
+no Azure resource (so `guardrails.json` and the budgets are untouched), and the screen's three models
+run on the laptop's CPU. A blocked question reaches no model at all, so it also costs no tokens. The one hosted question in Lab 04 cost $0.000131 (the month's hosted total was $0.0017 afterwards); the deployment was parked and `make azure-sweep` clean.
+
 ## Prices checked on 2026-11-22 (Claude Haiku 5.5 re-checked on 2026-12-13: unchanged)
 
 **Claude on Microsoft Foundry.** Anthropic's prices, per million tokens, Global Standard deployment.

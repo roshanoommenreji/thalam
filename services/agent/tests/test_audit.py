@@ -9,8 +9,9 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from thalam_agent.chat import AuditFailed, ask
+from thalam_agent.chat import AuditFailed
 from thalam_agent.fakes import FakeModel
+from thalam_agent.fakes import ask_open as ask
 from thalam_agent.flow import Deps, build
 from thalam_agent.model import ModelUnavailable
 from thalam_agent.store import AuditRow, insert_audit
