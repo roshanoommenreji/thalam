@@ -1,15 +1,16 @@
-# K1: release-graph schema (Postgres, migrations 0001 and 0002)
+# K1: release-graph schema (Postgres, migrations 0001, 0002 and 0003)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1). Provider:
-> C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py` and
-> `0002_agent_state.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
+> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1) and ACR-005 (ARCH-2.2). Provider:
+> C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py`,
+> `0002_agent_state.py` and `0003_model_call.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
 > that (`alembic check`, `test_the_check_constraints_and_the_models_agree`). Confidence: high. Read
 > from the code; no database was opened.
 
-Eight tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
+Nine tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
 `fk_<table>_<col>_<ref>`, `ck_<table>_<name>`. No foreign key cascades. Revision `0001` has
 `down_revision = None` and makes the first seven tables; revision `0002` (`down_revision = '0001'`)
-makes `audit_event` and the schema.
+makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) makes
+`model_call`.
 
 | Table | Kind | Columns (all NOT NULL unless marked `?`) |
 |---|---|---|
@@ -21,6 +22,7 @@ makes `audit_event` and the schema.
 | `release_item` | mirror | `id` pk; `release_id` fk; `jira_key` text; `summary` text (untrusted, capped 255); `status` text; unique (`release_id`, `jira_key`) |
 | `calendar_window` | mirror | `id` pk; `name` text unique; `kind` text; `starts` date; `ends` date; checks `kind`: `kind IN ('freeze','blackout')`, `order`: `ends >= starts` |
 | `audit_event` | append-only | `id` pk identity; `at` timestamptz default `now()`; `actor`, `thread`, `question` (flattened and capped before it is written), `lookup`, `component`, `version`, `outcome`, `verdict`, `model` text; check `outcome`: `outcome IN ('answered','refused','unavailable')` |
+| `model_call` | append-only | `id` pk identity; `at` timestamptz default `now()`; `thread`, `purpose`, `provider`, `model`, `detail` text; `tokens_in`, `tokens_out`, `latency_ms` int; `cost_usd` numeric(14,8); `outcome` text; checks `purpose`: `purpose IN ('pick','phrase')`, `provider`: `provider IN ('local','hosted')`, `outcome`: `outcome IN ('ok','failed','skipped')` |
 
 `release_event` checks, exactly:
 - `kind`: `kind IN ('state', 'replan')`
@@ -44,6 +46,11 @@ makes `audit_event` and the schema.
 5. **Append-only** (`audit_event`): the chat agent only `INSERT`s, one row per turn (SPEC-003-R11),
    and K2 gives it no `SELECT`, `UPDATE` or `DELETE` there. The owner could still change a row, so
    this is not tamper evidence.
+   `model_call` is the same shape (SPEC-004-R1, R2): one row per model call, local or hosted, with
+   tokens, cost and a reason from our own vocabulary (`parked`, `cap`, `rate limited`, and the
+   like). It holds **no free text**: no question, no prompt, no reply. That is why K2 lets the agent
+   read it back, which it may not do for `audit_event`: the cap sums `cost_usd` of this UTC month's
+   hosted rows before every hosted call (SPEC-004-R6).
 6. **Schema `agent`** holds LangGraph's three checkpoint tables (`checkpoints`, `checkpoint_blobs`,
    `checkpoint_writes`). The migration only creates the schema; `scripts/ops/db_roles.py` creates
    the tables with LangGraph's own setup, as the owner, so the agent never has `CREATE`.

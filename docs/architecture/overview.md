@@ -37,7 +37,7 @@ design below, only a file-reading collector, Postgres and a read-only CLI exist.
    `SELECT`, and builds one `Graph`. `must_ship_before` follows each release's needs upstream
    first, skips what prod already satisfies and reports what nothing can satisfy.
 
-Phase 1 calls no model. Phase 2's first slice adds one, below.
+Phase 1 calls no model. Phase 2's first slice adds one, below, and its second slice makes the pick fast.
 
 ## Built today: Phase 2, slice 1, a chat agent that answers safely
 
@@ -70,12 +70,40 @@ plain words, on a small local model, and cannot be steered by what Jira says. Th
   import (`make jira-csv`, then Lab 02). CI runs the same model as the `evals` job, the sixth
   required check on `main`.
 
-Not built yet: the hosted model and its router (SPEC-004), Langfuse, the guard's input screen, the
-gateway and web chat, ServiceNow read and Foundry IQ (SPEC-005), the executor and policy. The graph
-does not work out compound questions, such as "is payments-api safe to release before ledger-svc?":
-each needs a menu entry first.
+## Built today: Phase 2, slice 2, a hosted pick, a cap in code and traces
 
-## Components: the full design (Phases 2 to 8; only the first slice of Phase 2 is built)
+[SPEC-004](../specs/SPEC-004-phase-2-hosted-pick-and-tracing.md) and
+[ADR-0017](../adr/0017-phase-2-hosted-pick-and-tracing.md): the same chat agent, with the wait
+shortened and every model call visible. The proof to run is [Lab 03](../labs/03-hosted-pick-and-traces.md).
+
+```
+ question ─▶ flatten, cap
+    ▼
+ PICK    router ─▶ Claude Haiku 5.5 on Foundry (only if LLM_HOSTED_ROUTES=pick, the deployment is up,
+                   and the month's hosted spend plus this call's worst case is under the cap)
+                   else ─▶ Ollama, with one printed line saying why
+         sees: instructions, component names, the question, earlier picks. Never Jira text
+    ▼
+ RUN     as before ─▶ audit_event row ─▶ FACTS print
+    ▼
+ PHRASE  always Ollama (Jira text never leaves the laptop)
+ every model call: one model_call row (tokens, USD, reason) and one span, with no text in either
+ one trace per turn ─▶ Langfuse Cloud Hobby (metadata only; off unless its keys are set)
+```
+
+- **The cap is code, not a hope.** Before each hosted call the router sums this UTC month's
+  `cost_usd` over hosted rows and adds the call's worst case. At or over `LLM_MONTHLY_TOKEN_BUDGET_USD`
+  (at most $10) it does not call. Azure's own budgets only alert, and late.
+- **The deployment has capacity 1** (one request and 1,000 tokens a minute). A second question inside
+  a minute gets a 429, the router picks locally and leaves the hosted model alone for 60 s.
+- **Off by default.** With `LLM_HOSTED_ROUTES` unset, nothing hosted is read, built or called, and
+  the agent behaves as in slice 1.
+
+Not built yet: the guard's input screen, the gateway and web chat, ServiceNow read and Foundry IQ
+(SPEC-005), the executor and policy. The graph does not work out compound questions, such as "is
+payments-api safe to release before ledger-svc?": each needs a menu entry first.
+
+## Components: the full design (Phases 2 to 8; only the first two slices of Phase 2 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.
 
@@ -118,9 +146,9 @@ None of these is reachable from `agent` or `executor`.
 
 ## Core entities
 
-The eight tables below exist (migrations 0001 and 0002, live contract K1). Three kinds: a mirror
-is made to match its file on every load, a written-once table only gains rows, and `audit_event`
-is appended to by the agent and never read back by it.
+The nine tables below exist (migrations 0001 to 0003, live contract K1). Three kinds: a mirror
+is made to match its file on every load, a written-once table only gains rows, and the agent's two
+append-only tables are `audit_event` (never read back by it) and `model_call` (read back for the cap).
 
 | Table | Meaning |
 |---|---|
@@ -132,6 +160,7 @@ is appended to by the agent and never read back by it.
 | `release_item` | the Jira issues in that release: key, summary, status. Mirror |
 | `calendar_window` | freeze and blackout windows. Mirror |
 | `audit_event` | one row per chat turn: who, which thread, the question (capped), the lookup picked, its component and version, the outcome, the guard's verdict and the model. Append-only for the agent |
+| `model_call` | one row per model call, local or hosted: the step (pick or phrase), the provider, the model, tokens in and out, cost in US dollars, latency, the outcome and a short reason such as `parked` or `cap`. No text from a person. Append-only; the agent may read it, because the cap sums it |
 
 LangGraph's three checkpoint tables live in schema `agent`, apart from these.
 

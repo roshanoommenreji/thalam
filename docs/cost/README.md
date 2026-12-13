@@ -51,10 +51,11 @@ At Azure's default of 10 units, the same worst case is about ₹820 a day.
 - Automation's first 500 job-minutes a month are free, then ₹0.1905 a minute. About 31 short
   runbook runs a month use a few of them.
 
-From Phase 2 the router also refuses hosted calls past its cap and falls back to the local model
-(ADR-0006).
+Since SPEC-004 the router also refuses hosted calls past its cap and falls back to the local model
+(ADR-0006, ADR-0017). The cap sums this UTC month's hosted cost from `model_call`, so it needs no
+Azure data and has no billing lag.
 
-## Prices checked on 2026-11-22
+## Prices checked on 2026-11-22 (Claude Haiku 5.5 re-checked on 2026-12-13: unchanged)
 
 **Claude on Microsoft Foundry.** Anthropic's prices, per million tokens, Global Standard deployment.
 US Data Zone Standard costs 1.1 times as much.
@@ -90,3 +91,4 @@ day (ADR-0013).
 | Month | Azure | Claude | Note |
 |---|---|---|---|
 | 2026-11 | $0 | $0 | nothing deployed yet (Task 10 creates the budgets, then the deployment) |
+| 2026-12 | $0 | about $0.01 (₹1) | SPEC-004's live proof ([Lab 03](../labs/03-hosted-pick-and-traces.md)): the hosted pick, about 1,040 tokens in and 85 out a call at $0.10 / $0.50 per million. Langfuse Cloud Hobby is free. The deployment stayed parked outside the proof. Azure's own figure arrives after its billing lag (up to 3 days, SPEC-001-R20); it is not yet in. |

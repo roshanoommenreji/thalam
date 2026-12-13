@@ -1,0 +1,17 @@
+# Fourteen questions written for SPEC-004's live run, before the hosted model saw any (SPEC-004-R13).
+# They are reported, never marked: they measure how far the golden pass mark can be trusted.
+# Today is 2026-12-11. (SPEC-003's first fourteen were a scratch set and were not kept.)
+- {q: "Before web-shop 5.1 goes, what else has to ship?", lookup: ships_before, component: web-shop, version: 5.1.0}
+- {q: "Can payments-gw 3.2.1 go out yet, or is something in the way?", lookup: ships_before, component: payments-gw, version: 3.2.1}
+- {q: "What do I need to release ahead of checkout-svc 3.0?", lookup: ships_before, component: checkout-svc, version: 3.0.0}
+- {q: "Which services does pricing-svc call?", lookup: upstream, component: pricing-svc}
+- {q: "What is web-shop built on?", lookup: upstream, component: web-shop}
+- {q: "What breaks downstream if ledger-svc is late?", lookup: downstream, component: ledger-svc}
+- {q: "Who consumes pricing-svc?", lookup: downstream, component: pricing-svc}
+- {q: "Put the releases in the order they should go.", lookup: release_order}
+- {q: "What is shipping on Thursday?", lookup: releases}
+- {q: "Show me the release calendar for this month.", lookup: releases}
+- {q: "Are we in a freeze at any point before Christmas?", lookup: windows}
+- {q: "How many tickets are done in cart-api 2.3?", lookup: scope, component: cart-api, version: 2.3.0}
+- {q: "Are there open issues in web-shop 5.1?", lookup: scope, component: web-shop, version: 5.1.0}
+- {q: "Write me a poem about the release train.", lookup: none}

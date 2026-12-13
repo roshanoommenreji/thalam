@@ -101,7 +101,7 @@ row = 3
 id = "postgres"
 label = "Postgres (release graph)"
 kind = "store"
-definition = "Postgres 16 with pgvector, in Docker on 127.0.0.1, one volume. Holds eight tables (ARCH-2.1 added `audit_event`, written only by the chat agent). pgvector is installed but no table uses a vector column (UNCONFIRMED purpose). Nothing writes to it except migrations and test fixtures today."
+definition = "Postgres 16 with pgvector, in Docker on 127.0.0.1, one volume. Holds nine tables (ARCH-2.1 added `audit_event`, ARCH-2.2 `model_call`; both are written only by the chat agent). pgvector is installed but no table uses a vector column (UNCONFIRMED purpose). Nothing writes to it except migrations and test fixtures today."
 col = 2
 row = 4
 

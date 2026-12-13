@@ -1,7 +1,7 @@
 # K2: database roles and grants
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); `thalam_agent` added by ACR-004
-> (ARCH-2.1). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
+> (ARCH-2.1), widened by ACR-005 (ARCH-2.2). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
 > `scripts/ops/db_roles.py` (`make db-roles`, and CI's "database roles" step) after every
 > `make migrate`. Confidence: high (read from the script and the grant tests; the grants were also
 > exercised live by `make chat`, Lab 02). This is the pilot's rule 3 ("the agent never gets write
@@ -20,13 +20,19 @@
 - `dependency`: `SELECT`, `INSERT`, `DELETE`.
 - `release_item`, `calendar_window`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`.
 - `release`, `release_need`, `release_event`: `SELECT`, `INSERT` only.
-- `USAGE` on all sequences in `public`, except `audit_event_id_seq`, which it may not use.
+- `USAGE` on all sequences in `public`, except `audit_event_id_seq` and `model_call_id_seq`, which it may not use. It has no access to
+  `model_call` at all.
 
 `thalam_agent`, exactly (the chat agent, SPEC-003-R10):
 - `SELECT` on `component`, `dependency`, `release`, `release_need`, `release_event`, `release_item`
   and `calendar_window`. It never writes the graph.
 - `INSERT` on `audit_event`, and nothing else there: it cannot read audit rows back. No sequence
   grant is needed; an identity column is filled on the strength of `INSERT` alone.
+- `INSERT` and `SELECT` on `model_call` (SPEC-004-R1), and nothing else there: no `UPDATE`, `DELETE` or
+  `TRUNCATE`. This is the one table it may read back what it wrote, and it can because the rows
+  hold numbers and names from our own vocabulary, no text from a person: the router's cap sums the
+  month's hosted cost from it before every hosted call. `thalam_reader` reads it like every table in
+  `public`.
 - `USAGE` on schema `agent`, and `SELECT`, `INSERT`, `UPDATE` on `agent.checkpoints`,
   `agent.checkpoint_blobs` and `agent.checkpoint_writes`. No `DELETE`, no `CREATE`.
 - `search_path = agent, public`. No temp tables.

@@ -130,7 +130,7 @@ col = 3
 row = 2
 access = "Thalam's own database"
 code = "`services/shared/thalam_shared/models.py`, `migrations/`, `services/shared/thalam_shared/graph.py`"
-definition = "The system of record: components, dependencies, releases with their needs and events (written once, enforced by grants), Jira items and calendar windows. The audit trail (audit_event, append-only for the agent) and LangGraph's checkpoints (schema agent) arrived with the chat agent; later phases add checks and proposals."
+definition = "The system of record: components, dependencies, releases with their needs and events (written once, enforced by grants), Jira items and calendar windows. The audit trail (audit_event, append-only for the agent), a record of every model call (model_call: tokens, cost, reason, no free text; the agent may read it for the cap) and LangGraph's checkpoints (schema agent) arrived with the chat agent; later phases add checks and proposals."
 inputs = ["Collector events", "Check results", "Proposals, decisions, executions, outcomes"]
 outputs = ["Answers to dependency questions (upstream, downstream, release order by topological sort)"]
 
@@ -143,9 +143,10 @@ phase = 2
 col = 0.5
 row = 2
 access = "write-only from Thalam's code"
-definition = "Where every model call is traced, in OpenTelemetry's GenAI terms: prompt, answer, tokens, cost and every guardrail verdict (ADR-0004)."
+code = "`services/agent/thalam_agent/tracing.py` (Langfuse Cloud Hobby, EU; off unless its keys are set)"
+definition = "Where each chat turn is traced, in OpenTelemetry's GenAI terms: one trace with a span for pick, run and phrase, and a span per model call with its model, tokens and cost. Metadata only: no question, no Jira text, no prompt, no summary (SPEC-004-R10, ADR-0017). Export is on only when the host is https and both keys are real, and it never delays an answer by more than two seconds."
 inputs = ["Spans from the agent and the router"]
-outputs = ["Cost per conversation; a record of what each guard layer decided"]
+outputs = ["Cost per conversation; a record of what each step did"]
 
 [[architecture.node]]
 id = "iq"
@@ -170,7 +171,7 @@ col = 6
 row = 2.4
 access = "local only"
 code = "`services/agent/thalam_agent/model.py` (the installed copy on the laptop, not a Compose service)"
-definition = "A small model on the laptop (granite4:3b today). In the chat agent it picks the lookup and words the summary, and it is the model the evals job runs in CI. Free, and what the router falls back to when the hosted cap is reached (ADR-0006, ADR-0016)."
+definition = "A small model on the laptop (granite4:3b today). In the chat agent it picks the lookup and words the summary, and it is the model the evals job runs in CI. Free, and what the router falls back to whenever the hosted model is parked, limited or over its cap (ADR-0006, ADR-0016, ADR-0017). The phrase step is always its."
 inputs = ["Short classification prompts"]
 outputs = ["Labels and verdicts"]
 
@@ -197,7 +198,7 @@ col = 3
 row = 3
 access = "read-only credentials; one write: a proposal row"
 code = "`services/agent/thalam_agent/` (the first slice of the chat graph, SPEC-003; `make chat`)"
-definition = "The reasoning part. Graphs for chat, readiness, release notes, the post-release watch and the CAB summary. It can read everything and change nothing (CLAUDE.md rule 3). Built so far: the chat graph, as pick, run, phrase. The model picks one lookup from a fixed menu and never sees Jira text; code runs it as the database role thalam_agent and prints the facts; the model then words one sentence, which a guard may drop. Its only writes are its own checkpoints and an append-only audit row per turn (ADR-0016)."
+definition = "The reasoning part. Graphs for chat, readiness, release notes, the post-release watch and the CAB summary. It can read everything and change nothing (CLAUDE.md rule 3). Built so far: the chat graph, as pick, run, phrase. The model picks one lookup from a fixed menu and never sees Jira text; code runs it as the database role thalam_agent and prints the facts; the model then words one sentence, which a guard may drop. Its only writes are its own checkpoints, an append-only audit row per turn and an append-only model_call row per model call (ADR-0016, ADR-0017). The pick may go to Claude on Foundry through the router; the phrase never does."
 inputs = ["Questions from the gateway", "Release graph rows", "Foundry IQ passages", "Executor outcomes (to resume)"]
 outputs = ["Chat answers", "Proposals", "Traces"]
 
@@ -210,9 +211,10 @@ phase = 2
 col = 4.6
 row = 3
 access = "the Foundry key, from .env"
-definition = "Chooses the model for each call: Ollama for small checks, Claude for chat and writing. It holds the monthly spending cap in code, so it stops spend before Azure's late budgets notice (ADR-0006)."
+code = "`services/agent/thalam_agent/router.py`, `hosted.py`, `calls.py`, `cost.py`"
+definition = "Chooses the model for each call. Only the pick step may go to Claude, and only when LLM_HOSTED_ROUTES=pick; the phrase step is always local. It holds the monthly spending cap in code (the month's hosted cost, summed from model_call, plus this call's worst case, against a limit of at most $10), and it falls back to the local model with one printed line when Claude is parked, rate-limited, slow, unusable or over the cap. Every call, local or hosted, leaves one model_call row (ADR-0006, ADR-0017)."
 inputs = ["A prompt and what it is for"]
-outputs = ["A model answer, or a refusal once the cap is reached"]
+outputs = ["A model answer from Claude or, on any failure, from the local model"]
 
 [[architecture.node]]
 id = "claude"
@@ -223,7 +225,8 @@ phase = 0
 col = 6
 row = 3.4
 access = "API key in .env; never the executor's"
-definition = "The hosted model: {model} as a {sku} deployment at capacity {capacity}, in Thalam's own resource group. It exists only while it is used (`make foundry-up` / `foundry-down`); see the Azure view."
+code = "`services/agent/thalam_agent/hosted.py` (the Anthropic SDK's Foundry client, one host, one path, no redirects)"
+definition = "The hosted model: {model} as a {sku} deployment at capacity {capacity}, in Thalam's own resource group. It exists only while it is used (`make foundry-up` / `foundry-down`); see the Azure view. Since SPEC-004 it picks the lookup for the chat agent, as a forced tool call that returns the menu's schema; it never words the summary and never sees Jira text."
 inputs = ["Messages API calls from the router"]
 outputs = ["Answers, billed per token through Azure Marketplace"]
 
