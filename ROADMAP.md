@@ -86,11 +86,11 @@ a command-line agent that answers safely on a local model (**built 2026-12-12**,
 [ADR-0016](docs/adr/0016-phase-2-chat-agent-shape.md), its proof [Lab 02](docs/labs/02-chat-answers.md));
 [SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), a hosted pick, the router with its cap and
 tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hosted-pick-and-tracing.md), its proof
-[Lab 03](docs/labs/03-hosted-pick-and-traces.md)); SPEC-005, web chat, ServiceNow read and Foundry IQ.
+[Lab 03](docs/labs/03-hosted-pick-and-traces.md)); SPEC-005 ([draft](docs/specs/SPEC-005-phase-2-web-chat-and-input-screen.md)), web chat, login and the input screen; SPEC-006, ServiceNow read and Foundry IQ.
 
 - [x] LangGraph chat graph with read-only lookups (graph queries, calendar windows, Jira read),
       Postgres checkpointer, per-user threads. Pick, run, phrase; facts print first (THL-3, SPEC-003)
-- [ ] ServiceNow read in the chat graph (SPEC-005: the instance is gone and is requested again then)
+- [ ] ServiceNow read in the chat graph (SPEC-006: the instance is gone and is requested again then)
 - [x] Guardrails v1, the parts that need no web chat ([ADR-0005](docs/adr/0005-layered-guardrails.md)):
       untrusted-text handling (flatten, cap, label), the pick checked against a schema, the
       summary checked against the facts, a separate database role (SPEC-003)
@@ -101,7 +101,7 @@ tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hos
       Only the pick may go hosted, off by default (SPEC-004, ADR-0017).
       The automated brake already exists from Phase 0 (ADR-0014); raising capacity above the
       cap of 3 redoes ADR-0014's arithmetic first
-- [ ] Foundry IQ knowledge base (Free or Serverless tier only) for release policies, runbooks, CAB
+- [ ] Foundry IQ knowledge base, SPEC-006 (Free or Serverless tier only) for release policies, runbooks, CAB
       rules and freeze calendars; Postgres stays the record for the release graph (ADR-0012)
 - [x] Tracing to Langfuse; token cost per conversation recorded (SPEC-004: one trace per turn, metadata only;
       a `model_call` row per model call)
@@ -115,7 +115,7 @@ tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hos
 
 **Exit gate:** evals pass; an injection planted in a Jira description changes nothing. Met for the
 command-line slice on 2026-12-12 (SPEC-003), and the hosted pick, the cap and the traces were proved live on
-2026-12-13 (SPEC-004); Phase 2 closes after SPEC-005.
+2026-12-13 (SPEC-004); Phase 2 closes after SPEC-006.
 
 ## Phase 3 — Proposals, policy, approval, executor · `[ ]`
 
