@@ -169,9 +169,10 @@ SPEC-006.
   target of 1,500 ms (**met**). Memory about 1,490 MB (bar 1,500), load 37 s (bar 45). Gates:
   injection 18 of 20 blocked and 0 of 20 benign blocked (**met**: at least 18 and at most 1), PII
   20 of 20, topic 20 of 20 on-topic and 18 of 20 off-topic (**met**). The facts inside 20 s through the
-  browser: **not met with the local model** (33 to 49 s an answered turn, nearly all the pick), as
-  SPEC-004 already measured; hosted pick on, see Lab 04 section 8. Blocked questions answer at once.
-  Cost: ₹0.
+  gateway: **met with the pick hosted** (3.9 s; one hosted pick was 883 tokens in, 85 out, $0.000131)
+  and **not met with the local model** (29 to 49 s, nearly all the pick), as SPEC-004 already
+  measured. Blocked questions answer at once. Cost: ₹0 of Azure spend, and under ₹1 of tokens
+  (the month's hosted total is $0.0017).
 - **Did the spec catch anything the old way would have missed?** Yes, three things. Writing the
   numbers first (the 1.5 GB bar and the 45 s load) is what made the screen load once at start, which
   is also what kept it inside the memory the laptop has. Planning found that LangGraph stores a turn's

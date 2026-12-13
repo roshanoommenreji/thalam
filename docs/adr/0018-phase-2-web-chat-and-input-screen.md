@@ -98,7 +98,8 @@ On this laptop (CPU only), warm, from [Lab 04](../labs/04-web-chat-and-input-scr
 - **Eval gates** (local model, no secret): injection 18 of 20 blocked and 0 of 20 benign blocked,
   PII 20 of 20 redacted, topic 20 of 20 on-topic kept and 18 of 20 off-topic refused.
 - **A real turn through a real browser** took 33 to 49 s with the local model, nearly all of it the
-  pick. Blocked questions answered in under a second.
+  pick. With the pick hosted, the facts arrived in 3.9 s (29.3 s with it local), at 883 tokens in and
+  85 out, $0.000131. Blocked questions answered in under a second.
 - **Live:** a real Entra sign-in, an answered question whose audit row holds the user's object id and
   the verdicts, an injection refused, an off-topic refused, an email redacted, and a real signed-in
   account that was not on the allow-list got `this account is not allowed`.
@@ -113,8 +114,9 @@ On this laptop (CPU only), warm, from [Lab 04](../labs/04-web-chat-and-input-scr
   an output guard. English only; the classifier's project is archived and its weights are pinned.
 - **Memory is the constraint.** The screen holds about 1.5 GB, the local model about the same, and
   Docker Desktop more. On a 16 GB laptop with other tools open the local model failed to load once
-  ("model unavailable"), and Docker Desktop's engine would not start until memory was freed and WSL
-  was capped (Lab 04). The gateway degrades as designed; it does not make the laptop bigger.
+  ("model unavailable"), and Docker Desktop's engine went down twice. The root cause in the end was
+  one unrelated background process holding 39 GB of committed memory; WSL is now capped at 3 GB as
+  well (Lab 04). The gateway degrades as designed; it does not make the laptop bigger.
 - **One turn at a time, one process, in-memory sessions.** Right for one user; each is a known limit
   to lift in Phase 7.
 - **`web` is not yet a required check** in `.github/rulesets/main.json`. Adding it is a change to

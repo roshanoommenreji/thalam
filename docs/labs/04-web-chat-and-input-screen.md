@@ -27,7 +27,7 @@ depends on your machine.
 - A second Microsoft account that can sign in but is **not** on the allow-list (section 7).
 
 **Cost:** ₹0. The app registration is free, the screen runs on your CPU, and nothing here raises the
-hosted deployment (section 8 does, once, for about ₹1, and says so first). Time: about 60 minutes
+hosted deployment (section 8 does, once, for well under ₹1, and says so first). Time: about 60 minutes
 once the weights are downloaded.
 
 ## 1. Fetch the screen's models — SPEC-005-R9
@@ -182,8 +182,31 @@ The hosted pick is unchanged from [Lab 03](03-hosted-pick-and-traces.md): off un
 `LLM_HOSTED_ROUTES=pick`. This section proves it still holds behind the screen. It spends about ₹1
 and needs a go before `make foundry-up`.
 
-*(To be recorded: one question through the page with the pick hosted, one with it local, the rows
-in `model_call`, then `make foundry-down` and `make azure-sweep`.)*
+```
+make foundry-up        # UP  claude-haiku-5-5, GlobalStandard, capacity 1  (after every guardrail passes)
+```
+
+Start the gateway with the switch on (`LLM_HOSTED_ROUTES=pick make web`), sign in, and ask
+`what is the upstream of cart-api 2.3.0?`. Then stop it, start it again with the switch **unset**,
+and ask the same question. Evidence from the live run (2026-12-13). It used the gateway's own code
+path with a scratch, never-committed `/dev-login` standing in for Microsoft, and read the event
+stream over HTTP, because the sign-in itself is proved in section 5:
+
+| | Hosted pick on | Hosted pick off |
+|---|---|---|
+| `screen` event | 1.0 s | 1.0 s |
+| `facts` event (the same four lines: `catalog-svc`, `ledger-svc`, `pricing-svc`, `promo-svc`) | **3.9 s** | **29.3 s** |
+| the pick's `model_call` row | `pick`, `hosted`, 883 tokens in, 85 out, $0.000131, 2.2 s | `pick`, `local`, 214 in, 30 out, $0, 28.0 s |
+| the summary | local, 27.8 s; the guard dropped it (`names a version the facts do not`) | local, 23.3 s; dropped for the same reason |
+
+So with the pick hosted the facts meet the 20 s target (3.9 s) and without it they do not (29 s),
+as SPEC-004 found. A summary that the guard drops is the guard working: the facts above it were
+right either way. The month's hosted spend after this lab was $0.0017 in all (about ₹0.15).
+
+```
+make foundry-down      # PARKED  deleted 1 deployment(s)
+make azure-sweep       # CLEAN  10 of 10 checks pass
+```
 
 ## 9. What went wrong, and what it taught
 
@@ -212,6 +235,17 @@ in `model_call`, then `make foundry-down` and `make azure-sweep`.)*
   copies at 1.5 GB each. Fixed with one shared load per process (`load_screen_once`) and a failure
   message that says why a screen is closed.
 - **A new Entra user could not sign in** (section 7): security defaults, not a bug.
+- **One background process held 39 GB of committed memory, and starved everything else.** After
+  the above, the evals still failed with `MemoryError` and `model requires more system memory`, and
+  Docker's engine went down a second time. `Get-Process | sort PrivateMemorySize64` showed one `bun`
+  process (a note-taking tool's worker) with 39.2 GB private while only 490 MB was in RAM; the
+  machine had 2.4 GB of 63.7 GB commit left. Stopping it freed the commit, and every eval then
+  passed. Look at *private* (committed) memory, not only the working set, when "free RAM" and the
+  errors disagree. A second cause: the Ollama server held 2.1 GB with no model loaded until it was
+  restarted.
+- **The screen and the chat model cannot be loaded in one process on this laptop at the same time as
+  everything else.** Run `evals/screen` and `evals/chat` as two pytest runs here. CI's runner has
+  the memory to run both in one.
 - **"Facts first" still took half a minute.** The facts need the pick, and with the local model the
   pick is the slow step; the screen itself takes under 0.4 s warm (section 10). Roshan's first live
   note was "facts came first, but it took some time" and "the page was blank": the blank was the
