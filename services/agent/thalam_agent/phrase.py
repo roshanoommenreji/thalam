@@ -35,7 +35,9 @@ class _Summary(BaseModel):
 def phrase(model: Model, question: str, facts: Facts,
            components: Sequence[str]) -> tuple[str, str]:
     """(summary, verdict). An empty summary means it is not shown."""
-    shown = Facts(facts.title, facts.lines[:MAX_LINES], facts.notes, facts.outcome)
+    # Quotes from documents are not facts to the model: it reads them only in the data block.
+    trusted = facts.lines[:len(facts.lines) - facts.quoted]
+    shown = Facts(facts.title, trusted[:MAX_LINES], facts.notes, facts.outcome)
     user = f"Question: {flatten(question)}\n\n{render(shown)}"
     if facts.notes:
         user += "\n\n" + data_block(facts.notes[:MAX_NOTES])

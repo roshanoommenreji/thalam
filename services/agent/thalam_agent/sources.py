@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from thalam_shared.env import MissingSetting
 
+from thalam_agent.knowledge import KnowledgeSource, LiveKnowledge
 from thalam_agent.servicenow import ChangeSource, LiveServiceNow
 
 Setting = Callable[[str], str]
@@ -34,3 +35,11 @@ def servicenow_from(setting: Setting) -> ChangeSource | None:
         return None
     url, user, password = values
     return LiveServiceNow(url, user, password)
+
+
+def knowledge_from(setting: Setting) -> KnowledgeSource | None:
+    values = _read(setting, "SEARCH_ENDPOINT", "SEARCH_QUERY_KEY")
+    if values is None:
+        return None
+    endpoint, key = values
+    return LiveKnowledge(endpoint, key)

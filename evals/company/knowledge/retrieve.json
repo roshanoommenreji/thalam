@@ -1,0 +1,58 @@
+{
+  "response": [
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[{\"ref_id\":0,\"content\":\"...\"}]"
+        }
+      ]
+    }
+  ],
+  "activity": [
+    {
+      "type": "searchIndex",
+      "id": 1,
+      "knowledgeSourceName": "thalam-policies-ks",
+      "count": 2
+    }
+  ],
+  "references": [
+    {
+      "type": "searchIndex",
+      "id": "rollback-runbook",
+      "activitySource": 1,
+      "docKey": "rollback-runbook",
+      "sourceData": {
+        "id": "rollback-runbook",
+        "file": "rollback-runbook.md",
+        "title": "Rollback runbook",
+        "content": "# Rollback runbook\n\nRoll back when post-release verification fails. A rollback should finish within 30 minutes of the failed verification."
+      }
+    },
+    {
+      "type": "searchIndex",
+      "id": "post-release-verification",
+      "activitySource": 1,
+      "docKey": "post-release-verification",
+      "sourceData": {
+        "id": "post-release-verification",
+        "file": "post-release-verification.md",
+        "title": "Post-release verification",
+        "content": "# Post-release verification\n\nIf any check fails and the cause is not understood within 15 minutes, start the rollback runbook."
+      }
+    },
+    {
+      "type": "searchIndex",
+      "id": "rollback-runbook",
+      "activitySource": 1,
+      "docKey": "rollback-runbook",
+      "sourceData": {
+        "id": "rollback-runbook",
+        "file": "rollback-runbook.md",
+        "title": "Rollback runbook",
+        "content": "duplicate"
+      }
+    }
+  ]
+}

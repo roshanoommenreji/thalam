@@ -98,6 +98,14 @@ snow-seed: ## Create the fixture changes in the ServiceNow sandbox, seed user on
 snow-check: ## Compare the ServiceNow sandbox with the fixtures, read user only (SPEC-006-R5)
 	uv run python scripts/dev/snow_check.py
 
+.PHONY: kb-load
+kb-load: ## Build the Foundry IQ knowledge base from the policy files, admin key only (SPEC-006-R7)
+	uv run python scripts/dev/kb_load.py
+
+.PHONY: kb-check
+kb-check: ## Retrieve with the query key and prove it cannot write (SPEC-006-R7)
+	uv run python scripts/dev/kb_check.py
+
 .PHONY: jira-check
 jira-check: ## Compare the Jira sandbox with the fixtures, read token only (SPEC-003-R12)
 	uv run python scripts/dev/jira_check.py

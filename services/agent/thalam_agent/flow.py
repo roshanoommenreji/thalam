@@ -14,6 +14,7 @@ from thalam_shared.graph import Graph
 
 from thalam_agent import tracing
 from thalam_agent.jira import JiraSource
+from thalam_agent.knowledge import KnowledgeSource
 from thalam_agent.lookups import Facts, KeysOf, run
 from thalam_agent.menu import Pick
 from thalam_agent.model import Model
@@ -42,11 +43,13 @@ class Deps:
     today: date
     pick_model: Model | None = None  # the pick may use another model than the phrase step
     snow: ChangeSource | None = None  # None: ServiceNow is not configured (SPEC-006)
+    kb: KnowledgeSource | None = None  # None: Foundry IQ is not configured (SPEC-006)
 
 
 def facts_from(data: dict[str, Any]) -> Facts:
     return Facts(data["title"], tuple(data["lines"]),
-                 tuple((label, text) for label, text in data["notes"]), data["outcome"])
+                 tuple((label, text) for label, text in data["notes"]), data["outcome"],
+                 data.get("quoted", 0))
 
 
 def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any, Any, Any, Any]:
@@ -60,7 +63,7 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
         wanted = state["pick"]
         with tracing.span("run") as current:
             facts = run(Pick.model_validate(state["pick"]), deps.read_graph(), state["question"],
-                        deps.today, deps.release_keys, deps.jira, deps.snow)
+                        deps.today, deps.release_keys, deps.jira, deps.snow, deps.kb)
             current.set_attribute("thalam.lookup", wanted["lookup"])
             current.set_attribute("thalam.lines", len(facts.lines))
         # The history is kept here, not after wording: a model that goes down while wording

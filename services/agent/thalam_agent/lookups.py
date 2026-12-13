@@ -16,9 +16,10 @@ from thalam_shared.graph import Graph, UnknownName, release
 
 from thalam_agent.dates import find_range
 from thalam_agent.jira import JiraSource, JiraUnavailable
+from thalam_agent.knowledge import KnowledgeSource, KnowledgeUnavailable
 from thalam_agent.menu import MENU, NEEDS_RELEASE, Lookup, Pick
 from thalam_agent.servicenow import ChangeSource, ChangeUnavailable
-from thalam_agent.untrusted import printable
+from thalam_agent.untrusted import flatten, printable
 
 _STATUS = re.compile(r"[A-Za-z][A-Za-z ]{0,39}")
 _WHEN = re.compile(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?")
@@ -34,6 +35,9 @@ class Facts:
     lines: tuple[str, ...]
     notes: tuple[tuple[str, str], ...] = ()
     outcome: str = "answered"  # answered | refused | unavailable
+    # How many of the last `lines` are quotes from a document. They are printed, but never sent to
+    # the model as FACTS: the model reads that text only inside the labelled data block (rule 4).
+    quoted: int = 0
 
 
 def render(facts: Facts) -> str:
@@ -149,8 +153,28 @@ def _change(g: Graph, pick: Pick, snow: ChangeSource | None) -> Facts:
                  ((change.number, f"{change.short_description}. {change.justification}"),))
 
 
+QUOTE = 300
+
+
+def _policy(question: str, kb: KnowledgeSource | None) -> Facts:
+    title = "What the written policies say"
+    if kb is None:
+        return _refused(title, "policy search is not configured")
+    try:
+        passages = kb.search(question)
+    except KnowledgeUnavailable:
+        return Facts(title, ("policy search unavailable: Foundry IQ could not be reached",),
+                     outcome="unavailable")
+    if not passages:
+        return Facts(title, ("no passage matches this question",))
+    quotes = tuple(f"{p.file}: {flatten(p.text.lstrip('# '), QUOTE)}" for p in passages)
+    return Facts(title, (f"{len(passages)} passage(s) found", *quotes),
+                 tuple((p.file, p.text) for p in passages), quoted=len(quotes))
+
+
 def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
-        jira: JiraSource, snow: ChangeSource | None = None) -> Facts:
+        jira: JiraSource, snow: ChangeSource | None = None,
+        kb: KnowledgeSource | None = None) -> Facts:
     name = pick.component
     if pick.lookup is Lookup.NONE:
         return _refused("I can answer these", *(
@@ -162,7 +186,7 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
     if pick.lookup is Lookup.WINDOWS:
         return _windows(g, today, find_range(question, today))
     if pick.lookup is Lookup.POLICY:
-        return _refused("What the policies say", "policy search is not configured")
+        return _policy(question, kb)
     if not name:
         return _refused("Which component?", ", ".join(sorted(g.components)))
     if pick.lookup in NEEDS_RELEASE and not pick.version:
