@@ -42,7 +42,7 @@ class PresidioRedactor:
         self._analyzer.registry.add_recognizer(PatternRecognizer(
             supported_entity="SECRET",
             patterns=[Pattern(name, regex, 0.95) for name, regex in SECRET_PATTERNS]))
-        self._anonymizer = AnonymizerEngine()
+        self._anonymizer = AnonymizerEngine()  # type: ignore[no-untyped-call]
         self._operators = {
             entity: OperatorConfig("replace", {"new_value": f"<{label.upper()}>"})
             for entity, label in LABELS.items()}
@@ -51,6 +51,7 @@ class PresidioRedactor:
     def redact(self, text: str) -> tuple[str, dict[str, int]]:
         found = self._analyzer.analyze(text=text, language="en", entities=list(LABELS),
                                        allow_list=list(self._keep()))
-        done = self._anonymizer.anonymize(text=text, analyzer_results=found,
+        # Presidio's two packages each define a RecognizerResult; they are the same at runtime.
+        done = self._anonymizer.anonymize(text=text, analyzer_results=found,  # type: ignore[arg-type]
                                           operators=self._operators)
         return done.text, dict(Counter(LABELS[item.entity_type] for item in done.items))

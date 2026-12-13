@@ -27,7 +27,7 @@ def test_a_long_question_is_cut_into_overlapping_pieces_that_cover_all_of_it() -
     pieces = chunks(text)
     assert len(pieces) > 2 and all(len(p) <= CHUNK for p in pieces)
     assert pieces[0] == text[:CHUNK] and text.endswith(pieces[-1])
-    covered = set()
+    covered: set[int] = set()
     for piece in pieces:
         start = text.index(piece)
         covered.update(range(start, start + len(piece)))
