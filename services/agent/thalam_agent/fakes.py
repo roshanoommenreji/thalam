@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -33,3 +34,35 @@ def release_keys_from(company: Any) -> Callable[[str, str], list[str]]:
                 if i.component == component and i.version == version]
 
     return keys
+
+
+class FakeRedactor:
+    """Redacts nothing, and reports the counts it was told to."""
+
+    def __init__(self, counts: dict[str, int] | None = None) -> None:
+        self.counts = counts or {}
+
+    def redact(self, text: str) -> tuple[str, dict[str, int]]:
+        return text, dict(self.counts)
+
+
+class FakeScorer:
+    def __init__(self, score: float) -> None:
+        self._score = score
+
+    def score(self, text: str) -> float:
+        return self._score
+
+
+class FakeEmbedder:
+    """A bag of words hashed into 64 slots, unit length: similar words, similar vectors."""
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        rows = []
+        for text in texts:
+            row = [0.0] * 64
+            for word in re.findall(r"[a-z0-9.-]+", text.lower()):
+                row[sum(map(ord, word)) % 64] += 1.0
+            norm = sum(v * v for v in row) ** 0.5 or 1.0
+            rows.append([v / norm for v in row])
+        return rows
