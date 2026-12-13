@@ -23,6 +23,8 @@ from thalam_shared.db import engine
 from thalam_shared.env import MissingSetting
 from thalam_shared.models import Base
 
+pytest_plugins = ["gateway_world"]  # the gateway's `world` fixture (SPEC-005)
+
 REQUIRE = "THALAM_REQUIRE_DB"
 ROOT = Path(__file__).resolve().parents[1]
 

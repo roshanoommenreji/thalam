@@ -70,6 +70,10 @@ chat: ## Chat with the read-only agent, e.g. make chat Q="what is going out next
 screen-models: ## Download the input screen's two models at their pinned revisions (SPEC-005-R9)
 	uv run python scripts/ops/fetch_screen_models.py
 
+.PHONY: web
+web: ## Serve the web chat on 127.0.0.1:8000 after `make web-build` (SPEC-005)
+	uv run python -m thalam_gateway
+
 .PHONY: evals
 evals: ## Run the real local model against the golden and injection cases (SPEC-003-R14)
 	uv run pytest evals/chat evals/screen -ra

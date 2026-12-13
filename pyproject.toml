@@ -89,4 +89,4 @@ testpaths = ["services", "scripts/dev", "scripts/ops", "scripts/tracking", "infr
 # each test's folder on sys.path, so the script folders whose tests import their module by its
 # bare name are listed here.
 addopts = "--import-mode=importlib"
-pythonpath = ["scripts/dev", "scripts/ops", "scripts/tracking"]
+pythonpath = ["scripts/dev", "scripts/ops", "scripts/tracking", "services/gateway/tests"]
