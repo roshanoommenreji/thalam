@@ -17,7 +17,7 @@ variable "resource_group_name" {
 }
 
 variable "location" {
-  description = "The one region Azure Policy allows."
+  description = "The search region from guardrails.json; Azure Policy allows it (ADR-0019)."
   type        = string
 }
 

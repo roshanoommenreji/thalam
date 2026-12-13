@@ -4,6 +4,7 @@
   "ceiling": 1500,
   "plan": 750,
   "region": "eastus2",
+  "search_region": "centralindia",
   "resource_group": "rg-thalam",
   "tags": {"project": "thalam"},
   "budgets": {
@@ -36,7 +37,7 @@
   },
   "policy": {
     "assignment": "thalam-guardrails",
-    "allowed_locations": ["eastus2", "global"],
+    "allowed_locations": ["eastus2", "centralindia", "global"],
     "allowed_account_kinds": ["AIServices"],
     "allowed_search_skus": ["free"],
     "not_allowed_types": [

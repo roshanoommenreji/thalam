@@ -26,6 +26,7 @@ API_VERSION = "2026-10-01"
 INDEX = "thalam-policies"
 SOURCE = "thalam-policies-ks"
 KNOWLEDGE_BASE = "thalam-policies-kb"
+SEMANTIC = "default"
 MAX_QUERY = 200
 MAX_PASSAGES = 3
 _FILE = re.compile(r"[a-z0-9-]{1,60}\.md")

@@ -81,3 +81,16 @@ def test_the_check_calls_a_write_with_the_query_key_refused_only_for_401_or_403(
         status: int, refused: bool) -> None:
     got, code = kb_check.write_refused(ENDPOINT, "query-key", lambda request: status)
     assert (got, code) == (refused, status)
+
+
+def test_the_index_names_a_semantic_configuration_and_the_source_uses_it() -> None:
+    """Live spike: a knowledge source is refused when its index has no semantic configuration."""
+    index = kb_load.index_body()
+    semantic = index["semantic"]
+    assert isinstance(semantic, dict)
+    names = [c["name"] for c in semantic["configurations"]]
+    assert semantic["defaultConfiguration"] in names
+    source = kb_load.source_body()
+    params = source["searchIndexParameters"]
+    assert isinstance(params, dict)
+    assert params["semanticConfigurationName"] in names

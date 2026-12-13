@@ -52,7 +52,7 @@ module "knowledge" {
   source              = "../../modules/knowledge"
   search_name         = var.search_name
   resource_group_name = module.guardrails.resource_group
-  location            = "eastus2"
+  location            = jsondecode(file("${path.module}/../../modules/azure-guardrails/guardrails.json")).search_region
   tags                = { project = "thalam" }
 }
 

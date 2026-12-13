@@ -1,4 +1,4 @@
-# covers: SPEC-005-R13
+# covers: SPEC-005-R13, SPEC-006-R10
 """The input screen's gates, on the real models (SPEC-005-R13). Needs `make screen-models`.
 No hosted model and no secret: it runs in CI's `evals` job."""
 

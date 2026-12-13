@@ -46,7 +46,8 @@ def test_one_post_to_the_retrieve_action_with_the_query_key_and_the_question_onl
     assert body["intents"] == [{"type": "semantic", "search": "how long does a rollback take?"}]
     assert body["retrievalReasoningEffort"] == {"kind": "minimal"}
     assert "models" not in body and "messages" not in body
-    assert [p.file for p in found] == ["rollback-runbook.md", "post-release-verification.md"]
+    assert [p.file for p in found] == ["rollback-runbook.md", "post-release-verification.md",
+                                    "hotfix-policy.md"]
 
 
 def test_the_query_is_capped_at_two_hundred_characters_and_flattened() -> None:

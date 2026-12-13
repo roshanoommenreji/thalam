@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from thalam_agent.knowledge import API_VERSION, INDEX, KNOWLEDGE_BASE, SOURCE
+from thalam_agent.knowledge import API_VERSION, INDEX, KNOWLEDGE_BASE, SEMANTIC, SOURCE
 from thalam_shared.env import MissingSetting, setting
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,13 +39,16 @@ def index_body() -> dict[str, object]:
         {"name": "file", "type": "Edm.String", "filterable": True, "retrievable": True},
         {"name": "title", "type": "Edm.String", "searchable": True, "retrievable": True},
         {"name": "content", "type": "Edm.String", "searchable": True, "retrievable": True},
-    ]}
+    ], "semantic": {"defaultConfiguration": SEMANTIC, "configurations": [
+        {"name": SEMANTIC, "prioritizedFields": {
+            "titleField": {"fieldName": "title"},
+            "prioritizedContentFields": [{"fieldName": "content"}]}}]}}
 
 
 def source_body() -> dict[str, object]:
     return {"name": SOURCE, "kind": "searchIndex", "description": "Thalam's written rules.",
             "searchIndexParameters": {
-                "searchIndexName": INDEX, "semanticConfigurationName": None,
+                "searchIndexName": INDEX, "semanticConfigurationName": SEMANTIC,
                 "sourceDataFields": [{"name": "id"}, {"name": "file"}, {"name": "title"},
                                      {"name": "content"}],
                 "searchFields": [{"name": "title"}, {"name": "content"}]}}

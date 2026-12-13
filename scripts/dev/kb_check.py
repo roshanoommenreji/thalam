@@ -51,6 +51,10 @@ def main() -> int:
         return 2
     except (KnowledgeUnavailable, ValueError) as exc:
         print(f"Foundry IQ did not answer: {exc}")
+        print("If the service was just made: a knowledge base needs semantic search on. The free "
+              "plan has no charge, and Terraform's provider cannot set it on a free service, so "
+              "once run: az search service update --name <SEARCH_SERVICE_NAME> "
+              "--resource-group <resource group> --semantic-search free (Lab 05).")
         return 1
     ok = EXPECT in [p.file for p in found]
     print(f"{'PASS' if ok else 'FAIL'}  retrieve with the query key: {len(found)} passage(s), "
