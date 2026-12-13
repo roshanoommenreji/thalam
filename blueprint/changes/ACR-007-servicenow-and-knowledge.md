@@ -4,7 +4,7 @@
 |---|---|
 | Kind | minor (additive) |
 | Version | ARCH-2.3 → ARCH-2.4 |
-| Affects | K3, K9, K11, `blueprint/architecture/architecture.toml`, `blueprint/BASELINE.lock` |
+| Affects | K3, K9, K11, `docs/architecture/architecture.toml`, `blueprint/BASELINE.lock` |
 | Impact | New setting names, four new make targets, one free search service, one new sweep check. No table, role, grant or existing command changes behaviour |
 | Status | approved (Roshan approved SPEC-006 on 2026-12-13); applied to the contracts and the lock on 2026-12-13, in SPEC-006's last task |
 
@@ -23,9 +23,15 @@ Foundry IQ, for the company's written policies and runbooks (ADR-0012, point 3).
 3. **K11:** one Foundry IQ service on the **free** SKU in `rg-thalam`, made by a new module
    (`infra/modules/knowledge`). `guardrails.json`'s sweep list gains `Microsoft.Search/searchServices`,
    and `azure_sweep.py` gains a check that every such service is on the free tier. Azure Policy
-   already allowed the free SKU only; nothing there is loosened.
+   already allowed the free SKU only. **One guardrail does widen**, by one value, with its ADR written first
+   ([ADR-0019](../../docs/adr/0019-phase-2-servicenow-read-and-foundry-iq.md)): `eastus2` had no free search
+   capacity, so `guardrails.json` gains `search_region` (`centralindia`) and `allowed_locations` gains the
+   same value. The model, its capacity and every budget are untouched.
 4. **Architecture:** the `change` and `policy` lookups, `servicenow` and `knowledge` readers, and the
    free search service appear in `architecture.toml`.
+
+5. **Semantic search** is switched on once with `az search service update --semantic-search free`
+   (Terraform's provider refuses it on a free service); the index carries a semantic configuration.
 
 ## What does not change
 

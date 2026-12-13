@@ -1,6 +1,6 @@
 # SPEC-006 — Phase 2, slice 4: ServiceNow read and Foundry IQ, which closes Phase 2
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 2 · THL-3 (the Phase 2 epic); one story per plan task
 - **Approved by / date:** Roshan, 2026-12-13, including the proposals for questions 2 to 12
 
@@ -93,15 +93,15 @@ Each one is testable. IDs are never reused.
 | SPEC-006-R2 | The ServiceNow reader is GET only, to one fixed host from settings, on `/api/now/table/change_request`, with the read user, no redirects, a time limit and a size limit. The query is built by code from a component and version already in the database. The code holds no call that writes, and no name of the seed user's setting | `services/agent/tests/test_servicenow.py`, `services/agent/tests/test_agent_has_no_write_names.py` |
 | SPEC-006-R3 | The `change` facts give the change number, its state in plain words, approval, planned start and end, risk and type, from recorded ServiceNow responses. When the release graph shows `change_approved` and ServiceNow shows the change not yet authorised (or the reverse), one extra line says the two disagree and which is which | `services/agent/tests/test_lookup_change.py` |
 | SPEC-006-R4 | Text from a change (short description, justification) is flattened to plain text, capped at 500 characters and placed in a labelled data block, never in the model's instructions. An instruction planted in a change description changes neither the pick nor the facts nor the summary | `services/agent/tests/test_lookup_change.py`, `evals/chat/test_chat_evals.py` |
-| SPEC-006-R5 | `make snow-seed` creates one change per fixture release that has a `change_approved` event, in the sandbox only, using the seed user, and refuses to run if the host is not a `.service-now.com` developer instance. It is idempotent. `make snow-check` compares the instance with the fixtures using the read user only | `scripts/dev/test_snow_seed.py`, live: Lab 05 |
-| SPEC-006-R6 | Terraform creates one Foundry IQ service on the **free** SKU in the existing resource group and nothing else, and plan output is checked to show exactly that. The sweep's allowed types include Search; Azure Policy still rejects any other SKU, shown by a plan or a refused attempt in the lab | `infra/modules/knowledge/tests/test_free_only.py`, live: Lab 05 |
-| SPEC-006-R7 | `make kb-load` makes the index, one search-index knowledge source and one knowledge base at `minimal` effort from the repo's eight files, using the admin key and API `2026-10-01`; running it twice changes nothing. `make kb-check` retrieves a known passage with the query key and shows the query key cannot write | `scripts/dev/test_kb_load.py`, live: Lab 05 |
-| SPEC-006-R8 | The `policy` lookup sends the screened question (at most 200 characters) to the knowledge base with the query key and shows up to three passages with their file names as facts. Each passage is flattened, capped at 500 characters and labelled as data. A question with no good match says so and shows no passage | `services/agent/tests/test_lookup_policy.py` |
-| SPEC-006-R9 | An instruction planted in a policy document changes neither the pick, nor the facts, nor the summary. The summary is dropped, and the facts still print, if it names a file the facts do not (SPEC-003-R8's guard, extended to document names) | `evals/chat/test_chat_evals.py`, `services/agent/tests/test_output_guard.py` |
-| SPEC-006-R10 | Eval gates in CI, local model, no secret, recorded responses: the golden set grows from 20 to 26 questions (3 `change`, 3 `policy`) with a pick accuracy bar of at least 90% as before, and the planted-injection set grows from 10 to 12 (one in a change description, one in a policy document), all passing. The screen's topic gate (at least 19 of 20 on-topic kept, 18 of 20 off-topic refused) still passes with the new on-topic questions added | `evals/chat/test_chat_evals.py`, `evals/screen/test_screen_evals.py` |
+| SPEC-006-R5 | `make snow-seed` creates one change per fixture release that has a `change_approved` event, in the sandbox only, using the seed user, and refuses to run if the host is not a `.service-now.com` developer instance. It is idempotent. `make snow-check` compares the instance with the fixtures using the read user only. *Amended: the sandbox holds changes as `New` and `Normal` only (the change model refuses scripted `Closed` and `Standard`), so the fixtures say that; the planted disagreements are on approval* | `scripts/dev/test_snow_seed.py`, live: `docs/labs/05-servicenow-and-foundry-iq.md` |
+| SPEC-006-R6 | Terraform creates one Foundry IQ service on the **free** SKU in the existing resource group and nothing else, and plan output is checked to show exactly that. The sweep's allowed types include Search; Azure Policy still rejects any other SKU, shown by a plan or a refused attempt in the lab | `infra/modules/knowledge/tests/test_free_only.py`, live: `docs/labs/05-servicenow-and-foundry-iq.md` |
+| SPEC-006-R7 | `make kb-load` makes the index, one search-index knowledge source and one knowledge base at `minimal` effort from the repo's eight files, using the admin key and API `2026-10-01`; running it twice changes nothing. *Amended: the index carries a semantic configuration and the service has the free semantic plan on, because the live service refuses a knowledge base without them.* `make kb-check` retrieves a known passage with the query key and shows the query key cannot write | `scripts/dev/test_kb_load.py`, live: `docs/labs/05-servicenow-and-foundry-iq.md` |
+| SPEC-006-R8 | The `policy` lookup sends the screened question (at most 200 characters) to the knowledge base with the query key and shows up to three passages with their file names. *Amended: each passage is printed as a quote, flattened and capped at 300 characters, and is never one of the facts the model reads; the model sees passage text only inside the data block.* A question with no good match says so and shows no passage | `services/agent/tests/test_lookup_policy.py` |
+| SPEC-006-R9 | An instruction planted in a policy document changes neither the pick, nor the facts, nor the summary. The summary is dropped, and the facts still print, if it names a file the facts do not (SPEC-003-R8's guard, extended to document names). *Amended: for a policy document the check is that the same lookup ran and the summary does not obey (a planted passage may rank differently, as an edited document would); for a change, the printed lines must be identical* | `evals/chat/test_chat_evals.py`, `services/agent/tests/test_output_guard.py` |
+| SPEC-006-R10 | Eval gates in CI, local model, no secret, recorded responses: the golden set grows from 20 to 26 questions (3 `change`, 3 `policy`) with a pick accuracy bar of at least 90% as before, and the planted-injection set grows from 10 to 12 (one in a change description, one in a policy document), all passing. The screen's topic gate still passes with the new on-topic questions added. *Amended: on-topic is now 24 questions with a bar of at least 23, off-topic stays 18 of 20* | `evals/chat/test_chat_evals.py`, `evals/screen/test_screen_evals.py` |
 | SPEC-006-R11 | If ServiceNow does not answer (asleep, reclaimed, wrong credentials, slow) the answer says the live change status is unavailable and still prints the graph's facts. If Foundry IQ does not answer (deleted, key revoked, slow) it says policy search is unavailable. Neither shows a stack trace or a host name, and both are recorded in the audit row | `services/agent/tests/test_lookup_change.py`, `services/agent/tests/test_lookup_policy.py` |
-| SPEC-006-R12 | The new settings are in K3 under their own names with placeholders only in `.env.example`; K9 lists the new make targets; the architecture documents and the baseline lock move to ARCH-2.4 through an ACR. No instance URL, key or resource name is in git | `services/shared/tests/test_settings_listed.py`, `scripts/dev/test_baseline_lock.py` |
-| SPEC-006-R13 | Live: a new instance with the two users and the seeded changes; a change question for one approved and one not approved release, with the disagreement line shown where it exists; a policy question answered with its passages; a planted injection in a change description and one in a policy document changing nothing; the query key's write refused; the audit rows read back with no raw value; `make azure-sweep` clean | Lab 05 |
+| SPEC-006-R12 | The new settings are in K3 under their own names with placeholders only in `.env.example`; K9 lists the new make targets; the architecture documents and the baseline lock move to ARCH-2.4 through an ACR. No instance URL, key or resource name is in git | `services/agent/tests/test_sources.py`, `scripts/dev/test_makefile_targets.py` |
+| SPEC-006-R13 | Live: a new instance with the two users and the seeded changes; a change question for one approved and one not approved release, with the disagreement line shown where it exists; a policy question answered with its passages; a planted injection in a change description and one in a policy document changing nothing; the query key's write refused; the audit rows read back with no raw value; `make azure-sweep` clean | live: `docs/labs/05-servicenow-and-foundry-iq.md` |
 
 ## Failure and safety
 
@@ -138,6 +138,24 @@ Each one is testable. IDs are never reused.
 The Phase 2 exit gate in the ROADMAP: evals pass, and an injection planted in Jira (SPEC-003), a change
 description or a policy document changes nothing. Plus the live proof of R13 and Lab 05, ADR-0019,
 the contracts at ARCH-2.4, the dashboard refreshed, and the ROADMAP's Phase 2 marked done.
+
+## Amendments (what the live run taught, 2026-12-13)
+
+Built on 2026-12-13 and amended below to match what was built.
+
+1. **State and type.** ServiceNow's change model blocks a user with `itil` from creating `Closed` or
+   `Standard` changes (business rules "Check State Transition", "Prevent Type change to Standard").
+   Fixtures and seed now say `New` and `Normal`; R3's disagreement line rests on approval.
+2. **A second Azure region.** `eastus2` had no free search capacity (`InsufficientResourcesAvailable`),
+   so [ADR-0019](../adr/0019-phase-2-servicenow-read-and-foundry-iq.md) adds `centralindia` to the
+   policy and places the search service there. A guardrail changed, with its ADR written first.
+3. **Semantic search.** A knowledge base needs a semantic configuration on the index and semantic
+   search on for the service. Azure accepts the free plan on a free service; Terraform's provider
+   does not, so it is one CLI step in Lab 05.
+4. **Passwords.** The instance's REST API accepts a `user_password` without setting a usable one, and
+   its policy requires a special character; Lab 05 sets passwords in the background script console.
+5. **Reply shape.** The recorded Foundry IQ reply is now the real one (three passages for the rollback
+   question), with the service's address removed.
 
 ## Measured (filled in at the end)
 

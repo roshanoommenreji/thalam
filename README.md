@@ -36,8 +36,8 @@ Sibling of [Kaval](https://github.com/roshanoommenreji/kaval), and built the sam
 ## How it is being built
 
 Phase 1 is built: a collector that reads a folder of files, Postgres, and the graph queries behind
-`make ask`. Phase 2's first two slices are built too: a read-only chat agent, `make chat`, whose pick step can
-go to Claude on Foundry (off by default, capped in code, every call recorded and traced). The rest is the design, and each part arrives in its phase ([ROADMAP](ROADMAP.md)).
+`make ask`. Phase 2 is built too: a read-only chat agent, `make chat` and a web chat, whose pick step can
+go to Claude on Foundry (off by default, capped in code, every call recorded and traced), and which now reads ServiceNow changes and a free Foundry IQ policy index. The rest is the design, and each part arrives in its phase ([ROADMAP](ROADMAP.md)).
 
 | Part | What it does | Can it change things? | State |
 |---|---|---|---|
@@ -62,7 +62,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 (foundations, [SPEC-001](docs/specs/SPEC-001-phase-0-foundations.md)) and 1 (the release graph, local, [SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md), proved in [Lab 01](docs/labs/01-release-graph.md)) are done. Phase 2, the read-only chat agent, is in progress: its first three slices ([SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md), proved in [Lab 02](docs/labs/02-chat-answers.md); [SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), proved in [Lab 03](docs/labs/03-hosted-pick-and-traces.md); [SPEC-005](docs/specs/SPEC-005-phase-2-web-chat-and-input-screen.md), a web chat behind an Entra login with an input screen, proved in [Lab 04](docs/labs/04-web-chat-and-input-screen.md)) are built ([ROADMAP](ROADMAP.md)) |
+| **Phase** | 0 (foundations, [SPEC-001](docs/specs/SPEC-001-phase-0-foundations.md)) and 1 (the release graph, local, [SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md), proved in [Lab 01](docs/labs/01-release-graph.md)) are done. Phase 2, the read-only chat agent, is built: its four slices ([SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md), proved in [Lab 02](docs/labs/02-chat-answers.md); [SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), proved in [Lab 03](docs/labs/03-hosted-pick-and-traces.md); [SPEC-005](docs/specs/SPEC-005-phase-2-web-chat-and-input-screen.md), a web chat behind an Entra login with an input screen, proved in [Lab 04](docs/labs/04-web-chat-and-input-screen.md); [SPEC-006](docs/specs/SPEC-006-phase-2-servicenow-read-and-foundry-iq.md), ServiceNow change read and Foundry IQ policies, proved in [Lab 05](docs/labs/05-servicenow-and-foundry-iq.md)) ([ROADMAP](ROADMAP.md)) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
 | **Running cost** | About ₹1 so far: Phases 1 and 2 run on the laptop; the hosted pick's live proof cost about a rupee of Claude tokens. The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 

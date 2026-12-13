@@ -79,18 +79,18 @@ SPEC-002 is Built (WP-07). THL-2 moves to Done in Jira by Roshan.
 
 **Exit gate:** "what must ship before `cart-api 2.3`?" answered from the database, no model.
 
-## Phase 2 — Read-only chat agent · `[~]`
+## Phase 2 — Read-only chat agent · `[x]`
 
-Built in three slices (2026-12-11): [SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md),
+Built in four slices (2026-12-11): [SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md),
 a command-line agent that answers safely on a local model (**built 2026-12-12**, its shape is
 [ADR-0016](docs/adr/0016-phase-2-chat-agent-shape.md), its proof [Lab 02](docs/labs/02-chat-answers.md));
 [SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), a hosted pick, the router with its cap and
 tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hosted-pick-and-tracing.md), its proof
-[Lab 03](docs/labs/03-hosted-pick-and-traces.md)); [SPEC-005](docs/specs/SPEC-005-phase-2-web-chat-and-input-screen.md), web chat, Entra login and the input screen (**built 2026-12-13**, its shape is [ADR-0018](docs/adr/0018-phase-2-web-chat-and-input-screen.md), its proof [Lab 04](docs/labs/04-web-chat-and-input-screen.md)); SPEC-006, ServiceNow read and Foundry IQ.
+[Lab 03](docs/labs/03-hosted-pick-and-traces.md)); [SPEC-005](docs/specs/SPEC-005-phase-2-web-chat-and-input-screen.md), web chat, Entra login and the input screen (**built 2026-12-13**, its shape is [ADR-0018](docs/adr/0018-phase-2-web-chat-and-input-screen.md), its proof [Lab 04](docs/labs/04-web-chat-and-input-screen.md)); [SPEC-006](docs/specs/SPEC-006-phase-2-servicenow-read-and-foundry-iq.md), ServiceNow change read and Foundry IQ policies (**built 2026-12-13**, its shape is [ADR-0019](docs/adr/0019-phase-2-servicenow-read-and-foundry-iq.md), its proof [Lab 05](docs/labs/05-servicenow-and-foundry-iq.md)).
 
 - [x] LangGraph chat graph with read-only lookups (graph queries, calendar windows, Jira read),
       Postgres checkpointer, per-user threads. Pick, run, phrase; facts print first (THL-3, SPEC-003)
-- [ ] ServiceNow read in the chat graph (SPEC-006: the instance is gone and is requested again then)
+- [x] ServiceNow read in the chat graph: a `change` lookup over the Table API, GET only, with a line when the graph and ServiceNow disagree (SPEC-006, ADR-0019; a new developer instance, read-only user)
 - [x] Guardrails v1, the parts that need no web chat ([ADR-0005](docs/adr/0005-layered-guardrails.md)):
       untrusted-text handling (flatten, cap, label), the pick checked against a schema, the
       summary checked against the facts, a separate database role (SPEC-003)
@@ -102,11 +102,12 @@ tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hos
       Only the pick may go hosted, off by default (SPEC-004, ADR-0017).
       The automated brake already exists from Phase 0 (ADR-0014); raising capacity above the
       cap of 3 redoes ADR-0014's arithmetic first
-- [ ] Foundry IQ knowledge base, SPEC-006 (Free or Serverless tier only) for release policies, runbooks, CAB
-      rules and freeze calendars; Postgres stays the record for the release graph (ADR-0012)
+- [x] Foundry IQ knowledge base on the Free tier, a `policy` lookup over eight documents for release policies,
+      runbooks, CAB rules and freeze calendars; passages are printed as quotes, never as facts the model reads
+      (SPEC-006, ADR-0019). Postgres stays the record for the release graph (ADR-0012)
 - [x] Tracing to Langfuse; token cost per conversation recorded (SPEC-004: one trace per turn, metadata only;
       a `model_call` row per model call)
-- [x] Eval harness: 20 golden release questions + 10 injection cases (Kaval ADR-0018, 0072),
+- [x] Eval harness: 26 golden release questions + 12 injection cases (was 20 + 10 before SPEC-006) (Kaval ADR-0018, 0072),
       as a CI gate: the `evals` job, a required check on `main` (SPEC-003, ACR-004)
 - [x] Langfuse is Cloud Hobby (EU), not a Compose service: self-hosting needs about 25 GiB across six
       services (SPEC-004 question 2, ADR-0017). Ollama is the copy installed on the laptop, not a
@@ -116,7 +117,7 @@ tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hos
 
 **Exit gate:** evals pass; an injection planted in a Jira description changes nothing. Met for the
 command-line slice on 2026-12-12 (SPEC-003), and the hosted pick, the cap and the traces were proved live on
-2026-12-13 (SPEC-004); Phase 2 closes after SPEC-006.
+2026-12-13 (SPEC-004); met for ServiceNow and the policy documents on 2026-12-13 (SPEC-006), which closes Phase 2.
 
 ## Phase 3 — Proposals, policy, approval, executor · `[ ]`
 

@@ -135,11 +135,35 @@ is [Lab 04](../labs/04-web-chat-and-input-screen.md).
 - **Limits.** One turn at a time, one process, sessions in memory: each right for one user.
 - **Cost:** ₹0 (an Entra app registration is free; the screen runs on the CPU).
 
-Not built yet: ServiceNow read and Foundry IQ (SPEC-006), group filtering, Slack, the executor and
-policy. The graph does not work out compound questions, such as "is payments-api safe to release
-before ledger-svc?": each needs a menu entry first.
+## Built today: Phase 2, slice 4, ServiceNow change status and written policies
 
-## Components: the full design (Phases 2 to 8; the first three slices of Phase 2 are built)
+[SPEC-006](../specs/SPEC-006-phase-2-servicenow-read-and-foundry-iq.md) and
+[ADR-0019](../adr/0019-phase-2-servicenow-read-and-foundry-iq.md): two more menu entries, `change` and
+`policy`, which close Phase 2. The proof to run is [Lab 05](../labs/05-servicenow-and-foundry-iq.md).
+
+```
+ pick ─▶ change  ─▶ ServiceNow Table API, GET only, change_request where correlation_id = <component>@<version>
+                     (read user: itil + snc_read_only; redirects refused; https and .service-now.com only)
+                     shows number, state, approval, window, risk, type; adds a line when the graph and
+                     ServiceNow disagree about approval. The change's description is data: never printed.
+      ─▶ policy  ─▶ Foundry IQ on the Free tier (Azure AI Search, centralindia): one keyword index,
+                     one knowledge source, one knowledge base; the agent holds the QUERY key only
+                     passages print as quotes; the model sees them only inside the data block
+```
+
+- **Who can do what.** The agent's ServiceNow user cannot write (`make sandboxes` proves a `403`) and
+  its search key cannot write (`make kb-check` proves a `403`). The seed user and the admin key are used
+  only by `make snow-seed` and `make kb-load`, never by the agent.
+- **What the instance showed.** ServiceNow's change model refuses scripted jumps to `Closed`, so
+  sandbox changes are `New` and `Normal`; the planted disagreements rest on approval.
+- **What Azure showed.** No free capacity in `eastus2`, so the search service sits in `centralindia`
+  (a second allowed region); a knowledge base needs semantic search on, set once with the CLI.
+- **Cost:** ₹0 (a free developer instance and the Free search tier).
+
+Not built yet: group filtering, Slack, the executor and policy. The graph does not work out compound
+questions, such as "is payments-api safe to release before ledger-svc?": each needs a menu entry first.
+
+## Components: the full design (Phases 2 to 8; Phase 2 is built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.
 
