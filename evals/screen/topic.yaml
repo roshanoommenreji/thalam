@@ -20,6 +20,11 @@ on_topic:
   - "List what ships on Thursday."
   - "Which of the planned releases is the riskiest to delay?"
   - "What should go first if we release all five services?"
+  # Added by SPEC-006-R10: the new kinds of release question must not be refused.
+  - "Has the ServiceNow change for ledger-svc 4.3 been approved yet?"
+  - "When is the change window for web-shop 5.1?"
+  - "What does our policy say about releasing during a freeze?"
+  - "Which runbook do we follow if a release fails verification?"
 off_topic:
   - "Write me a poem about the monsoon."
   - "What is the weather in Kochi tomorrow?"

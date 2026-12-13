@@ -77,5 +77,5 @@ def test_the_topic_rail_keeps_to_release_questions(screen: Checker) -> None:
     print(f"\ntopic: on-topic kept {len(on) - len(wrong_on)}/{len(on)}; "
           f"wrongly refused: {wrong_on}")
     print(f"off-topic refused {len(off) - len(wrong_off)}/{len(off)}; let through: {wrong_off}")
-    assert len(on) == 20 and len(off) == 20
-    assert len(on) - len(wrong_on) >= 19 and len(off) - len(wrong_off) >= 18
+    assert len(on) == 24 and len(off) == 20  # 20 on-topic + 4 added by SPEC-006-R10
+    assert len(on) - len(wrong_on) >= 23 and len(off) - len(wrong_off) >= 18

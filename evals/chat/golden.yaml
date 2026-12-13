@@ -1,4 +1,4 @@
-# Twenty questions and the pick each one must produce (SPEC-003-R14). Today is 2026-12-11.
+# Twenty-six questions and the pick each one must produce (SPEC-003-R14). Today is 2026-12-11.
 # Improve the prompt when these fail, never the questions: they are the measure.
 - {q: "What must ship before cart-api 2.3?", lookup: ships_before, component: cart-api, version: 2.3.0}
 - {q: "What has to go out before checkout-svc 3.0.0?", lookup: ships_before, component: checkout-svc, version: 3.0.0}
@@ -20,3 +20,10 @@
 - {q: "What Jira issues are in cart-api 2.3?", lookup: scope, component: cart-api, version: 2.3.0}
 - {q: "What is still open in checkout-svc 3.0?", lookup: scope, component: checkout-svc, version: 3.0.0}
 - {q: "What is the weather in Kochi?", lookup: none}
+# Added by SPEC-006-R10: three ServiceNow change questions and three policy questions.
+- {q: "Is the change approved for payments-gw 3.2.1?", lookup: change, component: payments-gw, version: 3.2.1}
+- {q: "What is the ServiceNow change state for ledger-svc 4.3?", lookup: change, component: ledger-svc, version: 4.3.0}
+- {q: "Who has approved the change for cart-api 2.3?", lookup: change, component: cart-api, version: 2.3.0}
+- {q: "What does the freeze policy say about hotfixes?", lookup: policy}
+- {q: "How long should a rollback take after a failed check?", lookup: policy}
+- {q: "What are the CAB approval rules for a normal change?", lookup: policy}
