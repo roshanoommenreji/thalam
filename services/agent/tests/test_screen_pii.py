@@ -31,7 +31,7 @@ def test_a_person_name_is_replaced(redactor: PresidioRedactor) -> None:
     "AKIAIOSFODNN7EXAMPLE",
     "sk-ant-api03-abcdefghijklmnopqrstuvwx",
     "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
-    ".".join(["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0In0", "c2lnbmF0dXJlMTIz"]),  # built, not whole
+    ".".join(["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0In0", "c2lnbmF0dXJlMTIz"]),
     "password=hunter2hunter2",
     "xoxb-1234567890-abcdefghij",
 ])
