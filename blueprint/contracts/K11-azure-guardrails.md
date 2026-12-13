@@ -40,8 +40,8 @@ numbers, and no code repeats them.
 3. **Policy** holds the resource group to the one model, one deployment type and the capacity cap,
    and denies the types in `not_allowed_types` (VMs, AKS, NAT, gateways, Front Door, managed databases).
 4. **`azure_sweep.py`** is read-only and exits 1 when a deployment exists while parked, a resource has a
-   type off the allowed list, a tagged resource sits outside the group, or the policy, a budget or the
-   brake is missing. `--expect-up` flips the parked check.
+   type off the allowed list, a Foundry IQ (search) service is on any tier but the free one (SPEC-006-R6), a
+   tagged resource sits outside the group, or the policy, a budget or the brake is missing. `--expect-up` flips the parked check.
 5. `.claude/settings.json` denies Claude Code from deleting the policy assignment, creating a policy
    exemption, deleting a budget or the action group, running `terraform destroy`, and listing Foundry
    keys (SPEC-001-R19).
