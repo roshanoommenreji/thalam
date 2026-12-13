@@ -37,7 +37,7 @@ design below, only a file-reading collector, Postgres and a read-only CLI exist.
    `SELECT`, and builds one `Graph`. `must_ship_before` follows each release's needs upstream
    first, skips what prod already satisfies and reports what nothing can satisfy.
 
-Phase 1 calls no model. Phase 2's first slice adds one, below, and its second slice makes the pick fast.
+Phase 1 calls no model. Phase 2's first slice adds one, below, its second makes the pick fast, and its third adds a login and an input screen.
 
 ## Built today: Phase 2, slice 1, a chat agent that answers safely
 
@@ -99,11 +99,47 @@ shortened and every model call visible. The proof to run is [Lab 03](../labs/03-
 - **Off by default.** With `LLM_HOSTED_ROUTES` unset, nothing hosted is read, built or called, and
   the agent behaves as in slice 1.
 
-Not built yet: the guard's input screen, the gateway and web chat, ServiceNow read and Foundry IQ
-(SPEC-005), the executor and policy. The graph does not work out compound questions, such as "is
-payments-api safe to release before ledger-svc?": each needs a menu entry first.
+## Built today: Phase 2, slice 3, a web chat behind a login, with an input screen
 
-## Components: the full design (Phases 2 to 8; only the first two slices of Phase 2 are built)
+[SPEC-005](../specs/SPEC-005-phase-2-web-chat-and-input-screen.md) and
+[ADR-0018](../adr/0018-phase-2-web-chat-and-input-screen.md): the same chat agent, reached from a
+browser by a signed-in person, with the question screened before any model reads it. The proof to run
+is [Lab 04](../labs/04-web-chat-and-input-screen.md).
+
+```
+ browser (React page, static files, strict CSP) ──httpOnly cookie──▶ gateway (FastAPI, 127.0.0.1:8000)
+    gateway:  Entra ID sign-in (OIDC code + PKCE; ID token checked once, then dropped)
+              allow-list ─▶ Origin + CSRF header ─▶ size cap ─▶ rate limit
+    ▼
+ chat.ask  SCREEN (thalam_agent.screen, before the graph, fails closed)
+              1 PII and secrets  Presidio + spaCy   ─▶ redacted, and the user is told
+              2 injection        DeBERTa base       ─▶ blocked at 0.5: plain reply, no model call
+              3 topic rail       MiniLM similarity  ─▶ blocked below 0.35: plain reply, no model call
+    ▼
+ the slice-1 and slice-2 graph (pick ─▶ run ─▶ phrase), in the gateway's process
+    ▼
+ Server-Sent Events: screen ─▶ facts ─▶ summary | note ─▶ done   (every value escaped; plain text)
+ audit_event row: the user's Entra object id, plus the screen's verdicts (names and counts, no value)
+```
+
+- **Why the screen runs in `chat.ask`.** LangGraph stores a turn's input before any node runs, so a
+  screen inside the graph would already have written the raw question. In `ask`, no checkpoint, audit
+  row, trace or prompt can hold a redacted value, and `make chat` is screened too.
+- **Who can do what.** Unchanged: the gateway adds no write path and no database grant. The agent's
+  role still cannot read `audit_event`.
+- **What the browser holds.** One `httpOnly`, `SameSite=Lax` cookie. No Entra token is stored on
+  either side; the gateway keeps only the user's object id and sign-in name, in memory.
+- **A wrong verdict is a layer failing, not the defence failing.** Two attacks in twenty passed the
+  classifier in the eval; what follows is a pick that sees no Jira text, a read-only role and an
+  output guard. A refused benign question is visible, and the person can rephrase.
+- **Limits.** One turn at a time, one process, sessions in memory: each right for one user.
+- **Cost:** ₹0 (an Entra app registration is free; the screen runs on the CPU).
+
+Not built yet: ServiceNow read and Foundry IQ (SPEC-006), group filtering, Slack, the executor and
+policy. The graph does not work out compound questions, such as "is payments-api safe to release
+before ledger-svc?": each needs a menu entry first.
+
+## Components: the full design (Phases 2 to 8; the first three slices of Phase 2 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.
 

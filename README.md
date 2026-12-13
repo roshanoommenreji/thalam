@@ -43,11 +43,11 @@ go to Claude on Foundry (off by default, capped in code, every call recorded and
 |---|---|---|---|
 | `collector` | Reads Jira, Git, CI/CD, Prometheus (later Kaval); writes events | No | Phase 1 reads a company folder of files: built |
 | `agent` | LangGraph graphs: chat, readiness, notes, post-release watch; writes proposals | **No** | Phase 2: the chat graph is built (`make chat`, [Lab 02](docs/labs/02-chat-answers.md), [Lab 03](docs/labs/03-hosted-pick-and-traces.md)); the rest planned |
-| `guard` | Input and output guardrails, shared by every graph | No | Phase 2: the output half is built inside the chat agent; the input screen is planned |
+| `guard` | Input and output guardrails, shared by every graph | No | Phase 2: built inside the chat agent: the input screen (personal data, injection, topic; [Lab 04](docs/labs/04-web-chat-and-input-screen.md)) and the output guard |
 | `policy/` | Rego: `auto` / `ask` / `never`, freeze windows, dependency rules | Decides only | Phase 3: planned |
-| `gateway` | FastAPI: chat API (streaming), Slack, webhooks, iCal feed, login | Records decisions only | planned |
+| `gateway` | FastAPI: chat API (streaming), Slack, webhooks, iCal feed, login | Records decisions only | Phase 2: the chat API and Entra login are built (`make web`, [Lab 04](docs/labs/04-web-chat-and-input-screen.md)); the rest planned |
 | `executor` | Jira, ServiceNow, Confluence, calendar, Slack announcements | **The only part that can** | Phase 3: planned |
-| `web` | The chat app | No | planned |
+| `web` | The chat app (Vite, React, assistant-ui; static files the gateway serves) | No | Phase 2: built, plain text only, strict CSP |
 | Postgres + pgvector | Phase 1: components, dependencies, releases with their needs and events, Jira items, calendar windows. Phase 2: `audit_event`, `model_call`, and LangGraph's checkpoints in schema `agent`. Later: checks, proposals, decisions, outcomes, notes index | Release history is written once, enforced by grants | Nine tables, built |
 | Langfuse | LLM traces, prompt versions, eval scores | No (write-only from the agent) | Phase 2: traces built, Cloud Hobby (EU), metadata only ([Lab 03](docs/labs/03-hosted-pick-and-traces.md)); prompt versions and scores planned |
 | Microsoft Foundry | Claude (hosted model, behind the router: only the chat pick, when `LLM_HOSTED_ROUTES=pick`); Foundry IQ knowledge base for policies and runbooks (Phase 2) | No | the deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
@@ -62,7 +62,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 (foundations, [SPEC-001](docs/specs/SPEC-001-phase-0-foundations.md)) and 1 (the release graph, local, [SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md), proved in [Lab 01](docs/labs/01-release-graph.md)) are done. Phase 2, the read-only chat agent, is in progress: its first two slices ([SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md), proved in [Lab 02](docs/labs/02-chat-answers.md); [SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), proved in [Lab 03](docs/labs/03-hosted-pick-and-traces.md)) are built ([ROADMAP](ROADMAP.md)) |
+| **Phase** | 0 (foundations, [SPEC-001](docs/specs/SPEC-001-phase-0-foundations.md)) and 1 (the release graph, local, [SPEC-002](docs/specs/SPEC-002-phase-1-release-graph.md), proved in [Lab 01](docs/labs/01-release-graph.md)) are done. Phase 2, the read-only chat agent, is in progress: its first three slices ([SPEC-003](docs/specs/SPEC-003-phase-2-chat-answers-safely.md), proved in [Lab 02](docs/labs/02-chat-answers.md); [SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), proved in [Lab 03](docs/labs/03-hosted-pick-and-traces.md); [SPEC-005](docs/specs/SPEC-005-phase-2-web-chat-and-input-screen.md), a web chat behind an Entra login with an input screen, proved in [Lab 04](docs/labs/04-web-chat-and-input-screen.md)) are built ([ROADMAP](ROADMAP.md)) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
 | **Running cost** | About ₹1 so far: Phases 1 and 2 run on the laptop; the hosted pick's live proof cost about a rupee of Claude tokens. The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 
@@ -74,10 +74,13 @@ What exists today. A phase creates its own folders when it builds them.
 |---|---|
 | `services/collector/` | `thalam_collector`: reads the company folder, checks every file, loads Postgres (`make load`) |
 | `services/shared/` | `thalam_shared`: the table models, one engine per database role, the graph queries, the graph reader and `make ask` |
-| `services/agent/` | `thalam_agent`: the read-only chat agent (`make chat`): pick, run, phrase, the Jira reader, the guard, the audit trail |
-| `migrations/` | Alembic: migration 0001, the seven release-graph tables; 0002, `audit_event` and the schema for the agent's checkpoints |
+| `services/agent/` | `thalam_agent`: the read-only chat agent (`make chat`): pick, run, phrase, the Jira reader, the input screen and output guard, the audit trail |
+| `services/gateway/` | `thalam_gateway`: the web chat's API (`make web`): Entra sign-in, sessions, limits, the streamed answer, and the built page |
+| `web/` | The chat page: Vite, React and assistant-ui, built to `web/dist` (`make web-build`, `make web-test`) |
+| `migrations/` | Alembic: migration 0001, the seven release-graph tables; 0002, `audit_event` and the schema for the agent's checkpoints; 0003, `model_call`; 0004, the screen's verdicts on `audit_event` |
 | `evals/company/` | The fixture company (SPEC-002): a Backstage catalog, release manifests, Jira-shaped files and a calendar |
 | `evals/chat/` | The chat agent's evals (`make evals`): 20 golden questions, 10 injection cases, and the text planted in the sandbox Jira |
+| `evals/screen/` | The input screen's evals: 20 attacks and 20 benign questions, 20 personal-data cases, 20 on-topic and 20 off-topic questions |
 | `infra/` | Terraform modules and environments: the Azure cost guardrails |
 | `scripts/` | `dev/`, `ops/`, `tracking/` |
 | `docs/` | ADRs, specs (AI-DLC, [ADR-0010](docs/adr/0010-ai-dlc-spec-driven-workflow.md)), labs, runbooks, journal, architecture, cost |
@@ -85,5 +88,4 @@ What exists today. A phase creates its own folders when it builds them.
 | `.github/` | CI and CodeQL workflows, Dependabot, the ruleset for `main` |
 | top level | `compose.yaml` (Postgres, `make db-up`), `Makefile` (`make help`), `alembic.ini`, `pyproject.toml` with `uv.lock`, `.env.example`, `melam.toml` |
 
-Planned, not created yet: more packages under `services/` (guard, gateway, executor), `web/`,
-`policy/` and `deploy/`.
+Planned, not created yet: more packages under `services/` (executor), `policy/` and `deploy/`.

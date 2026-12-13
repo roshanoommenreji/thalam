@@ -184,7 +184,8 @@ phase = 2
 col = 1.5
 row = 3
 access = "a package every graph calls"
-definition = "Eight layers, each stopping a different failure: identity, input limits, input screen, untrusted text as data, tool allowlists, output checks, policy and approval, and evals as evidence. Each fails closed (ADR-0005)."
+code = "`services/agent/thalam_agent/screen/` (the input screen, SPEC-005), `untrusted.py` and the output guard in `services/agent/thalam_agent/`"
+definition = "Eight layers, each stopping a different failure: identity, input limits, input screen, untrusted text as data, tool allowlists, output checks, policy and approval, and evals as evidence. Each fails closed (ADR-0005). Built so far: identity and limits (the gateway), the input screen (PII and secrets with Presidio, an injection classifier, a topic rail; it runs in chat.ask before the graph and a missing model closes it), untrusted text as data, and the output guard (ADR-0016, ADR-0018)."
 inputs = ["Every request in, every model answer out"]
 outputs = ["A screened request or a plain refusal; a checked, escaped answer"]
 
@@ -251,7 +252,8 @@ phase = 2
 col = 1.5
 row = 4.6
 access = "front door; carries the user's identity"
-definition = "The web chat and its API. It logs people in, applies limits and attaches the user to every request (guard layers 1 and 2, ADR-0007)."
+code = "`services/gateway/thalam_gateway/` (FastAPI) and `web/` (Vite, React, assistant-ui; built to `web/dist`, which the gateway serves); `make web`"
+definition = "The web chat and its API, on 127.0.0.1:8000. It logs people in with Microsoft Entra ID (OIDC code flow with PKCE; the ID token is checked once and dropped), keeps a server-side session behind one httpOnly cookie, admits only an allow-list (empty admits nobody), checks Origin and a CSRF header on every post, caps a question at 1,000 characters and 10 a minute per user, and streams the turn as Server-Sent Events (screen, facts, summary, done) under a strict CSP. The page renders plain text only. The user's Entra object id is the thread's user and the audit row's actor (guard layers 1 and 2, ADR-0007, ADR-0018)."
 inputs = ["Chat messages"]
 outputs = ["Requests to the agent, with identity", "Escaped answers back"]
 

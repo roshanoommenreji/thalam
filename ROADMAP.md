@@ -86,7 +86,7 @@ a command-line agent that answers safely on a local model (**built 2026-12-12**,
 [ADR-0016](docs/adr/0016-phase-2-chat-agent-shape.md), its proof [Lab 02](docs/labs/02-chat-answers.md));
 [SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), a hosted pick, the router with its cap and
 tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hosted-pick-and-tracing.md), its proof
-[Lab 03](docs/labs/03-hosted-pick-and-traces.md)); SPEC-005 ([draft](docs/specs/SPEC-005-phase-2-web-chat-and-input-screen.md)), web chat, login and the input screen; SPEC-006, ServiceNow read and Foundry IQ.
+[Lab 03](docs/labs/03-hosted-pick-and-traces.md)); [SPEC-005](docs/specs/SPEC-005-phase-2-web-chat-and-input-screen.md), web chat, Entra login and the input screen (**built 2026-12-13**, its shape is [ADR-0018](docs/adr/0018-phase-2-web-chat-and-input-screen.md), its proof [Lab 04](docs/labs/04-web-chat-and-input-screen.md)); SPEC-006, ServiceNow read and Foundry IQ.
 
 - [x] LangGraph chat graph with read-only lookups (graph queries, calendar windows, Jira read),
       Postgres checkpointer, per-user threads. Pick, run, phrase; facts print first (THL-3, SPEC-003)
@@ -94,8 +94,9 @@ tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hos
 - [x] Guardrails v1, the parts that need no web chat ([ADR-0005](docs/adr/0005-layered-guardrails.md)):
       untrusted-text handling (flatten, cap, label), the pick checked against a schema, the
       summary checked against the facts, a separate database role (SPEC-003)
-- [ ] Guardrails v1, the rest: real identity (today the user is the operating-system login) and the
-      input screen (SPEC-005)
+- [x] Guardrails v1, the rest: real identity (Microsoft Entra ID, an allow-list, a server-side session) and
+      the input screen (personal data, injection, topic rail; fails closed), p95 343 ms warm (SPEC-005, ADR-0018)
+- [x] A web chat: a React page the gateway serves under a strict CSP, the answer streamed as facts then summary (SPEC-005)
 - [x] Model router ([ADR-0006](docs/adr/0006-model-provider-and-routing.md)): Ollama locally, Claude
       on Microsoft Foundry hosted, model IDs priced on the day, Haiku first, the $10 (about ₹950) monthly cap in code.
       Only the pick may go hosted, off by default (SPEC-004, ADR-0017).

@@ -1,6 +1,6 @@
 # SPEC-005 — Phase 2, slice 3: a web chat behind a login, with an input screen
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 2 · THL-3 (the Phase 2 epic); one story per plan task
 - **Approved by / date:** Roshan, 2026-12-13, including the proposals for questions 9 to 12
 
@@ -102,7 +102,7 @@ Each one is testable. IDs are never reused.
 | SPEC-005-R1 | `GET /login` starts an OIDC authorisation-code flow with PKCE, a random `state` and a `nonce`. The callback accepts a code only for a `state` the gateway issued, and an ID token only if its signature, issuer, audience, `nonce` and expiry check out. Tokens stay on the server; the browser gets one `httpOnly`, `SameSite=Lax` cookie. `POST /logout` ends the session. An expired or unknown cookie is a 401 | `services/gateway/tests/test_login.py` |
 | SPEC-005-R2 | Only an account on the allow-list gets a session; any other valid Entra account gets a plain 403 and nothing is stored. An empty or missing allow-list admits nobody | `services/gateway/tests/test_allowlist.py` |
 | SPEC-005-R3 | Every route except `/login`, the callback, `/healthz` and the static page needs a session. Every state-changing route also rejects a wrong `Origin` and a missing header token | `services/gateway/tests/test_session_guard.py` |
-| SPEC-005-R4 | The signed-in user's stable Entra object id is the thread's user (amending SPEC-003-R9) and is written to the audit row and to the trace. Two users never see each other's threads | `services/gateway/tests/test_threads.py` |
+| SPEC-005-R4 | The signed-in user's stable Entra object id is the thread's user (amending SPEC-003-R9) and is written to the audit row and to the trace. Two users never see each other's threads | `services/gateway/tests/test_gateway_threads.py` |
 | SPEC-005-R5 | A question over 1,000 characters, or a user's 11th question in a minute, gets a plain reply and no model call. The limits are settings, in code with defaults, not hard-wired in handlers | `services/gateway/tests/test_limits.py` |
 | SPEC-005-R6 | The screen redacts email addresses, phone numbers, person names and secrets (keys, tokens, passwords) with Presidio before anything else reads the question. The reply says in one line what kind was redacted. The audit row and trace hold the kinds and counts and never the value. Secrets are redacted whatever else is in the question | `services/agent/tests/test_screen_pii.py` |
 | SPEC-005-R7 | The injection check scores the redacted question and blocks at or above its threshold with a plain reply and no model call. Questions longer than the model's window are scanned in pieces, and any piece can block | `services/agent/tests/test_screen_injection.py` |
@@ -153,5 +153,30 @@ inside 20 s through the browser. Phase 2 itself closes after SPEC-006.
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Filled in on 2026-12-13, when Lab 04's evidence closed this slice. Phase 2 itself stays open for
+SPEC-006.
+
+- **Hours:** not measured. Calendar span 2026-12-13 (approved, planned and built the same day), in
+  twelve plan tasks on one branch, one PR at the end.
+- **Pages reviewed:** not measured.
+- **Defects after merge:** none yet (not merged). Before merge, a person using the real page found
+  one the tests had not (a blocked question left the page waiting for ever), and the tests, `make lint`
+  and the full run found seven more: a fixtures file that mypy saw twice, two test
+  files with the same name, a `Depends` default that ruff refused, two mypy errors, a spec proof cell
+  that the coverage script read as a file path, and two eval modules that each loaded the screen.
+- **Tokens used:** not measured.
+- **Numbers:** screen p95 warm: PII 36 ms, injection 311 ms, topic 43 ms, 343 ms together against a
+  target of 1,500 ms (**met**). Memory about 1,490 MB (bar 1,500), load 37 s (bar 45). Gates:
+  injection 18 of 20 blocked and 0 of 20 benign blocked (**met**: at least 18 and at most 1), PII
+  20 of 20, topic 20 of 20 on-topic and 18 of 20 off-topic (**met**). The facts inside 20 s through the
+  browser: **not met with the local model** (33 to 49 s an answered turn, nearly all the pick), as
+  SPEC-004 already measured; hosted pick on, see Lab 04 section 8. Blocked questions answer at once.
+  Cost: ₹0.
+- **Did the spec catch anything the old way would have missed?** Yes, three things. Writing the
+  numbers first (the 1.5 GB bar and the 45 s load) is what made the screen load once at start, which
+  is also what kept it inside the memory the laptop has. Planning found that LangGraph stores a turn's
+  input before any node runs, so the screen had to move out of the graph into `chat.ask` and the spec
+  was amended (proposal 11) before any code stored a raw question. And listing "a second account that
+  is not on the allow-list" as a need meant the 403 was proved against real Entra, not only a fake
+  issuer. What it got wrong: it named a gated model (the small injection classifier), found when
+  the download was tried, and it expected "facts first" to mean seconds, which depends on the pick.

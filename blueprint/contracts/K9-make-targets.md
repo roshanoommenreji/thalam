@@ -1,7 +1,7 @@
 # K9: make targets (the developer command line)
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); four targets added by ACR-004
-> (ARCH-2.1), 29 in all (`screen-models`, `web`, `web-build` and `web-test` joined with SPEC-005). Provider: C07 `ci-and-rules` (the `Makefile`), which calls scripts owned
+> (ARCH-2.1) and four more by ACR-006 (ARCH-2.3: `screen-models`, `web`, `web-build` and `web-test`, with SPEC-005), 29 in all. Provider: C07 `ci-and-rules` (the `Makefile`), which calls scripts owned
 > by C02, C04, C05, C06 and the chat agent. This is the pilot's only CLI today: CI calls
 > `make lint`, and Lab 00 and the plans tell Roshan to type the rest. Confidence: high (read from
 > the Makefile; no target was run). `SHELL := /bin/bash`; the default goal is `help`.
