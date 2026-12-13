@@ -66,6 +66,10 @@ ask: ## Ask the release graph, e.g. make ask Q="before cart-api 2.3" (SPEC-002-R
 chat: ## Chat with the read-only agent, e.g. make chat Q="what is going out next week?" (SPEC-003-R1)
 	@uv run python -m thalam_agent "$$Q"
 
+.PHONY: screen-models
+screen-models: ## Download the input screen's two models at their pinned revisions (SPEC-005-R9)
+	uv run python scripts/ops/fetch_screen_models.py
+
 .PHONY: evals
 evals: ## Run the real local model against the golden and injection cases (SPEC-003-R14)
 	uv run pytest evals/chat -ra
