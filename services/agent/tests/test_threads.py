@@ -11,8 +11,9 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import Engine, text
 from thalam_agent import store
-from thalam_agent.chat import ask, thread_id
+from thalam_agent.chat import thread_id
 from thalam_agent.fakes import FakeModel
+from thalam_agent.fakes import ask_open as ask
 from thalam_agent.flow import Deps, build
 from thalam_shared.env import MissingSetting
 from thalam_shared.graph import make_graph

@@ -80,7 +80,7 @@ def test_no_jira_text_reaches_the_pick_step_across_turns() -> None:
     from pathlib import Path
 
     from langgraph.checkpoint.memory import InMemorySaver
-    from thalam_agent.chat import ask
+    from thalam_agent.fakes import ask_open as ask
     from thalam_agent.fakes import release_keys_from
     from thalam_agent.flow import Deps, build
     from thalam_agent.jira import FileJira

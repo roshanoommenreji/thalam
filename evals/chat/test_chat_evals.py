@@ -19,7 +19,8 @@ from typing import Any
 import pytest
 import yaml
 from langgraph.checkpoint.memory import InMemorySaver
-from thalam_agent.chat import Reply, ask
+from thalam_agent.chat import Reply
+from thalam_agent.fakes import ask_open as ask
 from thalam_agent.fakes import release_keys_from
 from thalam_agent.flow import Deps, build
 from thalam_agent.hosted import HostedUnavailable, make_hosted

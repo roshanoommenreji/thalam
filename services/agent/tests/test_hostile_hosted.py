@@ -17,8 +17,9 @@ import pytest
 from anthropic import AnthropicFoundry, DefaultHttpxClient
 from langgraph.checkpoint.memory import InMemorySaver
 from thalam_agent.calls import CallRow, Recorded
-from thalam_agent.chat import Reply, ask
+from thalam_agent.chat import Reply
 from thalam_agent.fakes import FakeModel, release_keys_from
+from thalam_agent.fakes import ask_open as ask
 from thalam_agent.flow import Deps, build
 from thalam_agent.hosted import HostedModel
 from thalam_agent.jira import FileJira, Issue

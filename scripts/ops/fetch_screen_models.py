@@ -7,6 +7,7 @@ that is not here makes the screen refuse (fail closed). Run once: `make screen-m
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -20,8 +21,8 @@ ALLOW = ["*.json", "*.safetensors", "*.model", "*.txt"]
 def fetch(target: Path, pins: dict[str, dict[str, str]]) -> list[Path]:
     got = []
     for name, pin in pins.items():
-        if pin["revision"].startswith("FILL_IN"):
-            raise SystemExit(f"{name}: pin a revision in models.json first")
+        if not re.fullmatch(r"[0-9a-f]{40}", pin["revision"]):
+            raise SystemExit(f"{name}: pin a full commit in models.json first")
         # Weights, tokenizer and config only: the repos also hold ONNX, OpenVINO and TensorFlow
         # copies of the same model, which would triple the download.
         got.append(Path(snapshot_download(pin["repo"], revision=pin["revision"],

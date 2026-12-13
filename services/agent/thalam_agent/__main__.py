@@ -26,6 +26,8 @@ from thalam_agent.hosted import make_hosted
 from thalam_agent.jira import LiveJira
 from thalam_agent.model import Model, ModelUnavailable, OllamaModel
 from thalam_agent.router import Cap, PickRouter
+from thalam_agent.screen import ClosedScreen
+from thalam_agent.screen.load import load_screen
 
 HOSTED_PROVIDER = "foundry-anthropic"  # the only hosted provider this program speaks
 FLUSH_SECONDS = 2.0  # traces are sent at exit; a slow collector never holds the answer longer
@@ -89,10 +91,15 @@ def main(argv: list[str] | None = None) -> int:
             deps = Deps(phrase_model, store.read_graph, store.release_keys, jira, args.today,
                         pick_model=pick_model)
             app = build(deps, saver)
+            screen = load_screen(setting, lambda: list(store.read_graph().components))
+            if isinstance(screen, ClosedScreen):
+                print("the input screen did not load (run `make screen-models`), so every "
+                      "question will be refused", file=sys.stderr)
 
             def one(question: str) -> None:
                 ask(app, question, user=user, thread=args.thread, model_name=local.name,
-                    audit=store.write_audit, show=lambda text: print(text, flush=True))
+                    audit=store.write_audit, show=lambda text: print(text, flush=True),
+                    screen=screen)
 
             if args.question:
                 one(args.question)

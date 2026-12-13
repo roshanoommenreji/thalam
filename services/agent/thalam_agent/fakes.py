@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from langgraph.graph.state import CompiledStateGraph
+
+from thalam_agent import chat
 from thalam_agent.model import Usage
+from thalam_agent.screen import Screen
+from thalam_agent.screen.topic import Topic
 
 
 class FakeModel:
@@ -63,6 +69,24 @@ class FakeEmbedder:
             row = [0.0] * 64
             for word in re.findall(r"[a-z0-9.-]+", text.lower()):
                 row[sum(map(ord, word)) % 64] += 1.0
-            norm = sum(v * v for v in row) ** 0.5 or 1.0
+            norm = math.sqrt(sum(v * v for v in row)) or 1.0
             rows.append([v / norm for v in row])
         return rows
+
+
+class _Anything:
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0] for _ in texts]
+
+
+def open_screen() -> Screen:
+    """A screen that lets every question through: for tests that are about something else."""
+    return Screen(FakeRedactor(), FakeScorer(0.0), Topic(_Anything(), ["any"]),
+                  injection_threshold=1.0, topic_threshold=0.0)
+
+
+def ask_open(app: CompiledStateGraph[Any, Any, Any, Any], question: str,
+             **kwargs: Any) -> chat.Reply:
+    """`chat.ask` with the open screen, for tests that are not about the screen."""
+    kwargs.setdefault("screen", open_screen())
+    return chat.ask(app, question, **kwargs)

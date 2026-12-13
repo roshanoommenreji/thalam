@@ -22,7 +22,7 @@ to 3). The user is a real, signed-in identity, not the operating-system login of
 ```text
 browser (React page, static files) ──session cookie──▶ gateway (FastAPI, services/gateway)
   gateway:  Entra ID sign-in (OIDC code flow + PKCE), allow-list, size cap, rate limit
-  → input screen (thalam_agent.guard):  PII and secrets redacted → injection check → topic rail
+  → input screen (thalam_agent.screen, called by chat.ask):  PII and secrets redacted → injection check → topic rail
   → the existing chat graph, in-process:  pick → run → phrase      (role thalam_agent, read-only)
   → Server-Sent Events:  screen verdicts → facts table → summary → done
   a blocked question gets one plain reply and no model call, local or hosted
@@ -60,10 +60,11 @@ holds only an `httpOnly` cookie and no token ever sits where page script can rea
   the same bar. The screen's p95 per layer is **measured and reported** against a target of 1.5 s
   for all three together on warm models (ADR-0005 asked for the p95 per layer). Models load once at
   gateway start, never per question: Lab 03 showed a cold Python import costing 60 s on this laptop.
-- **Memory and size:** the classifier and embedding model together are about 0.15 billion
-  parameters. The plan measures resident memory and image size on this laptop before choosing
-  torch or onnxruntime; the choice is recorded in the plan, not decided here.
-- **Models:** classifier `protectai/deberta-v3-small-prompt-injection-v2` (Apache-2.0, not gated,
+- **Memory and size:** the classifier (184M parameters), the embedding model (22M) and the
+  spaCy name model together measured 1,490 MB resident on this laptop, warm, with torch on the CPU
+  (bar: 1,500 MB), and 37 s to import and load (bar: 45 s); first-ever import 63 s. Torch stays;
+  onnxruntime is not needed yet. Weights on disk: about 0.83 GB.
+- **Models:** classifier `protectai/deberta-v3-base-prompt-injection-v2` (Apache-2.0, not gated; the small variant turned out to be gated, so Roshan chose base on 2026-12-13,
   English only, project archived, weights fixed), behind a small interface so Llama Prompt Guard 2
   can replace it. Embedding model: a 22M-parameter sentence encoder, Apache-2.0 and not gated; the
   exact one is confirmed in the plan. Both were checked on 2026-12-13; neither needs a token, so CI
@@ -76,7 +77,7 @@ holds only an `httpOnly` cookie and no token ever sits where page script can rea
 | 1 | One spec or several? The roadmap's SPEC-005 held five pieces. | Two: this one (gateway, login, page, input screen) and SPEC-006 (ServiceNow read, Foundry IQ) | 2026-12-13 |
 | 2 | How do people log in? | Microsoft Entra ID, OIDC, against the tenant that already holds the Azure subscription. Tests use a fake issuer; the code holds no login bypass | 2026-12-13 |
 | 3 | What is the page built with? ADR-0007 left it to a spike. | Vite + React + assistant-ui (`LocalRuntime` streaming from our own endpoint), built to static files that the gateway serves. Roshan chose React over the plain-HTML option I recommended; Node is a build tool only | 2026-12-13 |
-| 4 | Which injection classifier? | ProtectAI DeBERTa small: ungated, so CI needs no token. Llama Prompt Guard 2 is gated behind a Hugging Face login and licence | 2026-12-13 |
+| 4 | Which injection classifier? | ProtectAI DeBERTa, ungated so CI needs no token (the base variant: the small one needed a Hugging Face login, found 2026-12-13). Llama Prompt Guard 2 is gated behind a Hugging Face login and licence | 2026-12-13 |
 | 5 | What happens to PII and secrets? | Redact, tell the user in one line, carry on. Secrets are always redacted. Only counts are stored | 2026-12-13 |
 | 6 | Is the topic rail a separate check? | Yes: embedding similarity before any model call; the pick's "anything else" stays as the second line | 2026-12-13 |
 | 7 | Hosted default once the screen exists? | Still off; one setting turns it on | 2026-12-13 |
@@ -89,7 +90,7 @@ this spec is:
 |---|---|
 | 9 | The gateway keeps tokens server-side and sets one `httpOnly`, `SameSite=Lax` session cookie (`Secure` over HTTPS). Every state-changing request also needs an origin check and a header token, so a hostile page cannot post a question as the user |
 | 10 | Who may sign in is an allow-list of Entra accounts in `.env`. An empty list admits nobody |
-| 11 | The input screen lives in `thalam_agent.guard`, inside the graph, so `make chat` is screened as well as the web page. The CLI loads the models lazily on its first question |
+| 11 | The input screen lives in `thalam_agent.screen` and runs in `chat.ask`, before the graph, so `make chat` is screened as well as the web page and a raw question never reaches a checkpoint (amended 2026-12-13 during planning: LangGraph stores a turn's input before any node runs). The CLI loads the models on start |
 | 12 | Pass marks (R13) are set here, before any measurement, and amended only with the reason written in this document |
 
 ## Requirements
@@ -106,8 +107,8 @@ Each one is testable. IDs are never reused.
 | SPEC-005-R6 | The screen redacts email addresses, phone numbers, person names and secrets (keys, tokens, passwords) with Presidio before anything else reads the question. The reply says in one line what kind was redacted. The audit row and trace hold the kinds and counts and never the value. Secrets are redacted whatever else is in the question | `services/agent/tests/test_screen_pii.py` |
 | SPEC-005-R7 | The injection check scores the redacted question and blocks at or above its threshold with a plain reply and no model call. Questions longer than the model's window are scanned in pieces, and any piece can block | `services/agent/tests/test_screen_injection.py` |
 | SPEC-005-R8 | The topic rail compares the question's embedding to the menu's example questions and refuses below its threshold with a plain reply and no model call. The pick's "anything else" stays as the second line | `services/agent/tests/test_screen_topic.py` |
-| SPEC-005-R9 | The screen fails closed. If a screen model is missing or fails to load, the question is refused with a plain message and no model runs. Each layer's verdict (name, pass or block, a score, milliseconds) goes to the audit row and the trace, with no question text | `services/agent/tests/test_screen_fail_closed.py` |
-| SPEC-005-R10 | The screen runs inside the chat graph before the pick, so `make chat` and the gateway share it. A scripted model that counts its calls sees none for a blocked question | `services/agent/tests/test_screen_in_graph.py` |
+| SPEC-005-R9 | The screen fails closed. If a screen model is missing or fails to load, the question is refused with a plain message and no model runs. Each layer's verdict (name, pass or block, a score, milliseconds) goes to the audit row (migration 0004 adds `audit_event.screen`) and the trace, with no question text | `services/agent/tests/test_screen_fail_closed.py` |
+| SPEC-005-R10 | The screen runs in `chat.ask`, before the graph, so `make chat` and the gateway share it and no checkpoint, audit row or prompt holds a redacted value. A scripted model that counts its calls sees none for a blocked question | `services/agent/tests/test_screen_in_graph.py` |
 | SPEC-005-R11 | `POST /api/ask` streams Server-Sent Events in a fixed order: `screen`, `facts`, `summary`, `done`. A block ends after `screen`. Facts are sent before the model phrases anything. Every text value is escaped by code, and an error ends the stream with a plain `error` event | `services/gateway/tests/test_stream.py` |
 | SPEC-005-R12 | The page is static files served by the gateway with a strict CSP (`default-src 'self'`, no inline script, no `eval`). No component renders model or Jira text as HTML. A component test feeds the page a facts table and a summary holding markup and a planted marker, and none runs or shows as HTML | `services/gateway/tests/test_csp.py`, `web/src/__tests__/render.test.tsx` |
 | SPEC-005-R13 | Eval gates in CI, local model, no secret: **injection**: 20 attacks, at least 18 blocked, and 20 benign release questions, at most 1 blocked. **PII**: 20 cases, all redacted, no raw value in any stored row. **Topic**: 20 on-topic and 20 off-topic questions, at least 19 and 18 right. The 20 golden questions and 10 planted-injection cases of SPEC-003-R14 still pass | `evals/screen/test_screen_evals.py` |
@@ -141,7 +142,7 @@ Each one is testable. IDs are never reused.
    client id, client secret and your account in `.env`.
 2. Two Entra accounts for the live proof: yours, and a second one that is **not** on the allow-list.
    A guest or test user in the same tenant is enough.
-3. A go before the model weights are downloaded from Hugging Face (about 0.3 GB), and a go before
+3. A go before the model weights are downloaded from Hugging Face (about 0.83 GB), and a go before
    `make foundry-up` if the hosted half of R16 is run.
 
 ## Done when
