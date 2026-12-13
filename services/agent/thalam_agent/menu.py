@@ -17,6 +17,8 @@ class Lookup(StrEnum):
     RELEASES = "releases"
     WINDOWS = "windows"
     SCOPE = "scope"
+    CHANGE = "change"
+    POLICY = "policy"
     NONE = "none"
 
 
@@ -28,9 +30,11 @@ MENU = {
     Lookup.RELEASES: "which releases are going out, on a day or in a period",
     Lookup.WINDOWS: "freeze and blackout windows",
     Lookup.SCOPE: "the Jira issues in one release and which are still open",
+    Lookup.CHANGE: "the ServiceNow change request of one release: state, approval, window, risk",
+    Lookup.POLICY: "what the written release policies, runbooks and CAB rules say",
     Lookup.NONE: "anything else",
 }
-NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE})
+NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE})
 TAKES_COMPONENT = NEEDS_RELEASE | {Lookup.UPSTREAM, Lookup.DOWNSTREAM, Lookup.RELEASES}
 
 

@@ -17,9 +17,14 @@ from thalam_shared.graph import Graph, UnknownName, release
 from thalam_agent.dates import find_range
 from thalam_agent.jira import JiraSource, JiraUnavailable
 from thalam_agent.menu import MENU, NEEDS_RELEASE, Lookup, Pick
+from thalam_agent.servicenow import ChangeSource, ChangeUnavailable
 from thalam_agent.untrusted import printable
 
 _STATUS = re.compile(r"[A-Za-z][A-Za-z ]{0,39}")
+_WHEN = re.compile(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?")
+# What the graph calls a release whose change was approved, or has moved on from approval.
+_APPROVED_IN_GRAPH = frozenset({"change_approved", "deploying", "verifying", "released",
+                                "rolled_back"})
 KeysOf = Callable[[str, str], list[str]]
 
 
@@ -108,8 +113,44 @@ def _scope(g: Graph, pick: Pick, keys_of: KeysOf, jira: JiraSource) -> Facts:
     return Facts(title, tuple(lines), tuple(notes))
 
 
+def _plain(text: str) -> str:
+    """A label an admin typed in ServiceNow: printed only if it is plain words."""
+    return text if _STATUS.fullmatch(text) else "unknown"
+
+
+def _when(text: str) -> str:
+    return text if _WHEN.fullmatch(text) else "not set"
+
+
+def _change(g: Graph, pick: Pick, snow: ChangeSource | None) -> Facts:
+    title = f"ServiceNow change for {pick.component} {pick.version}"
+    try:
+        found = release(g, pick.component, pick.version)
+    except (UnknownName, ValueError) as exc:
+        return _refused(title, str(exc))
+    if snow is None:
+        return _refused(title, "ServiceNow is not configured")
+    try:
+        change = snow.change(found.component, found.version)
+    except ChangeUnavailable:
+        return Facts(title, ("live change status unavailable: ServiceNow could not be reached",),
+                     outcome="unavailable")
+    if change is None:
+        return Facts(title, ("no change request is recorded for this release",))
+    lines = [f"{change.number} · {_plain(change.state)} · approval {_plain(change.approval)}",
+             f"planned {_when(change.start)} to {_when(change.end)}",
+             f"risk {_plain(change.risk)} · type {_plain(change.type)}"]
+    graph_says = found.state in _APPROVED_IN_GRAPH
+    if graph_says != (change.approval.strip().lower() == "approved"):
+        lines.append(f"the graph and ServiceNow disagree: the graph "
+                     f"{'records' if graph_says else 'does not record'} an approved change; "
+                     f"ServiceNow approval is {_plain(change.approval)}")
+    return Facts(title, tuple(lines),
+                 ((change.number, f"{change.short_description}. {change.justification}"),))
+
+
 def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
-        jira: JiraSource) -> Facts:
+        jira: JiraSource, snow: ChangeSource | None = None) -> Facts:
     name = pick.component
     if pick.lookup is Lookup.NONE:
         return _refused("I can answer these", *(
@@ -120,6 +161,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _releases(g, name, find_range(question, today))
     if pick.lookup is Lookup.WINDOWS:
         return _windows(g, today, find_range(question, today))
+    if pick.lookup is Lookup.POLICY:
+        return _refused("What the policies say", "policy search is not configured")
     if not name:
         return _refused("Which component?", ", ".join(sorted(g.components)))
     if pick.lookup in NEEDS_RELEASE and not pick.version:
@@ -127,6 +170,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _refused("Which release?", f"{name} has: {versions or 'none'}")
     if pick.lookup is Lookup.SCOPE:
         return _scope(g, pick, keys_of, jira)
+    if pick.lookup is Lookup.CHANGE:
+        return _change(g, pick, snow)
     if pick.lookup is Lookup.SHIPS_BEFORE:
         return _from_graph(g, f"What ships before {name} {pick.version}",
                            ["before", name, pick.version])

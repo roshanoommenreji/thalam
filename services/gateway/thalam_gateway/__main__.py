@@ -17,6 +17,7 @@ from thalam_agent.jira import LiveJira
 from thalam_agent.model import ModelUnavailable, OllamaModel
 from thalam_agent.screen import ClosedScreen
 from thalam_agent.screen.load import load_screen
+from thalam_agent.sources import servicenow_from
 from thalam_shared.env import MissingSetting, setting
 
 from thalam_gateway.app import create_app
@@ -48,7 +49,7 @@ def main() -> int:
         sessions = Sessions(settings.session_minutes)
         with store.checkpointer() as saver, httpx.Client(timeout=10) as http:
             deps = Deps(phrase_model, store.read_graph, store.release_keys, jira, date.today(),
-                        pick_model=pick_model)
+                        pick_model=pick_model, snow=servicenow_from(setting))
             run = make_run_turn(build(deps, saver), screen, store.write_audit, local.name, Lock())
             app = create_app(settings, Oidc(settings, http, sessions), sessions, run, WEB_DIR)
             if not WEB_DIR.is_dir():

@@ -101,3 +101,15 @@ def test_no_jira_text_reaches_the_pick_step_across_turns() -> None:
     second_pick_system, second_pick_user = model.calls[2]
     assert "PLANTED-TEXT" in model.calls[1][1]  # it reached the phrase step
     assert "PLANTED-TEXT" not in second_pick_system + second_pick_user
+
+
+def test_change_is_picked_with_its_release_like_scope() -> None:  # covers: SPEC-006-R1
+    model = FakeModel([reply("change", "cart-api", "2.3")])
+    got = pick(model, "is the change approved for cart-api 2.3?", [], ["cart-api"])
+    assert (got.lookup.value, got.component, got.version) == ("change", "cart-api", "2.3.0")
+
+
+def test_policy_takes_no_component() -> None:  # covers: SPEC-006-R1
+    model = FakeModel([reply("policy", "cart-api", "2.3")])
+    got = pick(model, "what does the freeze policy say?", [], ["cart-api"])
+    assert (got.lookup.value, got.component, got.version) == ("policy", "", "")
