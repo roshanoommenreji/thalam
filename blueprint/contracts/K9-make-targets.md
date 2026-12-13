@@ -1,7 +1,7 @@
 # K9: make targets (the developer command line)
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); four targets added by ACR-004
-> (ARCH-2.1), 27 in all (`screen-models` and `web` joined with SPEC-005). Provider: C07 `ci-and-rules` (the `Makefile`), which calls scripts owned
+> (ARCH-2.1), 29 in all (`screen-models`, `web`, `web-build` and `web-test` joined with SPEC-005). Provider: C07 `ci-and-rules` (the `Makefile`), which calls scripts owned
 > by C02, C04, C05, C06 and the chat agent. This is the pilot's only CLI today: CI calls
 > `make lint`, and Lab 00 and the plans tell Roshan to type the rest. Confidence: high (read from
 > the Makefile; no target was run). `SHELL := /bin/bash`; the default goal is `help`.
@@ -25,6 +25,8 @@
 | `evals` | `uv run pytest evals/chat -ra`: the real model against 20 golden questions and 10 injection cases (SPEC-003-R14). About 12 to 22 minutes on a CPU. Reads the fixture company from files, so no Postgres and no Jira: only Ollama. Also reports 14 unseen questions (never marked). A missing model fails when `THALAM_REQUIRE_MODEL=1` and skips otherwise. `THALAM_EVAL_HOSTED=1` (environment only, never in CI, spends money, needs `make foundry-up`) sends the pick to Claude instead (SPEC-004-R13) | `sync`, Ollama with `granite4:3b` | no (the two `LLM_LOCAL_*` names, if set in the environment; with `THALAM_EVAL_HOSTED=1`, the Foundry names too) |
 | `screen-models` | `scripts/ops/fetch_screen_models.py`: downloads the input screen's two models at the commits pinned in `services/agent/thalam_agent/screen/models.json` into `SCREEN_MODEL_DIR` (default `.models/screen`, git-ignored), weights and tokenizer only. Needs the network once and no token; the agent loads them from disk afterwards and never downloads (SPEC-005-R9) | `sync` | no |
 | `web` | `python -m thalam_gateway`: serves the chat page and `/api/ask` on `127.0.0.1:8000` only, loading the input screen once before it listens. Needs `.env` (Entra, allow-list) and `make db-up` (SPEC-005) | `sync` | no |
+| `web-build` | `cd web && npm ci && npm run build`: installs the chat page from `web/package-lock.json` and builds static files to `web/dist` (git-ignored). Needs Node 22 or later; Node is a build tool only (SPEC-005-R15) | none | no |
+| `web-test` | `cd web && npm test`: the page's escaping and stream-reader tests (SPEC-005-R12) | none | no |
 | `jira-csv` | `scripts/dev/jira_csv.py`: writes `build/jira-import.csv` (git-ignored) from `evals/company/jira/search.json` and `evals/chat/jira_descriptions.yaml`: 14 issues, their keys, one fix version, statuses mapped to Jira's default workflow, and one planted instruction on CHK-215. Roshan imports it by hand (Lab 02) | | no |
 | `jira-check` | `scripts/dev/jira_check.py`: compares the sandbox with that file (status, summary, description) using the read token, GET only. Exit codes: 0 matches; 1 differences or Jira unreachable; 2 a setting is missing | `.env` | in Python |
 | `guardrails-plan` | `tf.py plan`: changes nothing | az login, `.env` | in Python |

@@ -70,6 +70,14 @@ chat: ## Chat with the read-only agent, e.g. make chat Q="what is going out next
 screen-models: ## Download the input screen's two models at their pinned revisions (SPEC-005-R9)
 	uv run python scripts/ops/fetch_screen_models.py
 
+.PHONY: web-build
+web-build: ## Install the chat page from its lock file and build it to web/dist (SPEC-005-R15)
+	cd web && npm ci && npm run build
+
+.PHONY: web-test
+web-test: ## Run the chat page's tests (SPEC-005-R12)
+	cd web && npm test
+
 .PHONY: web
 web: ## Serve the web chat on 127.0.0.1:8000 after `make web-build` (SPEC-005)
 	uv run python -m thalam_gateway
