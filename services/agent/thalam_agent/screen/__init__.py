@@ -86,6 +86,10 @@ class ClosedScreen:
     def __init__(self, reason: str) -> None:
         self._reason = reason  # an exception class name, never a path
 
+    @property
+    def reason(self) -> str:
+        return self._reason
+
     def check(self, question: str) -> Screened:
         return _refused(f"error:{self._reason}")
 

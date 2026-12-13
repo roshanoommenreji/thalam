@@ -27,7 +27,7 @@ from thalam_agent.jira import FileJira
 from thalam_agent.model import Model, ModelUnavailable, OllamaModel, Usage
 from thalam_agent.pick import pick
 from thalam_agent.screen import Checker, ClosedScreen
-from thalam_agent.screen.load import load_screen
+from thalam_agent.screen.load import load_screen_once
 from thalam_collector.company import read_company, to_graph
 from thalam_shared.env import setting
 
@@ -96,9 +96,10 @@ def picker(model: OllamaModel) -> Model:
 @pytest.fixture(scope="session")
 def screen() -> Checker:
     """The real input screen: a golden question it refuses is a defect in the screen (R13)."""
-    got = load_screen(setting, lambda: sorted(GRAPH.components))
+    got = load_screen_once(setting, lambda: sorted(GRAPH.components))
     if isinstance(got, ClosedScreen):
-        pytest.fail("the screen did not load: run `make screen-models` first", pytrace=False)
+        pytest.fail(f"the screen did not load ({got.reason}): run `make screen-models` first",
+                    pytrace=False)
     return got
 
 

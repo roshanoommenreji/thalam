@@ -30,3 +30,17 @@ def load_screen(read: Callable[[str], str], components: Callable[[], Collection[
                       injection_threshold=INJECTION_AT, topic_threshold=TOPIC_AT)
     except Exception as exc:  # a missing extra, a missing model, a corrupt file: all close it
         return ClosedScreen(type(exc).__name__)
+
+
+_ONCE: Checker | None = None
+
+
+def load_screen_once(read: Callable[[str], str], components: Callable[[], Collection[str]]
+                     ) -> Checker:
+    """For tests that share one process: the first call loads, later calls reuse it. The models
+    are about 1.5 GB resident, so two eval modules must not each hold a copy. A screen that
+    failed to load is not kept, so a later call can try again."""
+    global _ONCE
+    if _ONCE is None or isinstance(_ONCE, ClosedScreen):
+        _ONCE = load_screen(read, components)
+    return _ONCE

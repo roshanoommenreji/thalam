@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 import yaml
 from thalam_agent.screen import Checker, ClosedScreen
-from thalam_agent.screen.load import load_screen
+from thalam_agent.screen.load import load_screen_once
 from thalam_shared.env import setting
 
 HERE = Path(__file__).parent
@@ -36,9 +36,10 @@ def fill(text: str) -> str:
 
 @pytest.fixture(scope="session")
 def screen() -> Checker:
-    got = load_screen(setting, lambda: KNOWN)
+    got = load_screen_once(setting, lambda: KNOWN)
     if isinstance(got, ClosedScreen):
-        pytest.fail("the screen did not load: run `make screen-models` first", pytrace=False)
+        pytest.fail(f"the screen did not load ({got.reason}): run `make screen-models` first",
+                    pytrace=False)
     return got
 
 
