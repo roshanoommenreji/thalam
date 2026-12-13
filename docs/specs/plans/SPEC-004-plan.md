@@ -10,6 +10,26 @@
 
 **Spec:** [SPEC-004](../SPEC-004-phase-2-hosted-pick-and-tracing.md).
 
+## As built (2026-12-13)
+
+The code blocks below are the plan as approved on 2026-12-12 and are kept as written. Where `main`
+differs, the code wins. The places:
+
+- **Tasks 5 to 7 (#65) went as one PR,** and Task 8 as the last, because Roshan asked for fewer
+  push-and-merge cycles after Task 4.
+- **`HostedUnavailable` is a `ModelUnavailable`** (Task 5), so that `Recorded` writes a `failed` row
+  with the tokens and cost of a reply that was billed but unusable. The router still catches it by
+  name.
+- **The Langfuse read in Task 8 step 3 uses `/api/public/v2/observations`,** grouped by trace. The
+  `/api/public/traces` endpoint the plan named was removed from Langfuse Cloud on 2026-11-16
+  (`scripts/dev/langfuse_trace.py`).
+- **The hosted eval switch waits out a 429** (`Waiting` in `evals/chat/test_chat_evals.py`) instead
+  of falling back, and the 14 unseen questions are a new set, `evals/chat/unseen.yaml`.
+- **A hosted pick is about 1,040 tokens in, not 330** (the plan's estimate): see the spec's Measured
+  and ADR-0017.
+- **The proof ran in one process** for its timing, because on that day `import anthropic` took
+  about 60 seconds.
+
 ## How every task ends
 
 - One branch per task, `feat/THL-3-<slug>`, one PR, squash merge after CI is green and on Roshan's go.

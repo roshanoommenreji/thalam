@@ -1,6 +1,6 @@
 # SPEC-004 — Phase 2, slice 2: a hosted pick, a cost cap in code, and traces
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 2 · THL-3 (the Phase 2 epic); one story per plan task
 - **Approved by / date:** Roshan, 2026-12-12, including the proposals for questions 4–8
 
@@ -144,5 +144,30 @@ after SPEC-005.
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Filled in on 2026-12-13, when Lab 03's evidence closed this slice. Phase 2 itself stays open for
+SPEC-005.
+
+- **Hours:** not measured. Calendar span 2026-12-12 (approved) to 2026-12-13 (Built), in eight plan
+  tasks over PRs #61 to #65 and one last PR for the live proof and the documents. After Roshan asked
+  on 2026-12-12 for fewer push-and-merge cycles, Tasks 5 to 7 went as one PR and Task 8 as the last.
+- **Pages reviewed:** not measured.
+- **Defects after merge:** none found. CI was green on every PR before it merged. Before merge the
+  tests and `make lint` caught four things in the code (a hosted failure that was not recorded as a
+  failed row, an over-long docstring, a SQLAlchemy type that mypy refused, and a test helper
+  imported across test files), all fixed in the same task.
+- **Tokens used:** not measured.
+- **Numbers:** hosted pick 20 of 20 golden, 10 of 10 injection, 14 of 14 on fourteen new unseen
+  questions; the facts in 2.5 to 3.0 s once the process is warm (the pick itself 0.8 to 5.1 s),
+  against a 20 s target, **met warm and not met cold** (78 s on a loaded laptop, 60 s of it the
+  SDK's import). One hosted pick is about 1,040 tokens in and 85 out, about $0.00015. The proof's
+  whole hosted spend was about $0.01 (₹1), against the model's ₹1,000 budget.
+- **Did the spec catch anything the old way would have missed?** Yes, four things, and one it got
+  wrong. The "Not verified yet" thinking found the Foundry client's SDK (`httpx2`) and the forced
+  tool call before any code was written, and splitting the build so tracing and the cost record
+  came before any spend meant the proof could read its own bill. The live proof then found what
+  no test could: a hosted pick costs three times the tokens the spec assumed (the forced tool's
+  schema), so one pick fills the deployment's minute; the SDK's import makes a cold first question
+  slow; Langfuse Cloud had removed the endpoint the plan used to read a trace back (replaced by
+  v2 observations); and a deleted deployment keeps answering for several minutes. The nightly
+  brake also deleted the deployment in the middle of the proof, which showed the fallback working
+  in earnest.

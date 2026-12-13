@@ -4,7 +4,7 @@
 |---|---|
 | Kind | minor (additive), with one security-relevant part (K2) |
 | Version | ARCH-2.1 → ARCH-2.2 |
-| Affects | K1, K2, K3, `blueprint/BASELINE.lock` |
+| Affects | K1, K2, K3, K9, `blueprint/BASELINE.lock` |
 | Impact | Adds one table and widens `thalam_agent` by two grants on it. No existing table, role or command changes behaviour |
 | Status | approved (Roshan approved SPEC-004 on 2026-12-12); applied to the contracts and the lock on 2026-12-13, in SPEC-004's last task |
 

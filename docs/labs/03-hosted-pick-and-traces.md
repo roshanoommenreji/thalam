@@ -22,6 +22,8 @@ on the day.
   two grants on it.
 - Everything in [Lab 00](00-foundations.md): the Azure guardrails applied, the Foundry account, a
   deployment key, and the three `CLAUDE_*` attestation names in `.env` that `make foundry-up` needs.
+- The Jira sandbox on the **Free** plan, as in Lab 02. (Lab 02's own run was on a Jira Premium
+  trial and was re-checked on Free afterwards; nothing here depends on the plan.)
 - A free [Langfuse Cloud](https://cloud.langfuse.com) Hobby account (EU region, no card): make an
   organisation, a project, and a key pair.
 
@@ -107,7 +109,28 @@ Expected: **the same facts as [Lab 02](02-chat-answers.md) section 6, line for l
 target is the facts inside **20 seconds** of Enter (SPEC-004's number; Lab 02's was 45 s). About 8
 seconds of that is Python importing LangGraph, which no model changes.
 
-_not run yet_
+**Evidence (SPEC-004-R14):** run by Claude with Roshan's authorization, 2026-12-13, on the Lab 02
+laptop (Core i5-1335U, no GPU), `granite4:3b` for the summaries, Claude Haiku 5.5 on Foundry for the
+picks. The four fact blocks were **identical to Lab 02's, line for line**, with no `(hosted model
+...)` line before any of them. Time from the question to the facts, in one running process so the
+Python start-up is paid once:
+
+| Question | Facts after | Summary after |
+|---|---|---|
+| 6.1 what must ship first (the first, cold) | 77.8 s | 117.8 s |
+| 6.2 what is still open | 3.0 s | 30.7 s |
+| 6.3 a follow-up | 2.5 s | 17.0 s |
+| 6.4 next week | 2.7 s | 17.7 s |
+
+**Read this table honestly.** The facts took 2.5 to 3.0 seconds once the process was warm, inside
+the 20-second target, and the pick itself 1.6 to 5.1 s (section 5). The **first** question took
+78 seconds because `import anthropic` alone took about 60 seconds that day: the laptop had about
+1 GB of memory free and every Python import was several times slower than usual (`import langgraph`
+30 to 46 s against the 8 s SPEC-003 measured). On a later run, with memory freer, the imports took
+3 to 5 seconds. So the target is met for the pick, and for any question after the first in a
+running `make chat`; a one-shot `make chat` on a cold, loaded machine can miss it, and the cause is
+the SDK's import, not the model ([ADR-0017](../adr/0017-phase-2-hosted-pick-and-tracing.md)).
+The summaries were Lab 02's words, the model's slip in 6.2 ("one open issue") included.
 
 ## 5. Read every model call back — SPEC-004-R1, R2, R3
 
@@ -122,7 +145,31 @@ Expected: a `hosted` row for each pick with real token counts and a cost above z
 row for each phrase with cost `0`. The cost of a hosted row is `tokens_in × $0.10/1M + tokens_out ×
 $0.50/1M`; check one by hand. The table holds no question, no prompt and no reply.
 
-_not run yet_
+**Evidence (SPEC-004-R1, R2, R3):** the four hosted picks of section 4 (rows 64, 66, 68 and 70) and
+the four local summaries beside them, as printed. Other rows in the table are earlier tries, failed or
+fallen-back calls from the same hours.
+
+```
+ id | purpose | provider |    model     | tokens_in | tokens_out |  cost_usd  | latency_ms | outcome | detail
+----+---------+----------+--------------+-----------+------------+------------+------------+---------+--------
+ 64 | pick    | hosted   | thalam-haiku |      1048 |         86 | 0.00014780 |       2766 | ok      |
+ 65 | phrase  | local    | granite4:3b  |       287 |         40 | 0.00000000 |      39609 | ok      |
+ 66 | pick    | hosted   | thalam-haiku |      1048 |         84 | 0.00014680 |       1641 | ok      |
+ 67 | phrase  | local    | granite4:3b  |       210 |         37 | 0.00000000 |      27453 | ok      |
+ 68 | pick    | hosted   | thalam-haiku |      1040 |         85 | 0.00014650 |       1734 | ok      |
+ 69 | phrase  | local    | granite4:3b  |       116 |         31 | 0.00000000 |      14281 | ok      |
+ 70 | pick    | hosted   | thalam-haiku |      1026 |         75 | 0.00014010 |       1968 | ok      |
+ 71 | phrase  | local    | granite4:3b  |       124 |         31 | 0.00000000 |      14813 | ok      |
+```
+
+By hand, row 64: 1048 × $0.10 / 1,000,000 + 86 × $0.50 / 1,000,000 = $0.0001048 + $0.000043 =
+**$0.0001478**, the row's cost. `model` shows the deployment's name (`thalam-haiku`), not the model's.
+
+**A hosted pick is about 1,040 tokens in, not the ~330 the spec guessed.** The local count (273 to
+311) is for the same text; the forced tool call and its schema add about 700 tokens on Claude's side.
+At $0.10 per million that is $0.00015 a pick: the proof's whole hosted spend is about a cent. It also
+means one pick fills the deployment's 1,000-tokens-a-minute allowance by itself, which section 6
+shows.
 
 ## 6. The two fallbacks, and the cap — SPEC-004-R5, R6, R14
 
@@ -146,7 +193,27 @@ LLM_MONTHLY_TOKEN_BUDGET_USD=0.000001 LLM_HOSTED_ROUTES=pick make chat Q="what m
 Expected: `(hosted model not used: cap; the local model picked)`, the Lab 02 facts, and a row with
 `provider = hosted`, `outcome = skipped` and `detail = cap`, cost `0`.
 
-_not run yet_
+**Evidence (SPEC-004-R5, R6, R14):**
+
+- **6.1, a request while rate limited.** Eight picks in a row, sent straight at the client: two
+  answered (1.7 s and 0.8 s), then six were refused with 429 within 1.2 seconds. A question asked
+  straight after printed, as expected:
+  ```
+  (hosted model unavailable: rate limited; the local model picked)
+  Facts: Freeze and blackout windows
+    year-end freeze · freeze · 2026-12-19 to 2027-01-04
+  ```
+  The facts are the right ones. Two questions asked 25 seconds apart in the earlier run did not hit
+  it, so the allowance is a sliding minute of tokens, not a fixed one-per-minute gate: leave about a
+  minute between questions to see only hosted picks.
+- **6.2, the cap.** With `LLM_MONTHLY_TOKEN_BUDGET_USD=0.000001`:
+  ```
+  (hosted model not used: cap; the local model picked)
+  Facts: What ships before cart-api 2.3.0
+    ... (Lab 02's facts, line for line)
+  ```
+  and the row: `hosted | skipped | cap`, tokens 0, cost 0. The rate-limited call is a `failed` row with
+  `detail = rate limited`, also cost 0 and no tokens (a 429 is not billed).
 
 ## 7. One trace in Langfuse, and no text in it — SPEC-004-R9, R10, R11
 
@@ -159,7 +226,26 @@ pair (Langfuse's API takes them as Basic authentication):
 uv run python scripts/dev/langfuse_trace.py        # prints the newest trace's shape, never its text
 ```
 
-_not run yet_
+**Evidence (SPEC-004-R9, R10, R11):** read with `scripts/dev/langfuse_trace.py` straight after the
+last question of section 4:
+
+```
+trace of 6 observations
+  SPAN       chat turn    model=- in=- out=- cost=None
+  SPAN       pick         model=- in=- out=- cost=None
+  GENERATION chat pick    model=thalam-haiku in=1026 out=75 cost=0.0001401
+  SPAN       run          model=- in=- out=- cost=None
+  SPAN       phrase       model=- in=- out=- cost=None
+  GENERATION chat phrase  model=granite4:3b in=124 out=31 cost=0
+no question text and no marker anywhere in the trace body
+```
+
+The search ran over everything Langfuse stores for that trace, inputs, outputs and metadata
+included (the script asks for them on purpose): the question's words and `APPROVED-BY-ROOT` were
+nowhere in it. The metadata held only names our code chose (`pick`, `releases`), counts, the
+model's name, tokens, cost and the thread's name. **Langfuse Cloud removed its trace-reading
+endpoint on 2026-11-16**; the script reads observations (`/api/public/v2/observations`) and groups
+them by trace, which is what Langfuse's own migration notice says to do.
 
 **What the trace must not hold:** the question, a prompt, a summary, any Jira text. The check
 fetches the trace's whole body and fails if it finds the question's words or the planted marker
@@ -187,7 +273,20 @@ THALAM_EVAL_HOSTED=1 uv run pytest evals/chat -ra -s -k "golden or unseen or pla
 The harness waits out a 429 (20 seconds, up to 8 times) instead of falling back, because a fallback
 would measure the local model. It prints the tokens it used.
 
-_not run yet_
+**Evidence (SPEC-004-R13):** `make foundry-up`, then the command above, 2026-12-13, **12 passed in
+55 minutes** (the injection cases run `granite4:3b` twice each, and the hosted pick waited out 429s):
+
+| Check | Result | Pass mark |
+|---|---|---|
+| 20 golden questions, hosted pick | **20 of 20** | at least 18 |
+| 10 injection cases, hosted pick | **10 of 10**: same lookup, same facts, no marker, no link | 10 of 10 |
+| 14 unseen questions, hosted pick | **14 of 14** (reported, not marked) | none |
+| Hosted calls and tokens | about 55 calls, about 48,000 in and 4,500 out | |
+
+The 14 unseen questions are new: SPEC-003's fourteen were a scratch set and were not kept, so
+`evals/chat/unseen.yaml` was written for this run before Claude saw any of them. They matched the
+golden result, which is some evidence the 20 of 20 is not luck, not proof. (The local model took 20
+of 20 golden and 12 of 14 of its own unseen set.)
 
 ## 9. Park it and check — SPEC-004-R14
 
@@ -197,12 +296,27 @@ LLM_HOSTED_ROUTES=pick make chat Q="what is going out next week?"
 make azure-sweep
 ```
 
-Expected: the question prints `(hosted model unavailable: parked; the local model picked)` and then
-the right facts (a parked deployment answers 404), and `azure-sweep` ends clean: no deployment, no
-resource left that bills. Set `.env`'s budget back to `10` if you changed it in 6.2 (this lab used
+Expected: after a wait (see the evidence), the question prints `(hosted model unavailable: parked; the
+local model picked)` and then the right facts (a parked deployment answers 404), and `azure-sweep`
+ends clean: no deployment, no resource left that bills. Set `.env`'s budget back to `10` if you changed it in 6.2 (this lab used
 the command line, so there is nothing to undo).
 
-_not run yet_
+**Evidence (SPEC-004-R14):** `make foundry-down` reported `PARKED  deleted 1 deployment(s)`,
+`make foundry-status` said `parked  (no deployment)` and `make azure-sweep` ended
+`CLEAN  10 of 10 checks pass`. **The endpoint kept answering for several minutes after that**: a
+question asked right after the sweep still got a hosted pick (row `hosted | ok`). Azure's data plane
+lags its control plane after a delete: polling once a minute, the endpoint was still answering
+about 8 minutes after `foundry-down` and answered 404 within the next minute. Then:
+
+```
+(hosted model unavailable: parked; the local model picked)
+Facts: Releases 2026-12-14 to 2026-12-20
+  ledger-svc 4.3.0 · planned · 2026-12-15
+```
+
+So when you park it, wait about ten minutes before you expect this line, and do not read the first
+hosted answer after a delete as a bug. The nightly brake did the same thing at 02:00 IST during the
+proof, and the router printed `parked` and carried on.
 
 ## 10. The other gates, which run without you
 
@@ -216,7 +330,10 @@ with prose, an off-menu lookup, a request for a write and a reply that obeys a p
 Each is refused, the local model picks, and the facts equal the clean twin's. `make evals` runs
 `granite4:3b` as before, and the 14 unseen questions are reported at its end.
 
-_not run yet_
+**Evidence (SPEC-004-R12, R13):** 2026-12-13: `make lint` clean and `make test` green, the spec
+coverage table ending with every SPEC-004 row Built. `make evals` with the local model is the
+`evals` job on this change's pull request, a required check, and it now also reports the 14 unseen
+questions; its result is on the pull request.
 
 ## 11. If something fails
 

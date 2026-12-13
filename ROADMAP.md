@@ -85,7 +85,8 @@ Built in three slices (2026-12-11): [SPEC-003](docs/specs/SPEC-003-phase-2-chat-
 a command-line agent that answers safely on a local model (**built 2026-12-12**, its shape is
 [ADR-0016](docs/adr/0016-phase-2-chat-agent-shape.md), its proof [Lab 02](docs/labs/02-chat-answers.md));
 [SPEC-004](docs/specs/SPEC-004-phase-2-hosted-pick-and-tracing.md), a hosted pick, the router with its cap and
-tracing (approved 2026-12-12); SPEC-005, web chat, ServiceNow read and Foundry IQ.
+tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hosted-pick-and-tracing.md), its proof
+[Lab 03](docs/labs/03-hosted-pick-and-traces.md)); SPEC-005, web chat, ServiceNow read and Foundry IQ.
 
 - [x] LangGraph chat graph with read-only lookups (graph queries, calendar windows, Jira read),
       Postgres checkpointer, per-user threads. Pick, run, phrase; facts print first (THL-3, SPEC-003)
@@ -95,21 +96,26 @@ tracing (approved 2026-12-12); SPEC-005, web chat, ServiceNow read and Foundry I
       summary checked against the facts, a separate database role (SPEC-003)
 - [ ] Guardrails v1, the rest: real identity (today the user is the operating-system login) and the
       input screen (SPEC-005)
-- [ ] Model router ([ADR-0006](docs/adr/0006-model-provider-and-routing.md)): Ollama locally, Claude
+- [x] Model router ([ADR-0006](docs/adr/0006-model-provider-and-routing.md)): Ollama locally, Claude
       on Microsoft Foundry hosted, model IDs priced on the day, Haiku first, the $10 (about ₹950) monthly cap in code.
+      Only the pick may go hosted, off by default (SPEC-004, ADR-0017).
       The automated brake already exists from Phase 0 (ADR-0014); raising capacity above the
       cap of 3 redoes ADR-0014's arithmetic first
 - [ ] Foundry IQ knowledge base (Free or Serverless tier only) for release policies, runbooks, CAB
       rules and freeze calendars; Postgres stays the record for the release graph (ADR-0012)
-- [ ] Tracing to Langfuse; token cost per conversation recorded
+- [x] Tracing to Langfuse; token cost per conversation recorded (SPEC-004: one trace per turn, metadata only;
+      a `model_call` row per model call)
 - [x] Eval harness: 20 golden release questions + 10 injection cases (Kaval ADR-0018, 0072),
       as a CI gate: the `evals` job, a required check on `main` (SPEC-003, ACR-004)
-- [ ] Compose gains Langfuse (moved from Phase 1, ADR-0015). Ollama is the copy installed on the
-      laptop, not a Compose service (SPEC-003 question 8, 2026-12-11)
+- [x] Langfuse is Cloud Hobby (EU), not a Compose service: self-hosting needs about 25 GiB across six
+      services (SPEC-004 question 2, ADR-0017). Ollama is the copy installed on the laptop, not a
+      Compose service either (SPEC-003 question 8, 2026-12-11)
 - [x] `audit_event` table (migration 0002; one append-only row per chat turn)
+- [x] `model_call` table (migration 0003; one append-only row per model call, no free text)
 
 **Exit gate:** evals pass; an injection planted in a Jira description changes nothing. Met for the
-command-line slice on 2026-12-12 (SPEC-003); Phase 2 closes after SPEC-005.
+command-line slice on 2026-12-12 (SPEC-003), and the hosted pick, the cap and the traces were proved live on
+2026-12-13 (SPEC-004); Phase 2 closes after SPEC-005.
 
 ## Phase 3 — Proposals, policy, approval, executor · `[ ]`
 
