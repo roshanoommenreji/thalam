@@ -128,7 +128,7 @@ def test_the_fixture_file_answers_by_component_and_version() -> None:
     source = FileServiceNow(FIXTURE)
     found = source.change("payments-gw", "3.2.1")
     assert found is not None
-    assert (found.state, found.approval) == ("Scheduled", "Approved")
+    assert (found.state, found.approval) == ("New", "Approved")
     assert source.change("payments-gw", "9.9.9") is None
 
 

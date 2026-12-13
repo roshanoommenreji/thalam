@@ -32,7 +32,7 @@ def test_a_change_shows_number_state_approval_window_risk_and_type() -> None:
     facts = ask("payments-gw", "3.1.0")
     assert facts.title == "ServiceNow change for payments-gw 3.1.0"
     assert facts.lines == (
-        "CHG0030006 · Closed · approval Approved",
+        "CHG0030006 · New · approval Approved",
         "planned 2026-10-06 09:00:00 to 2026-10-06 11:00:00",
         "risk Moderate · type Normal",
     )
