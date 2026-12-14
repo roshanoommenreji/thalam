@@ -24,6 +24,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     MetaData,
     Numeric,
     Text,
@@ -192,3 +193,85 @@ class ModelCall(Base):
     latency_ms: Mapped[int] = mapped_column()
     outcome: Mapped[str] = mapped_column(Text)  # ok | failed | skipped
     detail: Mapped[str] = mapped_column(Text)  # a short reason from our own vocabulary
+
+
+# The proposal chain (SPEC-007-R1). Every table is append-only: no role holds UPDATE or DELETE, so
+# a proposal's state is read from which later rows exist, never from a field that changes.
+COMPONENT_CHECK = "component ~ '^[a-z0-9-]{1,40}$'"
+VERSION_CHECK = "version ~ '^[0-9]{1,9}[.][0-9]{1,9}[.][0-9]{1,9}$'"
+
+
+class Proposal(Base):
+    """What the agent asks to have done. Built entirely in code from two validated fields."""
+
+    __tablename__ = "proposal"
+    __table_args__ = (
+        CheckConstraint("kind IN ('release_records')", name="kind"),
+        CheckConstraint(COMPONENT_CHECK, name="component"),
+        CheckConstraint(VERSION_CHECK, name="version"),
+        CheckConstraint("policy_class IN ('ask', 'never')", name="policy_class"),
+        CheckConstraint("status IN ('pending', 'refused')", name="status"),
+        # `never` is filed already refused and nothing else is: one rule, enforced twice
+        CheckConstraint("(policy_class = 'never') = (status = 'refused')", name="class_status"),
+        Index("ix_proposal_idempotency_key", "idempotency_key", "at"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    kind: Mapped[str] = mapped_column(Text)
+    component: Mapped[str] = mapped_column(Text)
+    version: Mapped[str] = mapped_column(Text)
+    idempotency_key: Mapped[str] = mapped_column(Text)  # <kind>:<component>@<version>
+    filed_by: Mapped[str] = mapped_column(Text)
+    thread: Mapped[str] = mapped_column(Text)
+    policy_class: Mapped[str] = mapped_column(Text)  # ask | never; there is no auto
+    reason: Mapped[str] = mapped_column(Text)  # the policy's word, from our own vocabulary
+    status: Mapped[str] = mapped_column(Text)  # pending | refused
+
+
+class Decision(Base):
+    """A person's yes or no. One per proposal: the unique key refuses a second."""
+
+    __tablename__ = "decision"
+    __table_args__ = (
+        CheckConstraint("verdict IN ('approve', 'deny')", name="verdict"),
+        CheckConstraint("char_length(reason) <= 200", name="reason"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposal.id"), unique=True)
+    verdict: Mapped[str] = mapped_column(Text)
+    decided_by: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)  # flattened and capped at 200 characters
+
+
+class Execution(Base):
+    """One step the executor took (or, in dry-run, would have taken)."""
+
+    __tablename__ = "execution"
+    __table_args__ = (
+        CheckConstraint("step IN ('jira.create_version', 'servicenow.create_change')",
+                        name="step"),
+        CheckConstraint("result IN ('done', 'already_done', 'would_do', 'failed')",
+                        name="result"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposal.id"))
+    step: Mapped[str] = mapped_column(Text)
+    result: Mapped[str] = mapped_column(Text)
+    detail: Mapped[str] = mapped_column(Text)  # a short word from our own vocabulary
+
+
+class Outcome(Base):
+    """A proposal's final result. One per proposal."""
+
+    __tablename__ = "outcome"
+    __table_args__ = (
+        CheckConstraint(
+            "result IN ('done', 'partial', 'failed', 'denied', 'expired', 'refused', 'dry_run')",
+            name="result"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposal.id"), unique=True)
+    result: Mapped[str] = mapped_column(Text)
