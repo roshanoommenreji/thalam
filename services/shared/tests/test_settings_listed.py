@@ -1,3 +1,4 @@
+# covers: SPEC-007-R14
 """K3: every setting the code reads is named in `.env.example`.
 
 K3's change rule says a new name is added to `.env.example` in the same change as the code that

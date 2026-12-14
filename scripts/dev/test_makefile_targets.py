@@ -1,3 +1,4 @@
+# covers: SPEC-007-R14
 """K9: the Makefile's targets are the developer command line, pinned as they are today.
 
 Nothing tested the Makefile, so a target could be renamed (CI calls `lint` and `uv sync --locked
