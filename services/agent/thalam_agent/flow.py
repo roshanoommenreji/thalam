@@ -20,6 +20,7 @@ from thalam_agent.menu import Pick
 from thalam_agent.model import Model
 from thalam_agent.phrase import phrase
 from thalam_agent.pick import Turn, pick
+from thalam_agent.proposals import ProposalSink
 from thalam_agent.servicenow import ChangeSource
 
 HISTORY = 5
@@ -27,6 +28,8 @@ HISTORY = 5
 
 class ChatState(TypedDict, total=False):
     question: str
+    user: str  # who asked and in which thread: only used to say who filed a proposal
+    thread: str
     history: list[Turn]
     pick: dict[str, str]
     facts: dict[str, Any]
@@ -44,6 +47,7 @@ class Deps:
     pick_model: Model | None = None  # the pick may use another model than the phrase step
     snow: ChangeSource | None = None  # None: ServiceNow is not configured (SPEC-006)
     kb: KnowledgeSource | None = None  # None: Foundry IQ is not configured (SPEC-006)
+    proposals: ProposalSink | None = None  # None: proposing is not configured (SPEC-007)
 
 
 def facts_from(data: dict[str, Any]) -> Facts:
@@ -63,7 +67,8 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
         wanted = state["pick"]
         with tracing.span("run") as current:
             facts = run(Pick.model_validate(state["pick"]), deps.read_graph(), state["question"],
-                        deps.today, deps.release_keys, deps.jira, deps.snow, deps.kb)
+                        deps.today, deps.release_keys, deps.jira, deps.snow, deps.kb,
+                        deps.proposals, (state.get("user", ""), state.get("thread", "")))
             current.set_attribute("thalam.lookup", wanted["lookup"])
             current.set_attribute("thalam.lines", len(facts.lines))
         # The history is kept here, not after wording: a model that goes down while wording

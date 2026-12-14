@@ -19,6 +19,16 @@ test: ## pytest, then the spec coverage table (SPEC-001-R8)
 	uv run pytest -q
 	uv run python scripts/dev/spec_coverage.py
 
+.PHONY: proposals
+proposals: ## List the open proposals (`ALL=1` for every recent one) (SPEC-007-R6)
+	uv run python scripts/dev/decide.py list $(if $(ALL),--all,)
+
+# Like `ask`, the values reach the recipe as environment variables, quoted, never parsed by the shell.
+.PHONY: decide
+decide: ## Decide a proposal: make decide ID=12 VERDICT=approve REASON="checked scope" (SPEC-007-R6)
+	@test -n "$$ID" -a -n "$$VERDICT" || { echo 'usage: make decide ID=12 VERDICT=approve|deny [REASON="..."]'; exit 2; }
+	@uv run python scripts/dev/decide.py decide "$$ID" "$$VERDICT" --reason "$$REASON"
+
 .PHONY: opa-install
 opa-install: ## Fetch the pinned OPA binary into .tools/, checksum-verified (SPEC-007-R4)
 	uv run python scripts/ops/opa_install.py

@@ -14,7 +14,8 @@
 --                and appends one decision. A person's terminal, never the agent's process.
 -- thalam_executor  `make executor`: the only role whose process holds write tokens to Jira and
 --                ServiceNow. Reads the chain, appends what it did (execution) and the result
---                (outcome). It cannot file a proposal or decide one.
+--                (outcome), and reads the graph to ask the policy again. It cannot file a
+--                proposal or decide one.
 --
 -- Plain SQL, run as the owner by scripts/ops/db_roles.py after every `make migrate` (a GRANT on
 -- ALL TABLES reaches only the tables that exist). Safe to repeat: passwords and grants are set
@@ -119,4 +120,7 @@ GRANT SELECT, INSERT ON proposal TO thalam_agent;
 GRANT SELECT ON proposal, outcome TO thalam_approver;
 GRANT SELECT, INSERT ON decision TO thalam_approver;
 GRANT SELECT ON proposal, decision TO thalam_executor;
+-- It re-asks the policy before every step, against the graph as it is then (SPEC-007-R5).
+GRANT SELECT ON component, dependency, release, release_need, release_event, release_item,
+  calendar_window TO thalam_executor;
 GRANT SELECT, INSERT ON execution, outcome TO thalam_executor;

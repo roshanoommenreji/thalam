@@ -90,7 +90,7 @@ def upgrade() -> None:
         sa.Column("proposal_id", sa.Integer(), nullable=False),
         sa.Column("result", sa.Text(), nullable=False),
         sa.CheckConstraint(
-            "result IN ('done', 'partial', 'failed', 'denied', 'expired', 'refused', 'dry_run')",
+            "result IN ('done', 'partial', 'failed', 'denied', 'expired', 'refused')",
             name=op.f("ck_outcome_result")),
         sa.ForeignKeyConstraint(["proposal_id"], ["proposal.id"],
                                 name=op.f("fk_outcome_proposal_id_proposal")),

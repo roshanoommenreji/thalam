@@ -268,7 +268,7 @@ class Outcome(Base):
     __tablename__ = "outcome"
     __table_args__ = (
         CheckConstraint(
-            "result IN ('done', 'partial', 'failed', 'denied', 'expired', 'refused', 'dry_run')",
+            "result IN ('done', 'partial', 'failed', 'denied', 'expired', 'refused')",
             name="result"),
     )
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)

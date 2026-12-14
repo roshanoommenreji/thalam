@@ -221,11 +221,13 @@ def test_the_agent_finds_its_checkpoints_before_anything_else(as_role: Switch) -
 
 def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch) -> None:
     """SPEC-007-R2. The approver reads proposals and outcomes (to list the open ones) and appends
-    a decision; the executor reads proposals and decisions and appends executions and outcomes."""
+    a decision; the executor reads proposals, decisions and the graph (to ask the policy again) and
+    appends executions and outcomes."""
     db = as_role(None)
     assert _table_grants(db, APPROVER) == {"proposal": {"SELECT"}, "outcome": {"SELECT"},
                                            "decision": {"SELECT", "INSERT"}}
-    assert _table_grants(db, EXECUTOR) == {"proposal": {"SELECT"}, "decision": {"SELECT"},
+    assert _table_grants(db, EXECUTOR) == {**{t: {"SELECT"} for t in SEVEN},
+                                           "proposal": {"SELECT"}, "decision": {"SELECT"},
                                            "execution": {"SELECT", "INSERT"},
                                            "outcome": {"SELECT", "INSERT"}}
     for role in (APPROVER, EXECUTOR):  # and nothing in the agent schema, nothing to create

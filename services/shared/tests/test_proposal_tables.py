@@ -97,7 +97,7 @@ def test_one_outcome_a_proposal_from_a_known_vocabulary(db: Session) -> None:
     pid = _proposal(db)
     sql = text("INSERT INTO outcome (proposal_id, result) VALUES (:p, :r)")
     with db.begin_nested():
-        db.execute(sql, {"p": pid, "r": "dry_run"})
-    for result in ("done", "success"):
+        db.execute(sql, {"p": pid, "r": "partial"})
+    for result in ("done", "success", "dry_run"):  # a dry run records would_do rows, no outcome
         with pytest.raises(IntegrityError), db.begin_nested():
             db.execute(sql, {"p": pid, "r": result})

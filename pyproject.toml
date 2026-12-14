@@ -64,7 +64,8 @@ allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["services/shared/thalam_shared", "services/collector/thalam_collector",
-            "services/agent/thalam_agent", "services/gateway/thalam_gateway"]
+            "services/agent/thalam_agent", "services/gateway/thalam_gateway",
+            "services/executor/thalam_executor"]
 
 [tool.ruff]
 line-length = 100
