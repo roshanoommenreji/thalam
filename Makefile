@@ -29,6 +29,15 @@ decide: ## Decide a proposal: make decide ID=12 VERDICT=approve REASON="checked 
 	@test -n "$$ID" -a -n "$$VERDICT" || { echo 'usage: make decide ID=12 VERDICT=approve|deny [REASON="..."]'; exit 2; }
 	@uv run python scripts/dev/decide.py decide "$$ID" "$$VERDICT" --reason "$$REASON"
 
+.PHONY: executor
+executor: ## One executor pass, DRY-RUN: records what it would do, calls nothing (SPEC-007-R8)
+	EXECUTOR_MODE=dry-run uv run python -m thalam_executor
+
+.PHONY: executor-live
+executor-live: ## One executor pass, LIVE: writes to Jira and ServiceNow. Ask Roshan first (SPEC-007-R8)
+	@echo "LIVE: this writes to the Jira and ServiceNow sandboxes"
+	EXECUTOR_MODE=live uv run python -m thalam_executor
+
 .PHONY: opa-install
 opa-install: ## Fetch the pinned OPA binary into .tools/, checksum-verified (SPEC-007-R4)
 	uv run python scripts/ops/opa_install.py
