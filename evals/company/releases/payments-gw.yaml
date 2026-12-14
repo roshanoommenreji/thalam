@@ -27,3 +27,18 @@ releases:
       - planned 2026-11-18T10:00:00+05:30
       - scoped 2026-11-19T10:00:00+05:30
       - ready 2026-11-23T10:00:00+05:30
+  # SPEC-007: two releases that exist in the graph but have no Jira version and no ServiceNow
+  # change yet, so a proposal has something to create. 3.3.0 is clear of every window; 3.4.0's
+  # window falls inside the year-end freeze, so the policy refuses to file it.
+  - version: 3.3.0
+    window: [2026-12-15, 2026-12-15]
+    events:
+      - planned 2026-12-01T10:00:00+05:30
+      - scoped 2026-12-04T10:00:00+05:30
+      - ready 2026-12-09T10:00:00+05:30
+  - version: 3.4.0
+    window: [2026-12-21, 2026-12-21]
+    events:
+      - planned 2026-12-07T10:00:00+05:30
+      - scoped 2026-12-09T10:00:00+05:30
+      - ready 2026-12-10T10:00:00+05:30

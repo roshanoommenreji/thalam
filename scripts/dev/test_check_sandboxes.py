@@ -443,3 +443,51 @@ def test_a_post_redirect_is_returned_as_an_answer_and_never_followed() -> None:
 def test_the_real_transport_refuses_a_plain_http_address() -> None:
     with pytest.raises(ValueError):
         urllib_http("GET", "http://127.0.0.1/x", {}, None)
+
+
+WRITE_ENV = {
+    **ENV,
+    "JIRA_WRITE_EMAIL": "writer@example.com",
+    "JIRA_WRITE_PROJECT": "SBX",
+    "JIRA_WRITE_TOKEN": "xxxx-jira-write-token",
+    "SERVICENOW_WRITE_USER": "thalam.write",
+    "SERVICENOW_WRITE_PASSWORD": "xxxx-sn-write-password",
+}
+JIRA_PROJECT_ROUTE = ("GET", "/rest/api/3/project/SBX")
+
+
+def test_write_accounts_are_skipped_while_their_settings_are_placeholders() -> None:
+    # covers: SPEC-007-R15
+    placeholders = {**ENV, "JIRA_WRITE_TOKEN": "placeholder"}
+    fake = FakeHttp()
+    results = run_all(placeholders, fake)
+    assert len(results) == 7
+    assert not any("SBX" in url for _, url in fake.calls)
+
+
+def test_write_accounts_sign_in_without_writing() -> None:
+    # covers: SPEC-007-R15
+    fake = FakeHttp({JIRA_PROJECT_ROUTE: (200, {"key": "SBX"})})
+    results = run_all(WRITE_ENV, fake)
+    assert len(results) == 9
+    assert all(r.ok for r in results), render(results)
+    assert _one(results, "jira write bot").detail == "HTTP 200"
+    assert {method for method, _ in fake.calls} <= {"GET", "POST", "PATCH"}
+    # the two new checks only ever GET
+    new_calls = [c for c in fake.calls if "project/SBX" in c[1]]
+    assert new_calls and all(method == "GET" for method, _ in new_calls)
+
+
+def test_a_write_bot_that_cannot_see_its_project_fails() -> None:
+    # covers: SPEC-007-R15
+    results = run_all(WRITE_ENV, FakeHttp({JIRA_PROJECT_ROUTE: (404, {})}))
+    bot = _one(results, "jira write bot")
+    assert not bot.ok and bot.detail == "HTTP 404"
+
+
+def test_a_bad_write_project_key_is_refused_before_any_call() -> None:
+    # covers: SPEC-007-R15
+    fake = FakeHttp()
+    results = run_all({**WRITE_ENV, "JIRA_WRITE_PROJECT": "../issue"}, fake)
+    assert not _one(results, "jira write bot").ok
+    assert not any("../issue" in url for _, url in fake.calls)

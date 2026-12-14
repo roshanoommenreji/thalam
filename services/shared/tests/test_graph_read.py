@@ -50,7 +50,7 @@ def test_the_database_read_matches_the_files(as_role: Switch) -> None:
     got = load_graph(as_role("thalam_reader"))
     assert got == to_graph(company)
     # Equal to an empty graph would also pass if both sides came back empty.
-    assert (len(got.components), len(got.releases), len(got.windows)) == (8, 17, 2)
+    assert (len(got.components), len(got.releases), len(got.windows)) == (8, 19, 2)
     assert sum(len(r.needs) for r in got.releases) == 9
     assert sum(len(dsts) for dsts in got.depends_on.values()) == 11
 

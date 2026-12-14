@@ -174,6 +174,35 @@ def check_servicenow(env: Mapping[str, str], http: Http) -> list[Result]:
     return [read, Result(write_name, status in REFUSED, f"HTTP {status}{hint}")]
 
 
+def check_jira_write(env: Mapping[str, str], http: Http) -> list[Result]:
+    """The executor's Jira bot can sign in and see its one project. Nothing is written."""
+    base = f"https://api.atlassian.com/ex/jira/{env['JIRA_SANDBOX_CLOUD_ID']}/rest/api/3"
+    project = env["JIRA_WRITE_PROJECT"]
+    if not re.fullmatch(r"[A-Z][A-Z0-9]{1,9}", project):
+        return [Result("SPEC-007 jira write bot: sees its project", False, "bad project key")]
+    headers = {
+        "Authorization": _basic(env["JIRA_WRITE_EMAIL"], env["JIRA_WRITE_TOKEN"]),
+        "Accept": "application/json",
+    }
+    status, _ = http("GET", f"{base}/project/{project}", headers, None)
+    return [Result("SPEC-007 jira write bot: sees its project", status == 200, f"HTTP {status}")]
+
+
+def check_servicenow_write(env: Mapping[str, str], http: Http) -> list[Result]:
+    """The executor's ServiceNow user can sign in and read change_request. Nothing is written."""
+    name = "SPEC-007 servicenow write user: reads change_request"
+    base = env["SERVICENOW_BASE_URL"].rstrip("/")
+    if not base.startswith("https://"):
+        return [Result(name, False, "SERVICENOW_BASE_URL must start with https://")]
+    headers = {
+        "Authorization": _basic(env["SERVICENOW_WRITE_USER"], env["SERVICENOW_WRITE_PASSWORD"]),
+        "Accept": "application/json",
+    }
+    url = f"{base}/api/now/table/change_request?sysparm_limit=1&sysparm_fields=sys_id"
+    status, _ = http("GET", url, headers, None)
+    return [Result(name, status == 200, f"HTTP {status}")]
+
+
 def _slack_error(payload: object) -> str:
     if isinstance(payload, dict) and payload.get("ok") is not True:
         error = payload.get("error")
@@ -259,13 +288,24 @@ GROUPS: tuple[tuple[str, tuple[str, ...], Check], ...] = (
     ("R12 slack", ("SLACK_BOT_TOKEN",), check_slack),
     ("R13 foundry", FOUNDRY_KEYS, check_foundry),
 )
-KEYS = {key for _, keys, _ in GROUPS for key in keys}
+# Only checked once the write settings are real: until the executor goes live they are placeholders,
+# and a missing optional group is not a failure.
+JIRA_WRITE_KEYS = (*JIRA_KEYS[:2], "JIRA_WRITE_EMAIL", "JIRA_WRITE_PROJECT", "JIRA_WRITE_TOKEN")
+SNOW_WRITE_KEYS = ("SERVICENOW_BASE_URL", "SERVICENOW_WRITE_USER", "SERVICENOW_WRITE_PASSWORD")
+OPTIONAL_GROUPS: tuple[tuple[str, tuple[str, ...], Check], ...] = (
+    ("SPEC-007 jira write bot", JIRA_WRITE_KEYS, check_jira_write),
+    ("SPEC-007 servicenow write user", SNOW_WRITE_KEYS, check_servicenow_write),
+)
+KEYS = {key for _, keys, _ in (*GROUPS, *OPTIONAL_GROUPS) for key in keys}
 
 
 def run_all(env: Mapping[str, str], http: Http) -> list[Result]:
     results: list[Result] = []
-    for name, keys, check in GROUPS:
+    optional = {name for name, _, _ in OPTIONAL_GROUPS}
+    for name, keys, check in (*GROUPS, *OPTIONAL_GROUPS):
         missing = [key for key in keys if not _is_set(env.get(key))]
+        if missing and name in optional:
+            continue  # not configured yet: the executor is still in dry-run
         if missing:
             results.append(Result(name, False, "not set in .env: " + ", ".join(missing)))
             continue
