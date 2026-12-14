@@ -8,7 +8,7 @@ Characterisation: it pins the grants as they are today.
 
 Skips without a migrated Postgres; CI sets THALAM_REQUIRE_DB=1, which makes a skip a failure.
 """
-# covers: SPEC-003-R10, SPEC-004-R1
+# covers: SPEC-003-R10, SPEC-004-R1, SPEC-007-R2
 
 from __future__ import annotations
 
@@ -22,7 +22,9 @@ from sqlalchemy.orm import Session
 Switch = Callable[[str | None], Session]
 
 LOADER, READER, AGENT = "thalam_loader", "thalam_reader", "thalam_agent"
-ROLE_NAMES = (LOADER, READER, AGENT)
+APPROVER, EXECUTOR = "thalam_approver", "thalam_executor"
+ROLE_NAMES = (LOADER, READER, AGENT, APPROVER, EXECUTOR)
+CHAIN = ("proposal", "decision", "execution", "outcome")  # the append-only tables (SPEC-007-R1)
 SEVEN = {"component", "dependency", "release", "release_need", "release_event", "release_item",
          "calendar_window"}
 
@@ -118,22 +120,29 @@ def test_the_loader_may_use_its_sequences_and_nobody_else_may_use_any(as_role: S
         " WHERE n.nspname = 'public' AND c.relkind = 'S' ORDER BY c.relname"))]
     assert sequences, "no sequences in public: the check would prove nothing"
     assert {"audit_event_id_seq", "model_call_id_seq"} <= set(sequences)
+    assert {f"{t}_id_seq" for t in CHAIN} <= set(sequences)
     for sequence in sequences:
-        # The loader never writes the audit trail, so it may not even draw its numbers. The agent
-        # needs no sequence at all: an identity column is filled on the strength of INSERT.
-        loader_uses = sequence not in ("audit_event_id_seq", "model_call_id_seq")
+        # The loader never writes the audit trail, the model calls or the proposal chain, so it
+        # may not even draw their numbers. The others need no sequence at all: an identity column
+        # is filled on the strength of INSERT.
+        loader_uses = sequence not in ("audit_event_id_seq", "model_call_id_seq",
+                                       *(f"{t}_id_seq" for t in CHAIN))
         for role, privilege, expected in (
                 (LOADER, "USAGE", loader_uses), (LOADER, "SELECT", False),
                 (LOADER, "UPDATE", False),
                 (READER, "USAGE", False), (READER, "SELECT", False), (READER, "UPDATE", False),
-                (AGENT, "USAGE", False), (AGENT, "SELECT", False), (AGENT, "UPDATE", False)):
+                (AGENT, "USAGE", False), (AGENT, "SELECT", False), (AGENT, "UPDATE", False),
+                (APPROVER, "USAGE", False), (APPROVER, "SELECT", False),
+                (APPROVER, "UPDATE", False),
+                (EXECUTOR, "USAGE", False), (EXECUTOR, "SELECT", False),
+                (EXECUTOR, "UPDATE", False)):
             held = db.execute(text(
                 f"SELECT has_sequence_privilege('{role}', 'public.{sequence}', '{privilege}')"
             )).scalar_one()
             assert held is expected, (role, sequence, privilege)
 
 
-def test_public_has_no_connect_or_temporary_and_only_the_three_roles_connect(
+def test_public_has_no_connect_or_temporary_and_only_the_five_roles_connect(
         as_role: Switch) -> None:
     db = as_role(None)
     public = {privilege for (privilege,) in db.execute(text(
@@ -149,12 +158,13 @@ def test_public_has_no_connect_or_temporary_and_only_the_three_roles_connect(
             assert held is expected, (role, privilege)
 
 
-def test_neither_role_has_a_special_attribute_or_belongs_to_another_role(as_role: Switch) -> None:
+def test_no_role_has_a_special_attribute_or_belongs_to_another_role(as_role: Switch) -> None:
     db = as_role(None)
     rows = db.execute(text(
         "SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication,"
         " rolcanlogin FROM pg_roles"
-        " WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent')"
+        " WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',"
+        " 'thalam_executor')"
     )).all()
     assert {row.rolname for row in rows} == set(ROLE_NAMES)
     for row in rows:
@@ -163,7 +173,8 @@ def test_neither_role_has_a_special_attribute_or_belongs_to_another_role(as_role
         assert row.rolcanlogin, row.rolname
     members = db.execute(text(
         "SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member"
-        " WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent')")).all()
+        " WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',"
+        " 'thalam_executor')")).all()
     assert members == []
 
 
@@ -178,7 +189,8 @@ def test_the_agent_holds_exactly_its_grants(as_role: Switch) -> None:
     db = as_role(None)
     assert _table_grants(db, AGENT) == {**{t: {"SELECT"} for t in SEVEN},
                                         "audit_event": {"INSERT"},
-                                        "model_call": {"SELECT", "INSERT"}}
+                                        "model_call": {"SELECT", "INSERT"},
+                                        "proposal": {"SELECT", "INSERT"}}
     rows = db.execute(text(
         "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
         " WHERE table_schema = 'agent' AND grantee = :role"), {"role": AGENT}).all()
@@ -205,3 +217,40 @@ def test_the_agent_finds_its_checkpoints_before_anything_else(as_role: Switch) -
     config = db.execute(text("SELECT rolconfig FROM pg_roles WHERE rolname = :r"),
                         {"r": AGENT}).scalar_one()
     assert "search_path=agent, public" in config
+
+
+def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch) -> None:
+    """SPEC-007-R2. The approver reads proposals and outcomes (to list the open ones) and appends
+    a decision; the executor reads proposals and decisions and appends executions and outcomes."""
+    db = as_role(None)
+    assert _table_grants(db, APPROVER) == {"proposal": {"SELECT"}, "outcome": {"SELECT"},
+                                           "decision": {"SELECT", "INSERT"}}
+    assert _table_grants(db, EXECUTOR) == {"proposal": {"SELECT"}, "decision": {"SELECT"},
+                                           "execution": {"SELECT", "INSERT"},
+                                           "outcome": {"SELECT", "INSERT"}}
+    for role in (APPROVER, EXECUTOR):  # and nothing in the agent schema, nothing to create
+        assert db.execute(text("SELECT count(*) FROM information_schema.role_table_grants"
+                               " WHERE table_schema = 'agent' AND grantee = :r"),
+                          {"r": role}).scalar_one() == 0
+        for schema in ("public", "agent"):
+            can_create = db.execute(text(
+                f"SELECT has_schema_privilege('{role}', '{schema}', 'CREATE')")).scalar_one()
+            assert can_create is False, (role, schema)
+
+
+def test_nobody_may_change_or_remove_a_row_in_the_proposal_chain(as_role: Switch) -> None:
+    """SPEC-007-R2: append-only. Only INSERT and SELECT appear on these four tables, for anyone."""
+    db = as_role(None)
+    for role in ROLE_NAMES:
+        grants = _table_grants(db, role)
+        for table in CHAIN:
+            assert not grants.get(table, set()) - {"SELECT", "INSERT"}, (role, table)
+
+
+def test_only_the_right_role_may_write_each_table_of_the_chain(as_role: Switch) -> None:
+    db = as_role(None)
+    writers = {"proposal": {AGENT}, "decision": {APPROVER},
+               "execution": {EXECUTOR}, "outcome": {EXECUTOR}}
+    for table, expected in writers.items():
+        actual = {role for role in ROLE_NAMES if "INSERT" in _table_grants(db, role).get(table, ())}
+        assert actual == expected, table

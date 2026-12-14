@@ -4,7 +4,7 @@ Runs the real scripts/ops/db-roles.sql inside the test's rolled-back transaction
 role. Kaval's lesson (KAV-82): a role that cannot do what its code does is found only by running
 the real script.
 """
-# covers: SPEC-002-R3, SPEC-003-R10, SPEC-004-R1
+# covers: SPEC-002-R3, SPEC-003-R10, SPEC-004-R1, SPEC-007-R2
 
 from __future__ import annotations
 
@@ -24,8 +24,11 @@ from thalam_shared.env import MissingSetting
 Switch = Callable[[str | None], Session]
 COLUMN = {"component": "name", "dependency": "src_id", "release": "version",
           "release_need": "spec", "release_event": "kind", "release_item": "summary",
-          "calendar_window": "name", "audit_event": "question", "model_call": "model"}
-ROLE_NAMES = ("thalam_loader", "thalam_reader", "thalam_agent")
+          "calendar_window": "name", "audit_event": "question", "model_call": "model",
+          "proposal": "component", "decision": "verdict", "execution": "step",
+          "outcome": "result"}
+ROLE_NAMES = ("thalam_loader", "thalam_reader", "thalam_agent", "thalam_approver",
+              "thalam_executor")
 GRAPH_TABLES = ("component", "dependency", "release", "release_need", "release_event",
                 "release_item", "calendar_window")
 WRITTEN_ONCE = ("release", "release_need", "release_event")
@@ -116,10 +119,11 @@ def test_the_loader_keeps_the_mirrors_but_never_deletes_a_component(as_role: Swi
 
 def test_the_script_can_run_twice(as_role: Switch) -> None:
     db = as_role(None)
-    db_roles.apply(db.connection(), "again-loader", "again-reader", "again-agent")
+    db_roles.apply(db.connection(), "again-loader", "again-reader", "again-agent",
+                    "again-approver", "again-executor")
     rows = db.execute(text(
         "SELECT rolname, rolcanlogin, rolconfig FROM pg_roles"
-        " WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent')")).all()
+        " WHERE rolname = ANY(:names)"), {"names": list(ROLE_NAMES)}).all()
     assert {r.rolname for r in rows} == set(ROLE_NAMES)
     assert all(r.rolcanlogin for r in rows)
     reader = next(r for r in rows if r.rolname == "thalam_reader")
@@ -140,7 +144,7 @@ def test_a_failing_script_leaves_no_password_in_the_error(as_role: Switch) -> No
     with pytest.raises(psycopg.Error) as caught, db.begin_nested():
         as_role("thalam_reader")
         db_roles.apply(db.connection(), "leak-probe-loader", "leak-probe-reader",
-                       "leak-probe-agent")
+                       "leak-probe-agent", "leak-probe-approver", "leak-probe-executor")
     as_role(None)
     # Pin the cause: an unrelated earlier failure would also leave no password in its message.
     assert caught.value.sqlstate == "42501"  # insufficient_privilege: the reader cannot ALTER ROLE
@@ -154,7 +158,8 @@ def test_each_role_can_log_in(migrated_engine: Engine) -> None:
     """SET ROLE skips LOGIN, the password, pg_hba and the role's own settings: log in for real.
     Not the `db` fixture: its TRUNCATE locks would block a second connection."""
     logins: tuple[tuple[Role, str], ...] = (
-        ("reader", "thalam_reader"), ("loader", "thalam_loader"), ("agent", "thalam_agent"))
+        ("reader", "thalam_reader"), ("loader", "thalam_loader"), ("agent", "thalam_agent"),
+        ("approver", "thalam_approver"), ("executor", "thalam_executor"))
     for role, user in logins:
         try:
             with engine(role).connect() as connection:

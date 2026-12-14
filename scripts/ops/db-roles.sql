@@ -1,6 +1,6 @@
--- Thalam's three application roles (SPEC-002-R3, SPEC-003-R10): Kaval's split, one layer down
+-- Thalam's five application roles (SPEC-002-R3, SPEC-003-R10, SPEC-007-R2): Kaval's split, one layer down
 -- (CLAUDE.md rule 3).
--- covers: SPEC-002-R3, SPEC-003-R10
+-- covers: SPEC-002-R3, SPEC-003-R10, SPEC-007-R2
 --
 -- thalam_reader  SELECT only, and read-only at login. `make ask` uses it, so it gets no side
 --                doors: no temp tables, no writes of any kind.
@@ -8,6 +8,13 @@
 --                code that loads history cannot change it (thalam_shared/models.py: two kinds).
 -- thalam_agent   the chat agent (`make chat`): reads the graph, keeps its own conversation
 --                checkpoints, and may only append to the audit trail. It never writes the graph.
+--                It may also file a proposal (INSERT) and read proposals back: that is the whole
+--                of what it can ask for, and it can neither decide nor act (CLAUDE.md rule 3).
+-- thalam_approver  `make proposals` / `make decide`: reads proposals and what happened to them,
+--                and appends one decision. A person's terminal, never the agent's process.
+-- thalam_executor  `make executor`: the only role whose process holds write tokens to Jira and
+--                ServiceNow. Reads the chain, appends what it did (execution) and the result
+--                (outcome). It cannot file a proposal or decide one.
 --
 -- Plain SQL, run as the owner by scripts/ops/db_roles.py after every `make migrate` (a GRANT on
 -- ALL TABLES reaches only the tables that exist). Safe to repeat: passwords and grants are set
@@ -23,60 +30,32 @@
 SELECT pg_advisory_xact_lock(hashtext('thalam.db_roles'));
 
 DO $$
+DECLARE
+  who text;
 BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'thalam_loader') THEN
+  FOREACH who IN ARRAY ARRAY['loader', 'reader', 'agent', 'approver', 'executor'] LOOP
     BEGIN
-      EXECUTE format('CREATE ROLE thalam_loader LOGIN PASSWORD %L',
-                     current_setting('thalam.loader_verifier'));
+      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'thalam_' || who) THEN
+        EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', 'thalam_' || who,
+                       current_setting('thalam.' || who || '_verifier'));
+      ELSE
+        EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', 'thalam_' || who,
+                       current_setting('thalam.' || who || '_verifier'));
+      END IF;
     EXCEPTION WHEN query_canceled OR OTHERS THEN
-      RAISE EXCEPTION USING ERRCODE = SQLSTATE, MESSAGE = 'thalam_loader: ' || SQLERRM;
+      RAISE EXCEPTION USING ERRCODE = SQLSTATE, MESSAGE = 'thalam_' || who || ': ' || SQLERRM;
     END;
-  ELSE
-    BEGIN
-      EXECUTE format('ALTER ROLE thalam_loader LOGIN PASSWORD %L',
-                     current_setting('thalam.loader_verifier'));
-    EXCEPTION WHEN query_canceled OR OTHERS THEN
-      RAISE EXCEPTION USING ERRCODE = SQLSTATE, MESSAGE = 'thalam_loader: ' || SQLERRM;
-    END;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'thalam_reader') THEN
-    BEGIN
-      EXECUTE format('CREATE ROLE thalam_reader LOGIN PASSWORD %L',
-                     current_setting('thalam.reader_verifier'));
-    EXCEPTION WHEN query_canceled OR OTHERS THEN
-      RAISE EXCEPTION USING ERRCODE = SQLSTATE, MESSAGE = 'thalam_reader: ' || SQLERRM;
-    END;
-  ELSE
-    BEGIN
-      EXECUTE format('ALTER ROLE thalam_reader LOGIN PASSWORD %L',
-                     current_setting('thalam.reader_verifier'));
-    EXCEPTION WHEN query_canceled OR OTHERS THEN
-      RAISE EXCEPTION USING ERRCODE = SQLSTATE, MESSAGE = 'thalam_reader: ' || SQLERRM;
-    END;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'thalam_agent') THEN
-    BEGIN
-      EXECUTE format('CREATE ROLE thalam_agent LOGIN PASSWORD %L',
-                     current_setting('thalam.agent_verifier'));
-    EXCEPTION WHEN query_canceled OR OTHERS THEN
-      RAISE EXCEPTION USING ERRCODE = SQLSTATE, MESSAGE = 'thalam_agent: ' || SQLERRM;
-    END;
-  ELSE
-    BEGIN
-      EXECUTE format('ALTER ROLE thalam_agent LOGIN PASSWORD %L',
-                     current_setting('thalam.agent_verifier'));
-    EXCEPTION WHEN query_canceled OR OTHERS THEN
-      RAISE EXCEPTION USING ERRCODE = SQLSTATE, MESSAGE = 'thalam_agent: ' || SQLERRM;
-    END;
-  END IF;
+  END LOOP;
 
   -- The ALTER branch never resets these, and on a managed server it could not: refuse instead.
   IF EXISTS (SELECT FROM pg_roles
-             WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent')
+             WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',
+                                 'thalam_executor')
                AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))
      OR EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
-                WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent')) THEN
-    RAISE EXCEPTION 'thalam_loader, thalam_reader or thalam_agent holds a privilege or membership it must not';
+                WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent',
+                                    'thalam_approver', 'thalam_executor')) THEN
+    RAISE EXCEPTION 'an application role holds a privilege or membership it must not';
   END IF;
 END $$;
 
@@ -87,13 +66,17 @@ ALTER ROLE thalam_reader SET default_transaction_read_only = on;
 DO $$
 BEGIN
   EXECUTE format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
-  EXECUTE format('GRANT CONNECT ON DATABASE %I TO thalam_loader, thalam_reader, thalam_agent',
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO thalam_loader, thalam_reader, thalam_agent,
+                 thalam_approver, thalam_executor',
                  current_database());
 END $$;
 
-GRANT USAGE ON SCHEMA public TO thalam_loader, thalam_reader, thalam_agent;
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent;
+GRANT USAGE ON SCHEMA public TO thalam_loader, thalam_reader, thalam_agent, thalam_approver,
+  thalam_executor;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
+  thalam_approver, thalam_executor;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
+  thalam_approver, thalam_executor;
 
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO thalam_reader;
 
@@ -110,6 +93,8 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO thalam_loader;
 -- The loader never writes the audit trail or the model calls, so it may not draw their numbers either.
 REVOKE ALL ON SEQUENCE audit_event_id_seq FROM thalam_loader;
 REVOKE ALL ON SEQUENCE model_call_id_seq FROM thalam_loader;
+REVOKE ALL ON SEQUENCE proposal_id_seq, decision_id_seq, execution_id_seq, outcome_id_seq
+  FROM thalam_loader;
 
 -- The chat agent (SPEC-003-R10): reads the graph, keeps its own checkpoints, appends audit rows.
 -- It may not read audit rows back, and may create nothing. Its INSERT needs no sequence grant: an
@@ -126,3 +111,12 @@ REVOKE ALL ON ALL TABLES IN SCHEMA agent FROM thalam_agent;
 GRANT SELECT, INSERT, UPDATE ON agent.checkpoints, agent.checkpoint_blobs, agent.checkpoint_writes
   TO thalam_agent;
 ALTER ROLE thalam_agent SET search_path = agent, public;
+
+-- The proposal chain (SPEC-007-R2). Append-only: no role below holds UPDATE or DELETE on any of
+-- the four, so a recorded decision or outcome cannot be changed afterwards. No sequence grants:
+-- an identity column is filled on the strength of INSERT alone.
+GRANT SELECT, INSERT ON proposal TO thalam_agent;
+GRANT SELECT ON proposal, outcome TO thalam_approver;
+GRANT SELECT, INSERT ON decision TO thalam_approver;
+GRANT SELECT ON proposal, decision TO thalam_executor;
+GRANT SELECT, INSERT ON execution, outcome TO thalam_executor;

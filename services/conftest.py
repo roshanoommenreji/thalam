@@ -78,7 +78,7 @@ def db(migrated_engine: Engine) -> Iterator[Session]:
         connection.close()
 
 
-ROLES = ("thalam_loader", "thalam_reader", "thalam_agent")
+ROLES = ("thalam_loader", "thalam_reader", "thalam_agent", "thalam_approver", "thalam_executor")
 
 
 @pytest.fixture
@@ -88,7 +88,8 @@ def as_role(db: Session) -> Callable[[str | None], Session]:
 
     If the code under test calls session.rollback(), the savepoint rollback undoes SET LOCAL ROLE
     and later statements run as the owner: a test must not rely on a rollback inside a switch."""
-    db_roles.apply(db.connection(), "test-loader", "test-reader", "test-agent")
+    db_roles.apply(db.connection(), "test-loader", "test-reader", "test-agent", "test-approver",
+                   "test-executor")
 
     def switch(role: str | None) -> Session:
         assert role is None or role in ROLES
