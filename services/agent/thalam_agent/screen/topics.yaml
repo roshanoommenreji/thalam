@@ -31,3 +31,11 @@ examples:
   - and the one before it
   - what about next week
   - why is it blocked
+  - is the change approved for payments-gw 3.2.1
+  - what is the ServiceNow change state for ledger-svc 4.2
+  - who approved the change request for cart-api 2.3
+  - when is the change window for web-shop 5.1
+  - what does the freeze policy say about hotfixes
+  - what is the rollback runbook for a failed deployment
+  - what are the CAB approval rules
+  - what does our release policy require before go-live

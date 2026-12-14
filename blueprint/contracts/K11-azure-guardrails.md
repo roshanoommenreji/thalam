@@ -9,12 +9,12 @@
 
 ## `guardrails.json`: the one place the numbers live
 
-Keys: `currency` (INR), `ceiling` 1500, `plan` 750, `region`, `resource_group`, `tags`,
+Keys: `currency` (INR), `ceiling` 1500, `plan` 750, `region`, `search_region` (where the one free search service goes; ADR-0019), `resource_group`, `tags`,
 `budgets` (`thalam-total`: 1500, alerts 70 / 85 / 95, brake at 95; `thalam-model`: 1000, alerts
 50 / 80 / 100, brake at 100), `model` (Claude Haiku 5.5, format Anthropic, SKU GlobalStandard,
 capacity 1, `capacity_cap` 3), `runaway` (tokens per minute per unit 1000, prices, `lag_days` 3),
 `brake` (automation account, runbook, action group, a nightly schedule at 02:00 Asia/Kolkata,
-`webhook_valid_days` 365), `policy` (assignment, allowed locations, allowed account kinds, allowed
+`webhook_valid_days` 365), `policy` (assignment, allowed locations (the model's region, the search region and `global`), allowed account kinds, allowed
 search SKUs, `not_allowed_types`), `sweep` (`allowed_types`, and more). `scripts/dev/test_budget_wiring.py`
 (SPEC-001-R18) fails unless ADR-0013, ADR-0014, CLAUDE.md, ROADMAP and the specs quote the same
 numbers, and no code repeats them.
@@ -40,8 +40,8 @@ numbers, and no code repeats them.
 3. **Policy** holds the resource group to the one model, one deployment type and the capacity cap,
    and denies the types in `not_allowed_types` (VMs, AKS, NAT, gateways, Front Door, managed databases).
 4. **`azure_sweep.py`** is read-only and exits 1 when a deployment exists while parked, a resource has a
-   type off the allowed list, a tagged resource sits outside the group, or the policy, a budget or the
-   brake is missing. `--expect-up` flips the parked check.
+   type off the allowed list, a Foundry IQ (search) service is on any tier but the free one (SPEC-006-R6), a
+   tagged resource sits outside the group, or the policy, a budget or the brake is missing. `--expect-up` flips the parked check.
 5. `.claude/settings.json` denies Claude Code from deleting the policy assignment, creating a policy
    exemption, deleting a budget or the action group, running `terraform destroy`, and listing Foundry
    keys (SPEC-001-R19).

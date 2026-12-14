@@ -1,0 +1,102 @@
+{
+  "response": [
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[{\"ref_id\":0,\"title\":\"Rollback runbook\",\"content\":\"# Rollback runbook\\n\\nRoll back when post-release verification fails, when error rates stay above their limit for ten\\nminutes, or when the service owner asks.\\n\\nFirst: stop the rollout and tell the release channel. Second: redeploy the previous signed artifact by\\nits digest. Never rebuild. Third: confirm the service is healthy using the same checks as\\nverification. A rollback should finish within 30 minutes of the failed verification.\\n\\nDo not roll back a database migration by running a down script in production unless the migration was\\nwritten and tested to be reversible. If it was not, ship a forward fix and tell the CAB.\\n\\nAfter the rollback, set the release state to rolled back in the release graph and the change to\\nclosed with a failure code. Write the review within five working days. Re-plan the release with its\\ncause fixed.\\n\"},{\"ref_id\":1,\"title\":\"Post-release verification\",\"content\":\"# Post-release verification\\n\\nVerification starts when the deployment finishes and ends when the owner marks the release verified.\\nIt lasts at least 30 minutes for a normal change and at least 15 minutes for a standard change.\\n\\nThe owner checks four things: the service's health checks are green, error rates are no higher than\\nbefore the release, latency is within its limit, and the key business flow works end to end. The\\nchecks are listed in the service's runbook.\\n\\nIf any check fails and the cause is not understood within 15 minutes, start the rollback runbook.\\n\\nWhen verification passes, the owner marks the release released, closes the change as successful, and\\nsends the release notes. A change is never closed as successful before verification passes.\\n\"},{\"ref_id\":2,\"title\":\"Hotfix policy\",\"content\":\"# Hotfix policy\\n\\nA hotfix is a production change made to stop customer harm or a security exposure now. It is the only\\nkind of change allowed inside a freeze window.\\n\\nA hotfix still needs a ServiceNow change. The change type is Emergency, and the emergency CAB, two\\napprovers from the release managers and the service owner, approves it by message or call. The\\napproval is recorded in the change within one working day.\\n\\nA hotfix contains the smallest fix that works. It does not carry unrelated features. It must have a\\nrollback step that has been tried in staging, unless staging cannot reproduce the fault, and then the\\nchange records why.\\n\\nAfter a hotfix, the owner writes a short review within five working days: what broke, why the normal\\npath could not be used, and what would have made it unnecessary.\\n\"}]"
+        }
+      ]
+    }
+  ],
+  "activity": [
+    {
+      "type": "searchIndex",
+      "id": 0,
+      "startedAt": "2026-12-13T18:05:47.3599853Z",
+      "completedAt": "2026-12-13T18:05:47.47702Z",
+      "knowledgeSourceName": "thalam-policies-ks",
+      "queryTime": "2026-12-13T18:05:47.4761305Z",
+      "count": 4,
+      "elapsedMs": 116,
+      "searchIndexArguments": {
+        "search": "how long does a rollback take?",
+        "filter": null,
+        "semanticConfigurationName": "default",
+        "sourceDataFields": [
+          {
+            "name": "title"
+          },
+          {
+            "name": "content"
+          },
+          {
+            "name": "id"
+          },
+          {
+            "name": "file"
+          }
+        ],
+        "searchFields": [
+          {
+            "name": "title"
+          },
+          {
+            "name": "content"
+          }
+        ]
+      }
+    },
+    {
+      "type": "agenticReasoning",
+      "id": 1,
+      "startedAt": "2026-12-13T18:05:47.4780008Z",
+      "completedAt": "2026-12-13T18:05:47.4780008Z",
+      "reasoningTokens": 1351
+    }
+  ],
+  "references": [
+    {
+      "type": "searchIndex",
+      "id": "0",
+      "activitySource": 0,
+      "rerankerScore": 2.9712455,
+      "docKey": "rollback-runbook",
+      "title": "Rollback runbook",
+      "sourceData": {
+        "id": "rollback-runbook",
+        "file": "rollback-runbook.md",
+        "title": "Rollback runbook",
+        "content": "# Rollback runbook\n\nRoll back when post-release verification fails, when error rates stay above their limit for ten\nminutes, or when the service owner asks.\n\nFirst: stop the rollout and tell the release channel. Second: redeploy the previous signed artifact by\nits digest. Never rebuild. Third: confirm the service is healthy using the same checks as\nverification. A rollback should finish within 30 minutes of the failed verification.\n\nDo not roll back a database migration by running a down script in production unless the migration was\nwritten and tested to be reversible. If it was not, ship a forward fix and tell the CAB.\n\nAfter the rollback, set the release state to rolled back in the release graph and the change to\nclosed with a failure code. Write the review within five working days. Re-plan the release with its\ncause fixed.\n"
+      }
+    },
+    {
+      "type": "searchIndex",
+      "id": "1",
+      "activitySource": 0,
+      "rerankerScore": 2.3812315,
+      "docKey": "post-release-verification",
+      "title": "Post-release verification",
+      "sourceData": {
+        "id": "post-release-verification",
+        "file": "post-release-verification.md",
+        "title": "Post-release verification",
+        "content": "# Post-release verification\n\nVerification starts when the deployment finishes and ends when the owner marks the release verified.\nIt lasts at least 30 minutes for a normal change and at least 15 minutes for a standard change.\n\nThe owner checks four things: the service's health checks are green, error rates are no higher than\nbefore the release, latency is within its limit, and the key business flow works end to end. The\nchecks are listed in the service's runbook.\n\nIf any check fails and the cause is not understood within 15 minutes, start the rollback runbook.\n\nWhen verification passes, the owner marks the release released, closes the change as successful, and\nsends the release notes. A change is never closed as successful before verification passes.\n"
+      }
+    },
+    {
+      "type": "searchIndex",
+      "id": "2",
+      "activitySource": 0,
+      "rerankerScore": 2.289424,
+      "docKey": "hotfix-policy",
+      "title": "Hotfix policy",
+      "sourceData": {
+        "id": "hotfix-policy",
+        "file": "hotfix-policy.md",
+        "title": "Hotfix policy",
+        "content": "# Hotfix policy\n\nA hotfix is a production change made to stop customer harm or a security exposure now. It is the only\nkind of change allowed inside a freeze window.\n\nA hotfix still needs a ServiceNow change. The change type is Emergency, and the emergency CAB, two\napprovers from the release managers and the service owner, approves it by message or call. The\napproval is recorded in the change within one working day.\n\nA hotfix contains the smallest fix that works. It does not carry unrelated features. It must have a\nrollback step that has been tried in staging, unless staging cannot reproduce the fault, and then the\nchange records why.\n\nAfter a hotfix, the owner writes a short review within five working days: what broke, why the normal\npath could not be used, and what would have made it unnecessary.\n"
+      }
+    }
+  ]
+}

@@ -28,6 +28,7 @@ from thalam_agent.model import Model, ModelUnavailable, OllamaModel
 from thalam_agent.router import Cap, PickRouter
 from thalam_agent.screen import ClosedScreen
 from thalam_agent.screen.load import load_screen
+from thalam_agent.sources import knowledge_from, servicenow_from
 
 HOSTED_PROVIDER = "foundry-anthropic"  # the only hosted provider this program speaks
 FLUSH_SECONDS = 2.0  # traces are sent at exit; a slow collector never holds the answer longer
@@ -89,7 +90,8 @@ def main(argv: list[str] | None = None) -> int:
                         setting("JIRA_READ_TOKEN"))
         with store.checkpointer() as saver:
             deps = Deps(phrase_model, store.read_graph, store.release_keys, jira, args.today,
-                        pick_model=pick_model)
+                        pick_model=pick_model, snow=servicenow_from(setting),
+                        kb=knowledge_from(setting))
             app = build(deps, saver)
             screen = load_screen(setting, lambda: list(store.read_graph().components))
             if isinstance(screen, ClosedScreen):

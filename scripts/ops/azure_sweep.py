@@ -7,6 +7,7 @@ It fails when:
   * a model deployment exists while it should be parked (or, with --expect-up, one that is not the
     approved model, type and capacity);
   * a resource in Thalam's group has a type not on guardrails.json's list;
+  * a Foundry IQ (search) service is on any tier but the free one (SPEC-006-R6);
   * a resource tagged project=thalam sits outside the group;
   * the policy assignment, a budget or the brake is missing, or a budget is past its brake line.
 
@@ -24,6 +25,7 @@ import azure_cli
 from azure_cli import AzError, Result, Runner
 
 ACCOUNT_TYPE = "microsoft.cognitiveservices/accounts"
+SEARCH_TYPE = "microsoft.search/searchservices"
 
 
 def _approved(d: dict[str, Any], model: dict[str, Any]) -> bool:
@@ -47,6 +49,11 @@ def _resources(runner: Runner, numbers: dict[str, Any]) -> tuple[list[Result], l
     strange = sorted(t for t in types if t.lower() not in allowed)
     results = [Result(f"group: {len(found)} resources, every type on the list", not strange,
                       "not on the list: " + ", ".join(strange) if strange else "")]
+    tiers = [str((r.get("sku") or {}).get("name", "")).lower()
+             for r in found if str(r.get("type")).lower() == SEARCH_TYPE]
+    paid = [tier or "unknown" for tier in tiers if tier != "free"]
+    results.append(Result(f"search: {len(tiers)} Foundry IQ service(s), all on the free tier",
+                          not paid, "not free: " + ", ".join(sorted(paid)) if paid else ""))
     accounts = [str(r["name"]) for r in found if str(r.get("type")).lower() == ACCOUNT_TYPE]
     return results, accounts
 

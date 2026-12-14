@@ -87,7 +87,8 @@ class FakeAz:
         self.poll_states: list[str] = ["Creating", "Succeeded"]
         self.resources: list[dict[str, Any]] | None = [
             {"type": t, "resourceGroup": RG, "tags": dict(NUMBERS["tags"]),
-             "name": ACCOUNT_NAME if t == "Microsoft.CognitiveServices/accounts" else "xxxx"}
+             "name": ACCOUNT_NAME if t == "Microsoft.CognitiveServices/accounts" else "xxxx",
+             **({"sku": {"name": "free"}} if t == "Microsoft.Search/searchServices" else {})}
             for t in NUMBERS["sweep"]["allowed_types"]
         ]
         self.tagged_elsewhere: list[dict[str, Any]] = []

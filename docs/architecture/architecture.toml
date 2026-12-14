@@ -77,7 +77,8 @@ kind = "source"
 col = 4
 row = 0
 access = "snc_read_only + itil, Machine identity"
-definition = "The change-management record. Thalam reads whether a change is approved and inside its window."
+code = "`services/agent/thalam_agent/servicenow.py` (the read) and `scripts/dev/snow_seed.py` (the sandbox seeding, the only write, kept out of the agent), SPEC-006"
+definition = "The change-management record. The chat's `change` lookup reads one release's change request by its `correlation_id` (component@version) with the read user (GET only) and shows state, approval, planned window and risk, with a line where the release graph disagrees. Change text is untrusted: flattened, capped and labelled (ADR-0019)."
 inputs = ["Change requests, their state, approval and planned window"]
 outputs = ["Approved or not; inside the window or not"]
 
@@ -157,7 +158,8 @@ phase = 2
 col = 4.6
 row = 2
 access = "read-only retrieval"
-definition = "Azure's knowledge layer (formerly Azure AI Search), on the Free or Serverless tier only. It serves release policies, runbooks, CAB rules and freeze calendars (ADR-0012)."
+code = "`services/agent/thalam_agent/knowledge.py` (the read), `scripts/dev/kb_load.py` and `kb_check.py`, `infra/modules/knowledge/`, SPEC-006"
+definition = "Azure's knowledge layer (formerly Azure AI Search), on the Free tier only: one keyword index, one search-index knowledge source and one knowledge base at minimal effort, with no model and no embedding. It serves release policies, runbooks, CAB rules and freeze calendars (ADR-0012, ADR-0019). The agent holds the query key; the admin key belongs to `make kb-load`. The `policy` lookup shows up to three passages as quotes, and the model reads them only inside the data block."
 inputs = ["Policy documents, runbooks, freeze calendars"]
 outputs = ["Passages the agent cites when it answers"]
 

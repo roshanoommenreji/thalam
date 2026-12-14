@@ -32,3 +32,12 @@ def test_the_examples_are_embedded_once_not_per_question() -> None:
     topic.score("x")
     topic.score("y")
     assert Counting.calls == 3  # one batch for the examples, one per question
+
+
+def test_the_examples_cover_change_and_policy_questions() -> None:  # covers: SPEC-006-R1
+    examples = " ".join(load_examples()).lower()
+    for word in ("servicenow", "change", "policy", "runbook", "cab"):
+        assert examples.count(word) >= 1, word
+    assert sum("change" in e.lower() for e in load_examples()) >= 3
+    assert sum("policy" in e.lower() or "runbook" in e.lower() or "cab" in e.lower()
+               for e in load_examples()) >= 3

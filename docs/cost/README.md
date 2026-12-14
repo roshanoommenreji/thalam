@@ -59,6 +59,8 @@ SPEC-005's web chat and input screen add **₹0**: a Microsoft Entra app registr
 no Azure resource (so `guardrails.json` and the budgets are untouched), and the screen's three models
 run on the laptop's CPU. A blocked question reaches no model at all, so it also costs no tokens. The one hosted question in Lab 04 cost $0.000131 (the month's hosted total was $0.0017 afterwards); the deployment was parked and `make azure-sweep` clean.
 
+SPEC-006's ServiceNow read and Foundry IQ add **₹0**: a ServiceNow personal developer instance is free, and the one Azure AI Search service is on the **Free** tier ($0), in `centralindia` because `eastus2` had no free capacity (ADR-0019). Azure Policy still refuses any tier above Free, the sweep checks it, and semantic search is the free plan only (a monthly allowance, throttled and not billed). The knowledge base uses no model and no embedding, so no tokens are spent. `make azure-sweep` was clean afterwards.
+
 ## Prices checked on 2026-11-22 (Claude Haiku 5.5 re-checked on 2026-12-13: unchanged)
 
 **Claude on Microsoft Foundry.** Anthropic's prices, per million tokens, Global Standard deployment.
@@ -70,7 +72,7 @@ US Data Zone Standard costs 1.1 times as much.
 | Claude Sonnet 5.5 | $2 | $10 |
 | Claude Opus 5.5 | $4 | $20 |
 
-**Foundry IQ (Azure AI Search)**, `eastus2`, from the Azure retail price API:
+**Foundry IQ (Azure AI Search)**, from the Azure retail price API:
 
 | Tier | Price | Note |
 |---|---|---|
