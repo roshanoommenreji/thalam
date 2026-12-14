@@ -1,6 +1,6 @@
 # K3: settings by name (`.env` and the environment)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1), the hosted and tracing names by ACR-005 (ARCH-2.2), the web chat and screen names by ACR-006 (ARCH-2.3). Provider: C02 `release-store`
+> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1), the hosted and tracing names by ACR-005 (ARCH-2.2), the web chat and screen names by ACR-006 (ARCH-2.3), the ServiceNow and knowledge names by ACR-007 (ARCH-2.4), the proposal and executor names by ACR-008 (ARCH-2.5). Provider: C02 `release-store`
 > (`services/shared/thalam_shared/env.py`), plus `.env.example`, which is the list of every name.
 > Confidence: high. No `.env` was opened: only the code and `.env.example` were read.
 
@@ -18,6 +18,7 @@ Nothing sources `.env` into a shell. The Makefile never exports it. A caller ask
 |---|---|---|
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `db.py`, `migrations/env.py`, `compose.yaml` | the owner connection |
 | `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD`, `THALAM_AGENT_PASSWORD` | `db.py`, `db_roles.py`, `thalam_agent/store.py` | K2 role passwords |
+| `THALAM_APPROVER_PASSWORD`, `THALAM_EXECUTOR_PASSWORD` | `db.py`, `db_roles.py`, `scripts/dev/decide.py`, `thalam_executor/store.py` | the two roles ACR-008 adds (K2). Generated into the git-ignored `.env`, never printed |
 | `THALAM_REQUIRE_DB` | `services/conftest.py` | `1` turns a skipped database test into a failure (CI sets it) |
 | `THALAM_REQUIRE_MODEL` | `evals/chat/test_chat_evals.py` | `1` turns a missing local model into a failure instead of a skip (the `evals` job sets it) |
 | `LLM_LOCAL_MODEL`, `LLM_LOCAL_BASE_URL` | `thalam_agent/__main__.py`, `evals/chat/test_chat_evals.py` (environment only, with defaults) | the Ollama model name (`granite4:3b`) and its address, for `make chat` |
@@ -29,12 +30,16 @@ Nothing sources `.env` into a shell. The Makefile never exports it. A caller ask
 | `SEARCH_ENDPOINT`, `SEARCH_QUERY_KEY` | `thalam_agent/sources.py`, `knowledge.py`, `scripts/dev/kb_check.py` | the agent's Foundry IQ read (SPEC-006). The query key is read only. A missing or placeholder value means the `policy` lookup says it is not configured |
 | `SEARCH_ADMIN_KEY` | `scripts/dev/kb_load.py` only | builds the knowledge base (`make kb-load`). **No agent or gateway code may name it** (same test) |
 | `SEARCH_SERVICE_NAME` | `scripts/ops/tf.py` | the Free-tier search service's name, passed to Terraform as `TF_VAR_search_name` (a resource name is its address, so it stays in `.env`) |
+| `JIRA_WRITE_EMAIL`, `JIRA_WRITE_PROJECT`, `JIRA_WRITE_TOKEN` | `thalam_executor/__main__.py`, `jira_write.py`, `scripts/dev/check_sandboxes.py` | the executor's own Jira bot (SPEC-007): a scoped token that creates versions in one sandbox project, called through `api.atlassian.com` with `JIRA_SANDBOX_CLOUD_ID`. **No agent or gateway code may name them**; `test_agent_has_no_write_names.py` fails if one does. Optional in `make sandboxes`: skipped while a value is a placeholder |
+| `SERVICENOW_WRITE_USER`, `SERVICENOW_WRITE_PASSWORD` | `thalam_executor/__main__.py`, `snow_write.py`, `scripts/dev/check_sandboxes.py` | the executor's ServiceNow user: may create `change_request` and nothing else; called at `SERVICENOW_BASE_URL`, which must be `https` and `*.service-now.com`. Same naming ban and same optional check |
+| `EXECUTOR_MODE` | `thalam_executor/__main__.py` | `dry-run` (default; records `would_do`, calls nothing) or `live`; anything else is refused. `make executor-live` sets it for one run |
+| `PROPOSAL_EXPIRY_MINUTES` | `thalam_shared/proposals.py`, `thalam_agent/__main__.py`, `scripts/dev/decide.py`, `thalam_executor/store.py` | how long a filed proposal stays open: whole minutes, 1 to 1440, default 240. Read from the same setting by every reader, so none disagrees |
 | `SCREEN_MODEL_DIR` | `thalam_agent/screen/load.py`, `scripts/ops/fetch_screen_models.py` | where the input screen's two models live (default `.models/screen`) |
 | `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | `thalam_agent/tracing.py` | traces. Export is on only when the host is `https` and both keys are real; a missing or placeholder value means no tracing and no error |
 | `JIRA_SANDBOX_CLOUD_ID`, `JIRA_SANDBOX_EMAIL`, `JIRA_READ_TOKEN`, `SERVICENOW_BASE_URL`, `SERVICENOW_READ_USER`, `SERVICENOW_READ_PASSWORD`, `SLACK_BOT_TOKEN`, `ANTHROPIC_FOUNDRY_RESOURCE`, `ANTHROPIC_FOUNDRY_API_KEY`, `LLM_HOSTED_MODEL` | `scripts/dev/check_sandboxes.py` | read-only sandbox checks |
 | `ANTHROPIC_FOUNDRY_RESOURCE`, `LLM_HOSTED_MODEL`, `THALAM_ALERT_EMAIL`, `CLAUDE_ORGANIZATION_NAME`, `CLAUDE_COUNTRY_CODE`, `CLAUDE_INDUSTRY` | `scripts/ops/foundry_park.py`, `tf.py` | Azure guardrails; `tf.py` passes them to Terraform as `TF_VAR_*`, and `ARM_SUBSCRIPTION_ID` comes from `az account show` |
 
-`.env.example` also lists names nothing reads yet (`OTEL_*`, `JIRA_WRITE_TOKEN`, `SERVICENOW_WRITE_*`, `SLACK_APP_TOKEN`): placeholders for
+`.env.example` also lists names nothing reads yet (`OTEL_*`, `SLACK_APP_TOKEN`): placeholders for
 phases not built. They stay in the file; they are not part of the live contract until code reads them.
 
 ## Rules that hold

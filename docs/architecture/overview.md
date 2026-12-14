@@ -160,10 +160,57 @@ is [Lab 04](../labs/04-web-chat-and-input-screen.md).
   (a second allowed region); a knowledge base needs semantic search on, set once with the CLI.
 - **Cost:** ₹0 (a free developer instance and the Free search tier).
 
-Not built yet: group filtering, Slack, the executor and policy. The graph does not work out compound
+Not built yet: group filtering, Slack approval, the watch and rollback. The graph does not work out compound
 questions, such as "is payments-api safe to release before ledger-svc?": each needs a menu entry first.
 
-## Components: the full design (Phases 2 to 8; Phase 2 is built)
+## Built today: Phase 3, slice 1, proposals, one policy and an executor
+
+[SPEC-007](../specs/SPEC-007-phase-3-proposals-policy-and-executor.md) and
+[ADR-0020](../adr/0020-phase-3-proposals-policy-and-executor.md): the first time Thalam changes
+anything. The agent can only *ask*; a person decides in the terminal; a separate process does it.
+The proof to run is [Lab 06](../labs/06-proposals-policy-and-executor.md).
+
+```
+ "propose the release of payments-gw 3.3.0"
+    ▼
+ PICK    propose_release; code takes component and version from the question itself, checks both
+         against a pattern and the graph, builds every word of the proposal from a template
+    ▼
+ POLICY  opa eval on policy/policy.rego (the one copy) ─▶ ask | never  (a missing opa is never)
+    ▼
+ proposal row (as thalam_agent: INSERT, SELECT)  pending, or refused with a reason ─▶ answer says "waiting"
+    ▼
+ make proposals / make decide ID=12 VERDICT=approve     decision row (as thalam_approver)
+    ▼
+ make executor    (as thalam_executor; dry-run by default)
+    for each approved, unexpired, still-ask proposal:
+      policy AGAIN with the graph as it is now ─▶ step 1 Jira version (found by name first)
+                                               ─▶ step 2 ServiceNow change (found by correlation_id)
+      one execution row per step, one outcome row at the end; a repeat run changes nothing
+```
+
+- **Who can do what.** The agent's role gained `SELECT, INSERT` on `proposal` and nothing else among
+  the four new tables: it cannot see a decision, so it cannot learn whether anything was approved. The
+  approver writes `decision` only. The executor reads the proposal, the decision and the graph and
+  writes `execution` and `outcome` only. Nobody can update or delete any of the four, so a proposal's
+  history reads back in order and cannot be rewritten. The write credentials are read by the executor's
+  code alone; a test fails if agent or gateway code names one.
+- **Outside text cannot get in.** A proposal is a validated component, a validated version and fixed
+  words, enforced in Python and again by CHECK constraints. A planted instruction in a Jira description,
+  a ServiceNow change or the chat has nowhere to go (14 planted-text eval cases).
+- **The executor is cautious by default.** Dry-run records `would_do` and calls nothing, and leaves the
+  proposal open. Live needs `make executor-live`, which asks first. An approval expires after four
+  hours by the database's clock. Writes go only to `api.atlassian.com` (Jira) and an https
+  `*.service-now.com` host, with redirects refused, and a failure is recorded from six fixed words, never
+  a response body.
+- **The policy fails closed.** Anything it cannot read, and a missing or broken `opa`, is `never`; there
+  is no `auto`. The Rego tests caught a rule that treated an empty input as allowed.
+- **Cost:** ₹0 (OPA runs locally; nothing new in Azure).
+
+Not built yet: Slack approval, reminders, escalation, and the graph's `interrupt()` and resume
+(SPEC-008, which closes Phase 3); closing a change; releasing a Jira version; rollback.
+
+## Components: the full design (Phases 2 to 8; Phase 2 is built, Phase 3 is under way)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.
 
@@ -206,9 +253,10 @@ None of these is reachable from `agent` or `executor`.
 
 ## Core entities
 
-The nine tables below exist (migrations 0001 to 0003, live contract K1). Three kinds: a mirror
-is made to match its file on every load, a written-once table only gains rows, and the agent's two
-append-only tables are `audit_event` (never read back by it) and `model_call` (read back for the cap).
+The thirteen tables below exist (migrations 0001 to 0005, live contract K1). Three kinds: a mirror
+is made to match its file on every load, a written-once table only gains rows, and the append-only
+tables are `audit_event` (never read back by the agent), `model_call` (read back for the cap) and the
+proposal chain, whose four tables are written by three different roles.
 
 | Table | Meaning |
 |---|---|
@@ -221,11 +269,15 @@ append-only tables are `audit_event` (never read back by it) and `model_call` (r
 | `calendar_window` | freeze and blackout windows. Mirror |
 | `audit_event` | one row per chat turn: who, which thread, the question (capped), the lookup picked, its component and version, the outcome, the guard's verdict and the model. Append-only for the agent |
 | `model_call` | one row per model call, local or hosted: the step (pick or phrase), the provider, the model, tokens in and out, cost in US dollars, latency, the outcome and a short reason such as `parked` or `cap`. No text from a person. Append-only; the agent may read it, because the cap sums it |
+| `proposal` | what the agent wants done: a release's records (a Jira version and a ServiceNow change), the validated component and version, the policy's class (`ask` or `never`) and reason, and `pending` or `refused`. No outside text. Append-only; the agent inserts it and reads it back to find a duplicate |
+| `decision` | a person's approve or deny for one proposal, with who and a reason capped at 200 characters. One per proposal. Written by `thalam_approver` only; the agent cannot even read it |
+| `execution` | one row per executor step: `jira.create_version` or `servicenow.create_change`, and `done`, `already_done`, `would_do` or `failed` with a short reason from our own vocabulary. Written by `thalam_executor` only |
+| `outcome` | the proposal's final result: `done`, `partial`, `failed`, `denied`, `expired` or `refused`. One per proposal. Written by `thalam_executor` only |
 
 LangGraph's three checkpoint tables live in schema `agent`, apart from these.
 
-Not built yet, and added by the phase that needs it: `proposal` → `decision` → `execution` →
-`outcome`, Kaval's chain unchanged, in Phase 3; `check` and `check_result` in Phase 4.
+Not built yet, and added by the phase that needs it: `check` and `check_result` in Phase 4. The
+proposal chain is Kaval's, unchanged, and arrived with SPEC-007 in Phase 3.
 
 ## Release life cycle
 
@@ -245,3 +297,9 @@ proposal exists. From Phase 3, each arrow that touches an outside system is a pr
 4. Executor → outside systems (scoped bot accounts, idempotency keys).
 5. Loader → release history (built in Phase 1): Postgres grants let `thalam_loader` only insert
    into `release`, `release_need` and `release_event`, and let `thalam_reader` only read (K2).
+6. Agent → approval (built in Phase 3, slice 1): the agent's role can insert and read a `proposal` and
+   cannot see a `decision`, so nothing it says can approve itself. `thalam_approver` writes the
+   decision and `thalam_executor` acts on it; neither can write a proposal (K2).
+7. Executor → Jira and ServiceNow: the only code that holds a write credential, which it reads from
+   settings no agent or gateway code may name. It starts in dry-run, and each step is found-or-created
+   in the outside system by name or `correlation_id` before it writes.
