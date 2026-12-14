@@ -1,0 +1,23 @@
+{
+  "version": "1.23.2",
+  "released": "2026-12-09",
+  "source": "https://github.com/open-policy-agent/opa/releases",
+  "assets": {
+    "windows-amd64": {
+      "name": "opa_windows_amd64.exe",
+      "sha256": "756e0cef0728faa766bdb3658398cc2217d54d131f8a9fb1fe1736f1172b9f56"
+    },
+    "linux-amd64": {
+      "name": "opa_linux_amd64_static",
+      "sha256": "287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b"
+    },
+    "linux-arm64": {
+      "name": "opa_linux_arm64",
+      "sha256": "1bc7923c8fea05f3c32cdb3c931dc09303eac82310ebd364ba703f745280ceda"
+    },
+    "darwin-amd64": {
+      "name": "opa_darwin_amd64",
+      "sha256": "69ba51f90105339b3803f57a855d01f8db1480616cd2a35d5630c3063aac1358"
+    }
+  }
+}

@@ -89,3 +89,6 @@ docs/azure-snapshot.json
 # The Jira import file made by `make jira-csv` (SPEC-003-R12)
 /build/
 .models/
+
+# ─── pinned tools fetched by `make opa-install` (SPEC-007-R4) ───
+.tools/

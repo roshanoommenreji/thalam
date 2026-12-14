@@ -19,6 +19,14 @@ test: ## pytest, then the spec coverage table (SPEC-001-R8)
 	uv run pytest -q
 	uv run python scripts/dev/spec_coverage.py
 
+.PHONY: opa-install
+opa-install: ## Fetch the pinned OPA binary into .tools/, checksum-verified (SPEC-007-R4)
+	uv run python scripts/ops/opa_install.py
+
+.PHONY: policy-test
+policy-test: ## The Rego tests for policy/policy.rego (SPEC-007-R4)
+	uv run python scripts/ops/policy_test.py
+
 .PHONY: hooks
 hooks: ## Install the pre-commit and commit-msg hooks
 	bash scripts/dev/install-hooks.sh

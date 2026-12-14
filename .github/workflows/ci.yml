@@ -78,6 +78,7 @@ jobs:
       THALAM_AGENT_PASSWORD: ci-only-agent
       THALAM_APPROVER_PASSWORD: ci-only-approver
       THALAM_EXECUTOR_PASSWORD: ci-only-executor
+      THALAM_REQUIRE_OPA: "1" # a policy test with no opa binary fails here, never skips (SPEC-007-R4)
       THALAM_REQUIRE_DB: "1" # a database test that cannot connect fails here, never skips (SPEC-002-R14)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,6 +97,10 @@ jobs:
         run: uv run alembic downgrade base && uv run alembic upgrade head
       - name: database roles (SPEC-002-R3)
         run: uv run python scripts/ops/db_roles.py
+      - name: opa, the pinned binary, checksum-verified (SPEC-007-R4)
+        run: uv run python scripts/ops/opa_install.py
+      - name: opa test policy/ (SPEC-007-R4)
+        run: .tools/opa test policy/ -v
       - run: uv run pytest -ra
       - name: spec coverage (job summary, SPEC-001-R8)
         run: uv run python scripts/dev/spec_coverage.py
