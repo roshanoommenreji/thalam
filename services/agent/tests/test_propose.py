@@ -63,7 +63,7 @@ def test_a_release_in_the_graph_is_filed_and_the_answer_says_what_happens_next()
     assert facts.title == "Proposal for payments-gw 3.3.0"
     assert facts.lines == (
         "proposal 1 filed for payments-gw 3.3.0: a Jira version and a ServiceNow change",
-        "it waits for a person's approval: make decide 1 approve",
+        "it waits for a person's approval: make decide ID=1 VERDICT=approve",
         "nothing has been created yet",
     )
     assert sink.filed == [(ReleaseRecords("payments-gw", "3.3.0"), ASK, "roshan", "t1")]

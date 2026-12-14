@@ -197,8 +197,8 @@ def _filed(title: str, record: ReleaseRecords, verdict: Verdict, filed: Filed) -
                          outcome="refused")
         return Facts(title, (f"proposal {filed.number} is already on file for {label} "
                              "(filed in the last 4 hours)",
-                             f"it waits for a person's approval: make decide {filed.number} "
-                             "approve", "nothing has been created yet"))
+                             f"it waits for a person's approval: make decide ID={filed.number} "
+                             "VERDICT=approve", "nothing has been created yet"))
     if verdict.klass == "never":
         why = _WHY_REFUSED.get(verdict.reason, "the policy does not allow it")
         return Facts(title, (f"proposal {filed.number} was refused by policy: {why}",
@@ -206,7 +206,8 @@ def _filed(title: str, record: ReleaseRecords, verdict: Verdict, filed: Filed) -
                      outcome="refused")
     return Facts(title, (f"proposal {filed.number} filed for {label}: a Jira version and a "
                          "ServiceNow change",
-                         f"it waits for a person's approval: make decide {filed.number} approve",
+                         "it waits for a person's approval: make decide "
+                         f"ID={filed.number} VERDICT=approve",
                          "nothing has been created yet"))
 
 
