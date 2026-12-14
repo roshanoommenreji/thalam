@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import base64
 import json
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from http.client import HTTPException
@@ -19,9 +18,8 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from pydantic import BaseModel, ConfigDict
+from thalam_shared.proposals import COMPONENT, VERSION
 
-_COMPONENT = re.compile(r"[a-z0-9-]{1,40}")
-_VERSION = re.compile(r"\d{1,9}\.\d{1,9}\.\d{1,9}")
 _FIELDS = "number,state,approval,start_date,end_date,risk,type,short_description,justification"
 Send = Callable[[Request], bytes]
 
@@ -99,7 +97,7 @@ class LiveServiceNow:
         self._send = send
 
     def change(self, component: str, version: str) -> Change | None:
-        if not (_COMPONENT.fullmatch(component) and _VERSION.fullmatch(version)):
+        if not (COMPONENT.fullmatch(component) and VERSION.fullmatch(version)):
             return None
         query = urlencode({"sysparm_query": f"correlation_id={component}@{version}",
                            "sysparm_fields": _FIELDS, "sysparm_display_value": "true",
