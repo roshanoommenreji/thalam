@@ -1,8 +1,8 @@
 # SPEC-007 — Phase 3, slice 1: proposals, policy and the executor
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 3 · THL-4 (the Phase 3 epic); one story per plan task
-- **Approved by / date:** (Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-14, as drafted: the split, questions 2 to 12 and the two new database roles
 
 > `CLAUDE.md` wins over anything written here. Drafted through `superpowers:brainstorming` on
 > 2026-12-14 ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)). Phase 3 is the first time Thalam
@@ -74,7 +74,7 @@ release records for 3.3.0" once, not twice. Each step is policy-checked and exec
 
 | # | Question | Answer | Date |
 |---|---|---|---|
-| 1 | One spec or several for Phase 3? | Two: this one (the safe core, approved from the terminal), then SPEC-008 (Slack, expiry steps, `interrupt()`) | |
+| 1 | One spec or several for Phase 3? | Two: this one (the safe core, approved from the terminal), then SPEC-008 (Slack, expiry steps, `interrupt()`) | 2026-12-14 |
 
 Questions 2 and later are the AI's proposals, made with the design on 2026-12-14 and approved when
 this spec is:

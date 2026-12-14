@@ -121,7 +121,7 @@ command-line slice on 2026-12-12 (SPEC-003), and the hosted pick, the cap and th
 
 ## Phase 3 — Proposals, policy, approval, executor · `[ ]`
 
-Cut in two (2026-12-14): [SPEC-007](docs/specs/SPEC-007-phase-3-proposals-policy-and-executor.md), the safe core: proposals, policy, a decision from the terminal and the executor (**draft, awaiting approval**); then SPEC-008, the Slack approval card, reminders, escalation and `interrupt()` with resume.
+Cut in two (2026-12-14): [SPEC-007](docs/specs/SPEC-007-phase-3-proposals-policy-and-executor.md), the safe core: proposals, policy, a decision from the terminal and the executor (**approved 2026-12-14**); then SPEC-008, the Slack approval card, reminders, escalation and `interrupt()` with resume.
 
 - [ ] Proposal schema and the `propose_*` tools (the agent's only "write")
 - [ ] OPA policy: every action `ask`; `never` list (e.g. close a change as successful without a
