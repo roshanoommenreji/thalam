@@ -249,9 +249,9 @@ can create a change; the two read users still cannot write), `.env.example`
 
 ### Task 10: Live proof and the Definition of Done (SPEC-007-R15)
 
-- [ ] **Needed first:** the Jira bot write token (Roshan), `thalam.write` on the instance (I create it,
+- [x] **Needed first:** the Jira bot write token (Roshan), `thalam.write` on the instance (I create it,
   with the console as in Lab 05), a sandbox project with versions allowed.
-- [ ] Run Lab 06's sequence in dry-run, then ask Roshan's go, then live: a proposal from the chat; the
+- [x] Run Lab 06's sequence in dry-run, then ask Roshan's go, then live: a proposal from the chat; the
   freeze refusal; a denial that changes nothing; an approval in dry-run (nothing created), then live (one
   Jira version, one ServiceNow change); a second live run changing nothing; an approval older than the
   expiry refused (set `PROPOSAL_EXPIRY_MINUTES=1` for the proof); the agent role refused a write to

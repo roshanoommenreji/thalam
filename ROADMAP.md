@@ -127,8 +127,8 @@ Cut in two (2026-12-14): [SPEC-007](docs/specs/SPEC-007-phase-3-proposals-policy
 - [x] OPA policy: every action `ask`; `never` list (e.g. close a change as successful without a
       post-release check, release into a freeze window) (SPEC-007)
 - [ ] Slack approval card (Kaval ADR-0026, 0048: reminder, escalation, expiry)
-- [ ] Executor: **create Jira version** and **create ServiceNow change** (Change Management API),
-      idempotent, with scoped bot accounts
+- [x] Executor: **create Jira version** and **create ServiceNow change** (Change Management API),
+      idempotent, with scoped bot accounts (SPEC-007; live proof 2026-12-16, Lab 06)
 - [ ] LangGraph `interrupt()` → resume on the executor's recorded outcome
 - [x] `proposal` → `decision` → `execution` → `outcome` tables (SPEC-007)
 

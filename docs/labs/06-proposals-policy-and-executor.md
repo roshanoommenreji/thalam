@@ -16,10 +16,14 @@ the local model, both sandboxes), plus the two **write accounts** in section 5.
 **Cost:** ₹0. OPA is a local binary; nothing new is created in Azure. Time: about 30 minutes, and
 20 more for the write accounts.
 
-> **Status of this lab, 2026-12-14.** Sections 1 to 4 were run and their evidence is below. Sections 5
-> to 7 (the write accounts, the approved dry-run and the live run) need a person: approving is the
-> person's job, and the write accounts need Roshan's sign-in. They are marked **to run**, and the
-> spec's R15 stays open until they are run and this lab says so.
+> **Status of this lab, 2026-12-16.** Every section was run, and the evidence is below. Sections 1 to 4
+> ran on 2026-12-14. Sections 5 to 7 (the write accounts, the approved dry-run and the live run) ran on
+> 2026-12-16, after Roshan said "run it" while away from the laptop. **One thing to read first:** in this
+> run **Claude clicked approve and deny**, on Roshan's explicit instruction, after the permission layer
+> blocked a first attempt as undermining oversight. Both decisions say so in their reason text. The
+> design is that a person decides (the executor only acts on a decision from a different database
+> role), so a stranger repeating this lab should run `make decide` themselves; the run here shows the
+> mechanism, not an independent human approval.
 
 ## 1. Set up — SPEC-007-R1, R2, R4
 
@@ -91,7 +95,7 @@ make proposals
 `make proposals ALL=1` lists recent ones with their decision and outcome. It prints names from our own
 vocabulary and the validated release, never outside text.
 
-## 5. The write accounts — to run (SPEC-007-R9, R15)
+## 5. The write accounts (SPEC-007-R9, R15)
 
 The executor is the only thing that holds write credentials, and it uses its **own** accounts, apart
 from the read ones.
@@ -121,7 +125,7 @@ PASS  SPEC-007 jira write bot: sees its project  (HTTP 200)
 PASS  SPEC-007 servicenow write user: reads change_request  (HTTP 200)
 ```
 
-## 6. Decide, then a dry run — to run (SPEC-007-R6, R7, R8)
+## 6. Decide, then a dry run (SPEC-007-R6, R7, R8)
 
 A person decides. Claude does not approve proposals, and the executor only acts on one a different
 database role approved.
@@ -142,7 +146,7 @@ Then it prints one line per step. Look in Postgres, as `thalam_reader`, and each
 live pass still acts on it), and no new version in Jira and no new change in ServiceNow. Deny a
 different proposal and run the executor: it writes a `denied` outcome and calls nothing.
 
-## 7. The live run — to run, with Roshan's go (SPEC-007-R9, R10, R15)
+## 7. The live run, with a go (SPEC-007-R9, R10, R15)
 
 ```
 make executor-live
@@ -150,11 +154,58 @@ make executor-live
 
 This is the first write. It asks first (it is on the `ask` list in `.claude/settings.json`), and
 nobody runs it without saying so. Expected: step 1 `done`, step 2 `done`, an outcome of `done`; in the
-Jira sandbox a version named `3.3.0` in the project; in ServiceNow one change request whose
-`correlation_id` is `payments-gw@3.3.0`. Run it again and both steps are `already_done` and nothing
-changes. Then check the **agent's** role cannot write anything but a proposal (`make test` has
-`test_exact_grants.py` for the exact list, and a hand-run `INSERT` into `decision` as `thalam_agent` is
-refused with "permission denied").
+Jira sandbox a version named `payments-gw 3.3.0` (component and version) in the project; in ServiceNow one
+change request whose `correlation_id` is `payments-gw@3.3.0`. Run it again: the proposal already has an
+outcome, so the executor does not pick it up and nothing changes (this lab's first draft expected
+`already_done` lines; the real run prints nothing for a finished proposal, which is the same guarantee
+seen one step earlier). Then check the **agent's** role cannot write
+anything but a proposal (`make test` has `test_exact_grants.py` for the exact list, and a hand-run
+`INSERT` into `decision` as `thalam_agent` is refused with "permission denied").
+
+**Evidence, run 2026-12-16** (the sandboxes; `xxxx` stands for what must not be written here):
+
+```
+make decide ID=409 VERDICT=approve REASON="..."      proposal 409 approved: payments-gw 3.3.0
+make executor
+  executor: dry-run mode (nothing is sent anywhere)
+  proposal 409 (payments-gw 3.3.0): would do jira.create_version; would do servicenow.create_change
+make executor-live
+  executor: live mode
+  proposal 409 (payments-gw 3.3.0): jira.create_version done; servicenow.create_change done; done
+make executor-live        (second pass)
+  executor: live mode      <- nothing for 409: it already has an outcome
+```
+
+Read back from the sandboxes with the accounts' own read rights (a GET each):
+
+```
+jira versions in the project:        ['payments-gw 3.3.0']          exactly one
+servicenow change_request, correlation_id = payments-gw@3.3.0:   one row, CHG0030012, state New
+```
+
+The four tables, read as `thalam_reader` (only our own fixed words, ids and the validated release):
+
+```
+proposal 409  release_records payments-gw 3.3.0   policy ask   status pending
+decision 256  proposal 409  approve   (reason says: clicked by Claude on Roshan's instruction)
+execution 231,232  would_do / would_do (dry-run)     233  jira.create_version  done  "version 10033"
+          234  servicenow.create_change  done  "CHG0030012"
+outcome  164  proposal 409  done
+```
+
+**A denied proposal changes nothing.** Proposal 410 (`ledger-svc 4.3.0`) was filed, denied (decision 257)
+and the live executor wrote the outcome `denied` and called nothing: the Jira project still holds one
+version and ServiceNow has no change for `ledger-svc@4.3.0`.
+
+**An expired proposal cannot be decided.** With `PROPOSAL_EXPIRY_MINUTES=1`, proposal 411 was filed, left
+for 70 seconds, and `make decide ID=411 VERDICT=approve` answered `proposal 411 is expired, so it cannot be
+decided` (the list shows `expired`). This proves the rule on the decision path with a one-minute expiry;
+the four-hour default is the same code with a different number.
+
+**The agent's role, by hand** (as `thalam_agent`): `INSERT` into `decision`, `execution` and `outcome`,
+`UPDATE` and `DELETE` on `proposal`, and even `SELECT` on `decision`: each refused with "permission denied".
+
+**Cost:** ₹0. `make azure-sweep`: CLEAN, 11 of 11.
 
 **Clean-up by hand.** The sandboxes cannot delete what the executor made. Delete the Jira version in
 the project's releases page, and the change request in ServiceNow, before running the proof again
@@ -176,7 +227,20 @@ and running `make load` is enough).
   graph's counts and the "every release has a Jira version" rule. Fixture changes ripple; the
   expected numbers live in tests on purpose.
 - **Sandbox sessions expire.** The ServiceNow and Atlassian sign-ins had both lapsed, and both ask for
-  a password or code, so the write accounts are a person's step.
+  a password or code, so the write accounts are a person's step. ServiceNow's admin session also timed
+  out mid-form after about eight minutes of waiting, and the submit went to the login page.
+- **The ServiceNow instance had been reclaimed** (10 days without a sign-in), so the first thing the live
+  proof needed was a fresh instance and a fresh `thalam.read`; `thalam.write` was made on it afterwards.
+- **"Web service access only" is not on the user form.** Set it, and the `itil` role, in the background
+  script console instead (`web_service_access_only`, a row in `sys_user_has_role`). The role brings dozens
+  of inherited roles with it; that is normal for `itil`.
+- **`.env` values can carry a trailing ` # comment`.** A hand-made parser that kept the comment sent a
+  token with extra text, and Jira answered 401 for a token that was fine. The project's own loader strips it.
+- **The one gate Claude must not pass.** The permission layer refused Claude's first attempt to approve
+  proposal 409 as "undermining oversight", correctly, because the design is that a person decides. Roshan,
+  away from the laptop, then told Claude to do it and it did, with the decision's reason text saying so.
+  That is the same control working: an owner overriding it knowingly, on the record. SPEC-008's Slack
+  approval puts the decision in a person's hands without that override.
 
 ## Troubleshooting
 

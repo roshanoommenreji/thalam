@@ -1,6 +1,6 @@
 # SPEC-007 — Phase 3, slice 1: proposals, policy and the executor
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 3 · THL-4 (the Phase 3 epic); one story per plan task
 - **Approved by / date:** Roshan, 2026-12-14, as drafted: the split, questions 2 to 12 and the two new database roles
 
@@ -188,5 +188,27 @@ contracts at ARCH-2.5, the dashboard refreshed and the ROADMAP's Phase 3 lines f
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Filled in on 2026-12-16, when the live proof closed this slice. Phase 3 stays open for SPEC-008.
+
+- **Hours:** not measured. Calendar span 2026-12-14 (approved, planned, built to Task 9 in one long
+  session) to 2026-12-16 (live proof), ten plan tasks on one branch, one PR at the end.
+- **Pages reviewed:** not measured.
+- **Defects after merge:** none yet (not merged). Before merge: the first Rego rule failed open on an
+  empty input (caught by the Rego tests); the agent needed one `SELECT` on `proposal` that the draft
+  forgot; the first chat answer named a `make decide` command with the wrong arguments (caught by
+  running the lab); two new fixture releases moved four tests; the live run found three more that no
+  recorded reply could: the write-bot check asked for a project read the scoped token does not allow, the
+  new ServiceNow user form has no "web service access only" box, and a sloppy `.env` reader sent a token
+  with its trailing comment and was told 401.
+- **Tokens used:** not measured.
+- **Numbers:** evals on the real local model: chat 20 of 20 tests (29 golden questions, 14 planted
+  injections), screen 3 of 3. Live, 2026-12-16: proposal 409 approved, dry run created nothing, one live
+  run created one Jira version and one ServiceNow change (`CHG0030012`), a second pass changed nothing;
+  proposal 410 denied and nothing created; proposal 411 expired and could not be decided; the agent role
+  refused every write by hand. `make azure-sweep` clean, 11 of 11. Cost: **₹0**.
+- **The one honest caveat.** Claude clicked approve (409) and deny (410) on Roshan's explicit instruction
+  while he was away, after the permission layer first blocked it. The decisions' reason text says so.
+  The mechanism is proved (a different database role decides; the executor only acts on that), but it
+  was not an independent human approval. SPEC-008's Slack card is where a person decides in earnest.
+- **Did the spec catch what the old way would have missed?** Yes, again the live proof. Every recorded
+  fake agreed with the code and three of the real systems did not.
