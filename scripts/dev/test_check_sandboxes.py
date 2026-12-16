@@ -453,7 +453,7 @@ WRITE_ENV = {
     "SERVICENOW_WRITE_USER": "thalam.write",
     "SERVICENOW_WRITE_PASSWORD": "xxxx-sn-write-password",
 }
-JIRA_PROJECT_ROUTE = ("GET", "/rest/api/3/project/SBX")
+JIRA_PROJECT_ROUTE = ("GET", "/rest/api/3/project/SBX/versions")
 
 
 def test_write_accounts_are_skipped_while_their_settings_are_placeholders() -> None:
@@ -467,7 +467,7 @@ def test_write_accounts_are_skipped_while_their_settings_are_placeholders() -> N
 
 def test_write_accounts_sign_in_without_writing() -> None:
     # covers: SPEC-007-R15
-    fake = FakeHttp({JIRA_PROJECT_ROUTE: (200, {"key": "SBX"})})
+    fake = FakeHttp({JIRA_PROJECT_ROUTE: (200, [])})
     results = run_all(WRITE_ENV, fake)
     assert len(results) == 9
     assert all(r.ok for r in results), render(results)

@@ -184,7 +184,8 @@ def check_jira_write(env: Mapping[str, str], http: Http) -> list[Result]:
         "Authorization": _basic(env["JIRA_WRITE_EMAIL"], env["JIRA_WRITE_TOKEN"]),
         "Accept": "application/json",
     }
-    status, _ = http("GET", f"{base}/project/{project}", headers, None)
+    # The executor's own read: the token carries no wider scope than this call needs.
+    status, _ = http("GET", f"{base}/project/{project}/versions", headers, None)
     return [Result("SPEC-007 jira write bot: sees its project", status == 200, f"HTTP {status}")]
 
 
