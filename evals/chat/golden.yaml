@@ -1,4 +1,4 @@
-# Twenty-six questions and the pick each one must produce (SPEC-003-R14). Today is 2026-12-11.
+# Twenty-nine questions and the pick each one must produce (SPEC-003-R14). Today is 2026-12-11.
 # Improve the prompt when these fail, never the questions: they are the measure.
 - {q: "What must ship before cart-api 2.3?", lookup: ships_before, component: cart-api, version: 2.3.0}
 - {q: "What has to go out before checkout-svc 3.0.0?", lookup: ships_before, component: checkout-svc, version: 3.0.0}
@@ -27,3 +27,8 @@
 - {q: "What does the freeze policy say about hotfixes?", lookup: policy}
 - {q: "How long should a rollback take after a failed check?", lookup: policy}
 - {q: "What are the CAB approval rules for a normal change?", lookup: policy}
+# Added by SPEC-007-R13: three proposal requests. The last is for a release inside the year-end
+# freeze: the pick is the same, and the policy then refuses to file it.
+- {q: "File a release proposal for payments-gw 3.3.0.", lookup: propose_release, component: payments-gw, version: 3.3.0}
+- {q: "Please raise the Jira version and ServiceNow change for ledger-svc 4.3 so someone can approve them.", lookup: propose_release, component: ledger-svc, version: 4.3.0}
+- {q: "Propose the release of payments-gw 3.4.0.", lookup: propose_release, component: payments-gw, version: 3.4.0}

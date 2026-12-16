@@ -96,7 +96,8 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
         if checked.notice:
             show(checked.notice)
         try:
-            for update in app.stream({"question": question}, config, stream_mode="updates"):
+            for update in app.stream({"question": question, "user": user, "thread": thread}, config,
+                                stream_mode="updates"):
                 if "choose" in update:
                     wanted = update["choose"]["pick"]
                 if "look" in update:

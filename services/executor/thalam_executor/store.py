@@ -1,0 +1,99 @@
+"""Everything the executor does to Postgres, as thalam_executor (SPEC-007-R1, R7).
+
+Time is the database's: whether a proposal is expired is a comparison against `now()` in SQL, so
+the agent, the approver and the executor can never disagree because their clocks differ.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass
+
+from sqlalchemy import Connection, text
+from sqlalchemy.orm import Session
+from thalam_shared.db import engine
+from thalam_shared.graph import Graph
+from thalam_shared.graph_read import load_graph
+
+Begin = Callable[[], AbstractContextManager[Connection]]
+
+
+@dataclass(frozen=True)
+class Candidate:
+    number: int
+    component: str
+    version: str
+    status: str  # pending | refused
+    verdict: str  # approve | deny | "" when nobody has decided
+    expired: bool  # by the database's clock
+    steps: tuple[tuple[str, str], ...]  # (step, result) rows already recorded, oldest first
+    seconds_since_failure: int | None  # None when no step has failed
+
+    def done(self, step: str) -> bool:
+        return any(s == step and r in ("done", "already_done") for s, r in self.steps)
+
+    def has(self, step: str, result: str) -> bool:
+        return (step, result) in self.steps
+
+
+def begin_executor() -> AbstractContextManager[Connection]:
+    return engine("executor").begin()
+
+
+@contextmanager
+def read_graph() -> Iterator[Graph]:
+    reader = engine("executor").execution_options(isolation_level="REPEATABLE READ",
+                                                  postgresql_readonly=True)
+    with Session(reader) as session, session.begin():
+        yield load_graph(session)
+
+
+# Proposals that have no outcome yet and are worth looking at: refused ones (to record them), any
+# decided one, and any that has run out of time. A proposal still waiting for its decision, inside
+# its window, is left alone.
+CANDIDATES = text("""
+    SELECT p.id, p.component, p.version, p.status, coalesce(d.verdict, ''),
+           p.at <= now() - make_interval(mins => :minutes) AS expired
+    FROM proposal p
+    LEFT JOIN decision d ON d.proposal_id = p.id
+    WHERE NOT EXISTS (SELECT 1 FROM outcome o WHERE o.proposal_id = p.id)
+      AND (p.status = 'refused' OR d.verdict IS NOT NULL
+           OR p.at <= now() - make_interval(mins => :minutes))
+    ORDER BY p.id
+""")
+STEPS = text("""
+    SELECT proposal_id, step, result, round(extract(epoch FROM now() - at))::int
+    FROM execution WHERE proposal_id = ANY(:ids) ORDER BY id
+""")
+
+
+def candidates(connection: Connection, minutes: int) -> list[Candidate]:
+    rows = connection.execute(CANDIDATES, {"minutes": minutes}).all()
+    steps: dict[int, list[tuple[str, str]]] = {row[0]: [] for row in rows}
+    failed: dict[int, int] = {}
+    if rows:
+        for number, step, result, age in connection.execute(
+                STEPS, {"ids": [row[0] for row in rows]}):
+            steps[number].append((step, result))
+            # Oldest first, so the last row decides: a failure is only "recent" if it is the
+            # newest thing that happened to this proposal.
+            if result == "failed":
+                failed[number] = age
+            else:
+                failed.pop(number, None)
+    return [Candidate(row[0], row[1], row[2], row[3], row[4], bool(row[5]),
+                      tuple(steps[row[0]]), failed.get(row[0])) for row in rows]
+
+
+def record_execution(connection: Connection, number: int, step: str, result: str,
+                     detail: str) -> None:
+    connection.execute(
+        text("INSERT INTO execution (proposal_id, step, result, detail)"
+             " VALUES (:id, :step, :result, :detail)"),
+        {"id": number, "step": step, "result": result, "detail": detail})
+
+
+def record_outcome(connection: Connection, number: int, result: str) -> None:
+    connection.execute(text("INSERT INTO outcome (proposal_id, result) VALUES (:id, :result)"),
+                       {"id": number, "result": result})

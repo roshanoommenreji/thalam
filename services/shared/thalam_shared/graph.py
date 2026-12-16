@@ -203,6 +203,13 @@ def prod_version(g: Graph, name: str) -> str | None:
     return str(max(released)) if released else None
 
 
+def in_freeze(g: Graph, found: Release) -> bool:
+    """Does the release's window touch any freeze or blackout window? One day of overlap is enough:
+    the policy refuses a release that would deploy inside a window, not only one that starts in it
+    (SPEC-007-R4)."""
+    return any(w.starts <= found.window[1] and w.ends >= found.window[0] for w in g.windows)
+
+
 def release(g: Graph, name: str, version: str) -> Release:
     _component(g, name)
     wanted = parse_version(version)

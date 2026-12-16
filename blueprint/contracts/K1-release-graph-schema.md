@@ -1,16 +1,16 @@
-# K1: release-graph schema (Postgres, migrations 0001 to 0004)
+# K1: release-graph schema (Postgres, migrations 0001 to 0005)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2) and ACR-006 (ARCH-2.3). Provider:
+> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2), ACR-006 (ARCH-2.3) and ACR-008 (ARCH-2.5). Provider:
 > C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py`,
-> `0002_agent_state.py`, `0003_model_call.py` and `0004_audit_screen.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
+> `0002_agent_state.py`, `0003_model_call.py`, `0004_audit_screen.py` and `0005_proposals.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
 > that (`alembic check`, `test_the_check_constraints_and_the_models_agree`). Confidence: high. Read
 > from the code; no database was opened.
 
-Nine tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
+Thirteen tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
 `fk_<table>_<col>_<ref>`, `ck_<table>_<name>`. No foreign key cascades. Revision `0001` has
 `down_revision = None` and makes the first seven tables; revision `0002` (`down_revision = '0001'`)
 makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) makes
-`model_call`; revision `0004` (`down_revision = '0003'`) adds `audit_event.screen`.
+`model_call`; revision `0004` (`down_revision = '0003'`) adds `audit_event.screen`; revision `0005` (`down_revision = '0004'`) makes `proposal`, `decision`, `execution` and `outcome`.
 
 | Table | Kind | Columns (all NOT NULL unless marked `?`) |
 |---|---|---|
@@ -23,6 +23,10 @@ makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) m
 | `calendar_window` | mirror | `id` pk; `name` text unique; `kind` text; `starts` date; `ends` date; checks `kind`: `kind IN ('freeze','blackout')`, `order`: `ends >= starts` |
 | `audit_event` | append-only | `id` pk identity; `at` timestamptz default `now()`; `actor`, `thread`, `question` (flattened and capped before it is written), `lookup`, `component`, `version`, `outcome`, `verdict`, `model` text; `screen` text default `''` (the input screen's layer verdicts, names, scores and counts, never a value: `pii:ok email=1; injection:ok 0.00; topic:ok 0.76`; added by migration 0004, SPEC-005-R9); check `outcome`: `outcome IN ('answered','refused','unavailable')` |
 | `model_call` | append-only | `id` pk identity; `at` timestamptz default `now()`; `thread`, `purpose`, `provider`, `model`, `detail` text; `tokens_in`, `tokens_out`, `latency_ms` int; `cost_usd` numeric(14,8); `outcome` text; checks `purpose`: `purpose IN ('pick','phrase')`, `provider`: `provider IN ('local','hosted')`, `outcome`: `outcome IN ('ok','failed','skipped')` |
+| `proposal` | append-only | `id` pk identity; `at` timestamptz default `now()`; `kind` text; `component`, `version` text; `idempotency_key` text (`<component>@<version>`); `filed_by`, `thread` text; `policy_class` text; `reason` text (our own words, from the policy); `status` text; index `ix_proposal_idempotency_key` on (`idempotency_key`, `at`); checks `kind`: `kind IN ('release_records')`, `component`: `component ~ '^[a-z0-9-]{1,40}$'`, `version`: `version ~ '^[0-9]{1,9}[.][0-9]{1,9}[.][0-9]{1,9}$'`, `policy_class`: `policy_class IN ('ask','never')`, `status`: `status IN ('pending','refused')`, `class_status`: `(policy_class = 'never') = (status = 'refused')` (SPEC-007-R1, R4) |
+| `decision` | append-only | `id` pk identity; `at`; `proposal_id` fk proposal, unique; `verdict` text; `decided_by` text; `reason` text; checks `verdict`: `verdict IN ('approve','deny')`, `reason`: `char_length(reason) <= 200` (SPEC-007-R1, R6) |
+| `execution` | append-only | `id` pk identity; `at`; `proposal_id` fk proposal; `step` text; `result` text; `detail` text (our own vocabulary, never a response body); checks `step`: `step IN ('jira.create_version','servicenow.create_change')`, `result`: `result IN ('done','already_done','would_do','failed')` (SPEC-007-R1, R9) |
+| `outcome` | append-only | `id` pk identity; `at`; `proposal_id` fk proposal, unique; `result` text; check `result`: `result IN ('done','partial','failed','denied','expired','refused')` (SPEC-007-R1, R7) |
 
 `release_event` checks, exactly:
 - `kind`: `kind IN ('state', 'replan')`
@@ -54,9 +58,17 @@ makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) m
 6. **Schema `agent`** holds LangGraph's three checkpoint tables (`checkpoints`, `checkpoint_blobs`,
    `checkpoint_writes`). The migration only creates the schema; `scripts/ops/db_roles.py` creates
    the tables with LangGraph's own setup, as the owner, so the agent never has `CREATE`.
-7. Documented but **not** in the schema: `proposal`, `decision`, `execution`, `outcome`, `check`,
-   `check_result`, and a version range on `dependency` (the range moved to `release_need`). See the
-   drift report.
+7. **The proposal chain** (`proposal` → `decision` → `execution` → `outcome`, SPEC-007) is append-only
+   and holds **no free text from outside**: `component` and `version` are validated in code and again by
+   the CHECKs above, and every other column is a name from our own vocabulary or a person's id.
+   The agent files a proposal (`INSERT`); the approver writes a decision; the executor writes one
+   `execution` row per step and one `outcome`. Nothing is ever updated or deleted, so "open" is
+   derived: a proposal with no decision and not expired. Expiry reads the database clock.
+   `proposal` has no unique index on the key: a duplicate within the open window is stopped by the
+   agent under an advisory lock (SPEC-007-R3), and a unique index would also block a legitimate
+   re-proposal once an earlier one has finished.
+8. Documented but **not** in the schema: `check`, `check_result`, and a version range on
+   `dependency` (the range moved to `release_need`). See the drift report.
 
 ## Change rule
 

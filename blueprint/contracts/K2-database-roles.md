@@ -1,7 +1,7 @@
 # K2: database roles and grants
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); `thalam_agent` added by ACR-004
-> (ARCH-2.1), widened by ACR-005 (ARCH-2.2). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
+> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), and given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
 > `scripts/ops/db_roles.py` (`make db-roles`, and CI's "database roles" step) after every
 > `make migrate`. Confidence: high (read from the script and the grant tests; the grants were also
 > exercised live by `make chat`, Lab 02). This is the pilot's rule 3 ("the agent never gets write
@@ -13,6 +13,8 @@
 | `thalam_reader` | yes, `default_transaction_read_only = on` | `SELECT` on every table in `public`; nothing else; no temp tables |
 | `thalam_loader` | yes | see below |
 | `thalam_agent` | yes | see below |
+| `thalam_approver` | yes | see below |
+| `thalam_executor` | yes | see below |
 
 `thalam_loader`, exactly:
 - `component`: `SELECT`, `INSERT`, and `UPDATE (owner, type, lifecycle, description, retired_at)`. No
@@ -20,8 +22,10 @@
 - `dependency`: `SELECT`, `INSERT`, `DELETE`.
 - `release_item`, `calendar_window`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`.
 - `release`, `release_need`, `release_event`: `SELECT`, `INSERT` only.
-- `USAGE` on all sequences in `public`, except `audit_event_id_seq` and `model_call_id_seq`, which it may not use. It has no access to
-  `model_call` at all.
+- `USAGE` on all sequences in `public`, except `audit_event_id_seq`, `model_call_id_seq` and the four
+  sequences of the proposal tables (`proposal_id_seq`, `decision_id_seq`, `execution_id_seq`,
+  `outcome_id_seq`), which it may not use. It has no access to `model_call` or to any of the four
+  proposal tables at all.
 
 `thalam_agent`, exactly (the chat agent, SPEC-003-R10):
 - `SELECT` on `component`, `dependency`, `release`, `release_need`, `release_event`, `release_item`
@@ -36,13 +40,31 @@
 - `USAGE` on schema `agent`, and `SELECT`, `INSERT`, `UPDATE` on `agent.checkpoints`,
   `agent.checkpoint_blobs` and `agent.checkpoint_writes`. No `DELETE`, no `CREATE`.
 - `search_path = agent, public`. No temp tables.
+- `SELECT` and `INSERT` on `proposal` (SPEC-007-R2), and nothing else among the four proposal
+  tables: it files a proposal and reads proposals back to find an open duplicate. No `UPDATE`,
+  `DELETE` or `TRUNCATE`. It cannot see `decision`, `execution` or `outcome`, so it can never learn
+  or influence whether a proposal was approved.
 
+`thalam_approver`, exactly (the terminal approval, `make proposals` and `make decide`, SPEC-007-R6):
+- `SELECT` on `proposal` and `outcome`.
+- `SELECT` and `INSERT` on `decision`. Nothing else: it cannot write a proposal, an execution or an
+  outcome, and cannot read the graph.
+
+`thalam_executor`, exactly (`make executor`, the only component that writes outside, SPEC-007-R2):
+- `SELECT` on `proposal` and `decision`, and on `component`, `dependency`, `release`,
+  `release_need`, `release_event`, `release_item` and `calendar_window`: it re-evaluates the policy
+  before every step with the graph as it is then (SPEC-007-R5).
+- `SELECT` and `INSERT` on `execution` and `outcome`. It cannot write a proposal or a decision, so it
+  cannot approve its own work, and it cannot write the graph.
+- It holds no Jira or ServiceNow credential through Postgres; those are settings (K3).
+
+No role can `UPDATE`, `DELETE` or `TRUNCATE` any of the four proposal tables.
 ## Rules that hold
 
-1. None of the three roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
+1. None of the five roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
    `REPLICATION`, and none is a member of any role; the script raises if that is ever so.
-2. `PUBLIC` loses `CONNECT` and `TEMPORARY` on the database; only the three roles (and the owner) get `CONNECT`.
-3. Passwords come from `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD` and `THALAM_AGENT_PASSWORD` (K3). The plaintext never
+2. `PUBLIC` loses `CONNECT` and `TEMPORARY` on the database; only the five roles (and the owner) get `CONNECT`.
+3. Passwords come from `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD`, `THALAM_AGENT_PASSWORD`, `THALAM_APPROVER_PASSWORD` and `THALAM_EXECUTOR_PASSWORD` (K3). The plaintext never
    leaves `db_roles.py`: a SCRAM-SHA-256 verifier is computed client-side and passed as a
    transaction-local setting. No statement text or password reaches an error or the server log.
 4. The script is safe to repeat and takes an advisory lock (`hashtext('thalam.db_roles')`).

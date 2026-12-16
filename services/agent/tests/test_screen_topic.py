@@ -41,3 +41,8 @@ def test_the_examples_cover_change_and_policy_questions() -> None:  # covers: SP
     assert sum("change" in e.lower() for e in load_examples()) >= 3
     assert sum("policy" in e.lower() or "runbook" in e.lower() or "cab" in e.lower()
                for e in load_examples()) >= 3
+
+
+def test_the_examples_cover_proposals() -> None:  # covers: SPEC-007-R3
+    examples = " ".join(load_examples()).lower()
+    assert examples.count("proposal") >= 1 and examples.count("propose") >= 1

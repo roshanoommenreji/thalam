@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Create or update thalam_loader, thalam_reader and thalam_agent (SPEC-002-R3, SPEC-003-R10):
+"""Create or update the five application roles (SPEC-002-R3, SPEC-003-R10, SPEC-007-R2):
 `make db-roles`, which also creates LangGraph's checkpoint tables in schema `agent`.
 
-Runs scripts/ops/db-roles.sql as the owner. THALAM_LOADER_PASSWORD, THALAM_READER_PASSWORD and
-THALAM_AGENT_PASSWORD come from the environment, then .env. What is guaranteed about them:
+Runs scripts/ops/db-roles.sql as the owner. THALAM_LOADER_PASSWORD, THALAM_READER_PASSWORD,
+THALAM_AGENT_PASSWORD, THALAM_APPROVER_PASSWORD and THALAM_EXECUTOR_PASSWORD come from the
+environment, then .env. What is guaranteed about them:
   - the plaintext never leaves this process: libpq computes each SCRAM-SHA-256 verifier here, and
     only the verifier is sent, as a bound parameter, and put in the statements the server logs;
   - the script keeps statement text out of the errors it raises (see db-roles.sql);
@@ -28,13 +29,14 @@ SQL = Path(__file__).with_name("db-roles.sql")
 
 
 def apply(connection: Connection, loader_password: str, reader_password: str,
-          agent_password: str) -> None:
+          agent_password: str, approver_password: str, executor_password: str) -> None:
     """Run the roles script inside the caller's transaction (tests roll it back)."""
     raw = connection.connection.driver_connection
     if raw is None:
         raise RuntimeError("no DBAPI connection")
     for name, value in (("loader", loader_password), ("reader", reader_password),
-                        ("agent", agent_password)):
+                        ("agent", agent_password),
+                        ("approver", approver_password), ("executor", executor_password)):
         # Computed here: the server, and so its log, only ever sees the verifier.
         verifier = raw.pgconn.encrypt_password(
             value.encode(), f"thalam_{name}".encode(), b"scram-sha-256").decode()
@@ -63,10 +65,12 @@ def main() -> int:
         loader = setting("THALAM_LOADER_PASSWORD")
         reader = setting("THALAM_READER_PASSWORD")
         agent = setting("THALAM_AGENT_PASSWORD")
+        approver = setting("THALAM_APPROVER_PASSWORD")
+        executor = setting("THALAM_EXECUTOR_PASSWORD")
         owner = engine("owner")
         checkpoint_tables()  # before the grants: a GRANT reaches only tables that exist
         with owner.begin() as connection:
-            apply(connection, loader, reader, agent)
+            apply(connection, loader, reader, agent, approver, executor)
     except MissingSetting as exc:
         print(f"set {exc.args[0]} in .env (see .env.example)", file=sys.stderr)
         return 2
@@ -83,7 +87,8 @@ def main() -> int:
         print(f"db-roles failed: {type(original).__name__}, SQLSTATE {state}{hint}"
               f"{': ' + message if message else ''}", file=sys.stderr)
         return 1
-    print("roles ready: thalam_loader, thalam_reader, thalam_agent")
+    print("roles ready: thalam_loader, thalam_reader, thalam_agent, thalam_approver,"
+          " thalam_executor")
     return 0
 
 

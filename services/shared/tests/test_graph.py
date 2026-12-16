@@ -430,3 +430,21 @@ def test_make_graph_refuses_two_releases_with_one_label() -> None:
 def test_make_graph_refuses_a_component_that_depends_on_itself() -> None:
     with pytest.raises(ValueError, match="a depends on itself"):
         _built(edges=[("a", "a")])
+
+
+def test_a_release_whose_window_touches_a_freeze_is_in_it() -> None:  # covers: SPEC-007-R4
+    from datetime import date
+
+    from thalam_shared.graph import Component, Release, Window, in_freeze, make_graph
+
+    freeze = Window("year-end freeze", "freeze", date(2026, 12, 19), date(2027, 1, 4))
+    def one(start: date, end: date) -> bool:
+        found = Release("a", "1.0.0", "ready", (start, end))
+        return in_freeze(make_graph([Component("a", "t")], [], [found], [freeze]), found)
+
+    assert one(date(2026, 12, 19), date(2026, 12, 19))  # the first day
+    assert one(date(2027, 1, 4), date(2027, 1, 4))      # the last day
+    assert one(date(2026, 12, 18), date(2026, 12, 20))  # starts before, ends inside
+    assert one(date(2026, 12, 1), date(2027, 2, 1))     # spans the whole window
+    assert not one(date(2026, 12, 18), date(2026, 12, 18))
+    assert not one(date(2027, 1, 5), date(2027, 1, 5))

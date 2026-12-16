@@ -34,10 +34,12 @@ def test_eight_components_across_four_teams_and_no_warning() -> None:
     assert {c.owner for c in FIXTURE.catalog.components} == FIXTURE.catalog.groups
     assert FIXTURE.warnings == ()
     assert (len(FIXTURE.releases), sum(len(r.events) for r in FIXTURE.releases),
-            len(FIXTURE.items), len(FIXTURE.windows)) == (17, 81, 14, 2)
+            len(FIXTURE.items), len(FIXTURE.windows)) == (19, 87, 14, 2)
     assert sum(len(c.depends_on) for c in FIXTURE.catalog.components) == 11
     assert sum(len(r.needs) for r in FIXTURE.releases) == 9
-    assert all(r.jira_version_id for r in FIXTURE.releases)  # every release has its Jira version
+    # every release has its Jira version, except the two SPEC-007 leaves for a proposal to create
+    without = {(r.component, r.version) for r in FIXTURE.releases if not r.jira_version_id}
+    assert without == {("payments-gw", "3.3.0"), ("payments-gw", "3.4.0")}
 
 
 def test_the_dependency_web() -> None:
@@ -77,11 +79,11 @@ def test_a_cancelled_and_a_rolled_back_release() -> None:
     assert states["payments-gw 3.2.0"] == "rolled_back"
     assert prod_version(GRAPH, "payments-gw") == "3.1.0"
     assert prod_version(GRAPH, "promo-svc") == "1.2.0"
-    # Neither is in the order, and the lower-version-first rule has nothing to reorder here:
-    # each component has one release in flight.
+    # Neither is in the order. payments-gw has three in flight now (SPEC-007 added 3.3.0 and
+    # 3.4.0), and the lower-version-first rule keeps them in version order.
     assert [r.label for r in release_order(GRAPH)] == [
         "ledger-svc 4.3.0", "payments-gw 3.2.1", "pricing-svc 1.8.0", "cart-api 2.3.0",
-        "checkout-svc 3.0.0", "web-shop 5.1.0"]
+        "payments-gw 3.3.0", "checkout-svc 3.0.0", "payments-gw 3.4.0", "web-shop 5.1.0"]
 
 
 def test_a_slipped_release_shows_its_new_window() -> None:

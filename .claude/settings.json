@@ -64,6 +64,7 @@
       "Bash(terraform apply:*)",
       "Bash(make guardrails-apply:*)",
       "Bash(make foundry-up:*)",
+      "Bash(make executor-live:*)",
       "Bash(kubectl delete:*)",
       "Bash(kubectl apply:*)",
       "Bash(make up:*)",

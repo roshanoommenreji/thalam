@@ -1,11 +1,14 @@
-# covers: SPEC-006-R2, SPEC-006-R6
+# covers: SPEC-006-R2, SPEC-006-R6, SPEC-007-R11
 """The agent's code never mentions the seed user, the search admin key or a write call."""
 from __future__ import annotations
 
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-FORBIDDEN = ("SERVICENOW_SEED", "SERVICENOW_WRITE", "SEARCH_ADMIN_KEY")
+FORBIDDEN = ("SERVICENOW_SEED", "SERVICENOW_WRITE", "SEARCH_ADMIN_KEY",
+             # SPEC-007-R11: the executor's credentials, switch and database roles
+             "JIRA_WRITE", "EXECUTOR_MODE", "thalam_executor", "THALAM_EXECUTOR",
+             "thalam_approver", "THALAM_APPROVER", "thalam_executor")
 
 
 def _sources() -> list[Path]:
@@ -35,3 +38,19 @@ def test_the_only_post_is_the_knowledge_retrieve() -> None:
     posting = {path.name for path in _sources()
                if 'method="POST"' in path.read_text(encoding="utf-8")}
     assert posting <= {"knowledge.py"}
+
+
+def test_no_agent_or_gateway_file_imports_the_executor() -> None:
+    """The executor is a separate process; the agent may not so much as import it (R11)."""
+    hits = [path.name for path in _sources()
+            for text in [path.read_text(encoding="utf-8")]
+            if "thalam_executor" in text or "import executor" in text]
+    assert hits == []
+
+
+def test_the_agent_inserts_only_into_the_proposal_table() -> None:
+    """The one new write the agent has is a proposal row. No other chain table is named."""
+    hits = [f"{path.name}: {name}" for path in _sources()
+            for name in ("models.Decision", "models.Execution", "models.Outcome")
+            if name in path.read_text(encoding="utf-8")]
+    assert hits == []

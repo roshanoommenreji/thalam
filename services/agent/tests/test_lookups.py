@@ -103,7 +103,9 @@ def test_a_loop_in_the_needs_is_reported_not_swallowed() -> None:
 
 def test_releases_in_a_period() -> None:
     facts = ask(Pick(lookup=Lookup.RELEASES), "what is going out next week?")
-    assert facts.lines == ("ledger-svc 4.3.0 · planned · 2026-12-15",)
+    # payments-gw 3.3.0 is the fixture release SPEC-007 files proposals for (window 2026-12-15)
+    assert facts.lines == ("ledger-svc 4.3.0 · planned · 2026-12-15",
+                           "payments-gw 3.3.0 · ready · 2026-12-15")
 
 
 def test_windows_that_have_not_ended() -> None:

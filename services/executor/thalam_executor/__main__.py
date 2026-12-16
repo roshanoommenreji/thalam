@@ -1,0 +1,92 @@
+"""`make executor`: python -m thalam_executor [--loop] (SPEC-007-R8).
+
+Runs one pass, or passes forever with --loop. EXECUTOR_MODE decides what a pass may do:
+`dry-run` (the default) records what it would do and calls no outside API; `live` writes to Jira
+and ServiceNow. Live is chosen by hand, on purpose: nothing here sets it.
+
+Exit codes: 0 done; 1 Postgres unreachable; 2 bad input or a missing setting.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from collections.abc import Callable, Mapping
+
+import psycopg
+from sqlalchemy.exc import SQLAlchemyError
+from thalam_shared.console import utf8_output
+from thalam_shared.env import MissingSetting, setting
+from thalam_shared.proposals import STEP_JIRA, STEP_SNOW, expiry_minutes
+
+from thalam_executor import run, store
+from thalam_executor.jira_write import JiraWriter
+from thalam_executor.snow_write import SnowWriter
+from thalam_executor.steps import Writer
+
+PAUSE_SECONDS = 10
+PLACEHOLDERS = frozenset({"", "placeholder"})
+
+
+def mode_from(read: Callable[[str], str] | None = None) -> str:
+    """EXECUTOR_MODE, defaulting to dry-run. Anything else than the two words is refused."""
+    try:
+        raw = (read or setting)("EXECUTOR_MODE")
+    except MissingSetting:
+        return run.DRY_RUN
+    if raw not in run.MODES:
+        raise ValueError(f"EXECUTOR_MODE must be {run.DRY_RUN} or {run.LIVE}")
+    return str(raw)
+
+
+def _real(name: str) -> str:
+    value = setting(name)
+    if value in PLACEHOLDERS or "<" in value:
+        raise MissingSetting(name)
+    return value
+
+
+def writers_from() -> Mapping[str, Writer]:
+    """Built only in live mode: dry-run never reads a write credential."""
+    return {
+        STEP_JIRA: JiraWriter(_real("JIRA_SANDBOX_CLOUD_ID"), _real("JIRA_WRITE_EMAIL"),
+                              _real("JIRA_WRITE_TOKEN"), _real("JIRA_WRITE_PROJECT")),
+        STEP_SNOW: SnowWriter(_real("SERVICENOW_BASE_URL"), _real("SERVICENOW_WRITE_USER"),
+                              _real("SERVICENOW_WRITE_PASSWORD")),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    utf8_output()
+    parser = argparse.ArgumentParser(prog="thalam_executor")
+    parser.add_argument("--loop", action="store_true", help="keep running, a pass every 10 s")
+    args = parser.parse_args(argv)
+    try:
+        mode, minutes = mode_from(), expiry_minutes()
+        writers = writers_from() if mode == run.LIVE else None
+        print(f"executor: {mode} mode"
+              + (" (nothing is sent anywhere)" if mode == run.DRY_RUN else ""), flush=True)
+        while True:
+            for line in run.run_once(store.begin_executor, store.read_graph, writers, mode,
+                                     minutes):
+                print(line, flush=True)
+            if not args.loop:
+                return 0
+            time.sleep(PAUSE_SECONDS)
+    except MissingSetting as exc:
+        print(f"set {exc.args[0]} in .env (see .env.example)", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 0
+    except (SQLAlchemyError, psycopg.Error):  # not printed: can hold the address and a statement
+        print("Postgres is not reachable as thalam_executor: run `make db-up`, `make migrate` "
+              "and `make db-roles`", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

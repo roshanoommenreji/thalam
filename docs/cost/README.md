@@ -61,6 +61,8 @@ run on the laptop's CPU. A blocked question reaches no model at all, so it also 
 
 SPEC-006's ServiceNow read and Foundry IQ add **₹0**: a ServiceNow personal developer instance is free, and the one Azure AI Search service is on the **Free** tier ($0), in `centralindia` because `eastus2` had no free capacity (ADR-0019). Azure Policy still refuses any tier above Free, the sweep checks it, and semantic search is the free plan only (a monthly allowance, throttled and not billed). The knowledge base uses no model and no embedding, so no tokens are spent. `make azure-sweep` was clean afterwards.
 
+SPEC-007's proposals, policy and executor add **₹0**: the four tables live in the Postgres that already runs locally, OPA is an open-source binary run on the laptop (no server, nothing in Azure), and the Jira and ServiceNow sandboxes are free. A proposal adds no model call (the pick and the summary are the same two calls as before), so the router's cap and the hosted budget are untouched, and no guardrail changed (ADR-0020).
+
 ## Prices checked on 2026-11-22 (Claude Haiku 5.5 re-checked on 2026-12-13: unchanged)
 
 **Claude on Microsoft Foundry.** Anthropic's prices, per million tokens, Global Standard deployment.

@@ -268,7 +268,8 @@ phase = 3
 col = 3
 row = 4.3
 access = "the agent inserts; nobody edits"
-definition = "A row saying what the agent wants done, why, and with what evidence. It is the agent's only output that can lead to a change."
+code = "`migrations/versions/0005_proposals.py` (four append-only tables: `proposal`, `decision`, `execution`, `outcome`), `services/agent/thalam_agent/proposals.py`, `services/shared/thalam_shared/proposals.py`, SPEC-007"
+definition = "A row saying what the agent wants done: a release's records (one Jira version and one ServiceNow change), built in code from a validated component and version and fixed words, never from outside text. It is the agent's only output that can lead to a change. A decision, each execution step and the outcome are rows in three more append-only tables, written by the approver and the executor, so a proposal's whole history reads back in order. Nothing is updated or deleted; \"open\" is derived, and a proposal expires after four hours by the database clock."
 inputs = ["propose_* tool calls from the agent"]
 outputs = ["Rows for policy to classify"]
 
@@ -281,7 +282,8 @@ phase = 3
 col = 4.6
 row = 4.3
 access = "rules in policy/, versioned"
-definition = "Classes every proposed action. Everything starts as ask; never includes releasing into a freeze window or closing a change as successful without a post-release check."
+code = "`policy/policy.rego` and `policy/policy_test.rego` (one copy, run by a pinned `opa eval` that `make opa-install` checks by SHA-256), `services/shared/thalam_shared/policy.py`, SPEC-007"
+definition = "Classes every proposed action. Everything starts as ask; never includes releasing into a freeze window or closing a change as successful without a post-release check. The same rules run when the agent files a proposal and again, with the graph as it is then, before every executor step. If OPA cannot be run, the answer is never. Nothing can produce auto yet: it cannot be represented in the Python that reads the answer."
 inputs = ["A proposal"]
 outputs = ["auto, ask or never"]
 
@@ -307,7 +309,8 @@ phase = 3
 col = 4.6
 row = 5.4
 access = "scoped bot accounts"
-definition = "The only part that writes to Jira, ServiceNow, Confluence, the calendar or Slack announcements, and only for a proposal that passed policy and, where asked, a person. Every call carries an idempotency key."
+code = "`services/executor/thalam_executor/` (`make executor`, dry-run by default, `make executor-live`), run as the Postgres role `thalam_executor`, SPEC-007"
+definition = "The only part that writes to Jira, ServiceNow, Confluence, the calendar or Slack announcements, and only for a proposal that passed policy and, where asked, a person. Every step is idempotent: a Jira version is found by name, a ServiceNow change by its correlation id, so a retry never makes a second one. A step's failure is recorded from a fixed vocabulary, never a response body. It starts in dry-run, which records what it would do and calls nothing."
 inputs = ["Approved decisions"]
 outputs = ["Changes in outside systems", "Execution and outcome rows that resume the graph"]
 
@@ -319,7 +322,8 @@ phase = 3
 col = 1.4
 row = 6.5
 access = "executor's bot account"
-definition = "The release in Jira, created and later released by the executor."
+code = "`services/executor/thalam_executor/jira_write.py`, SPEC-007"
+definition = "The release in Jira, created and later released by the executor. Slice 1 creates the version, called through the Atlassian gateway with a scoped token for one sandbox project; releasing it is later."
 inputs = ["Create and release calls"]
 outputs = ["A version teams can see"]
 
@@ -331,7 +335,8 @@ phase = 3
 col = 2.8
 row = 6.5
 access = "executor's bot account"
-definition = "The change request, opened before a release and closed after its post-release check (Change Management API)."
+code = "`services/executor/thalam_executor/snow_write.py`, SPEC-007"
+definition = "The change request, opened before a release and closed after its post-release check. Slice 1 opens it, through ServiceNow's Table API on an https `service-now.com` host only, with redirects refused; closing it is later."
 inputs = ["Create and close calls"]
 outputs = ["A change the CAB can approve"]
 

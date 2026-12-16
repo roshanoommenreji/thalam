@@ -12,12 +12,16 @@ from dataclasses import dataclass
 from datetime import date
 
 from thalam_shared import ask as graph_cli
-from thalam_shared.graph import Graph, UnknownName, release
+from thalam_shared import policy
+from thalam_shared.graph import Graph, UnknownName, in_freeze, release
+from thalam_shared.policy import Verdict
+from thalam_shared.proposals import STEPS, ReleaseRecords
 
 from thalam_agent.dates import find_range
 from thalam_agent.jira import JiraSource, JiraUnavailable
 from thalam_agent.knowledge import KnowledgeSource, KnowledgeUnavailable
 from thalam_agent.menu import MENU, NEEDS_RELEASE, Lookup, Pick
+from thalam_agent.proposals import Filed, ProposalSink
 from thalam_agent.servicenow import ChangeSource, ChangeUnavailable
 from thalam_agent.untrusted import flatten, printable
 
@@ -156,6 +160,57 @@ def _change(g: Graph, pick: Pick, snow: ChangeSource | None) -> Facts:
     return Facts(title, tuple(lines))
 
 
+_WHY_REFUSED = {
+    "freeze": "the release is inside a freeze or blackout window",
+    "state_final": "the release is already released, rolled back or cancelled",
+    "unavailable": "the policy could not be read, so nothing can be approved",
+}
+Classify = Callable[..., Verdict]
+
+
+def _propose(g: Graph, pick: Pick, sink: ProposalSink | None, actor: tuple[str, str],
+             classify: Classify) -> Facts:
+    """File one `release_records` proposal. Everything filed is built here from the validated
+    component and version and the policy's verdict, never from text a person or model wrote."""
+    title = f"Proposal for {pick.component} {pick.version}"
+    try:
+        found = release(g, pick.component, pick.version)
+        record = ReleaseRecords(found.component, found.version)
+    except (UnknownName, ValueError) as exc:
+        return _refused(title, str(exc))
+    if sink is None:
+        return _refused(title, "proposals are not configured here")
+    frozen = in_freeze(g, found)
+    # Each step is classed on its own; one `never` refuses the whole proposal.
+    verdicts = [classify(step, found.state, frozen) for step in STEPS]
+    verdict = next((v for v in verdicts if v.klass == "never"), verdicts[0])
+    filed = sink.file(record, verdict, *actor)
+    return _filed(title, record, verdict, filed)
+
+
+def _filed(title: str, record: ReleaseRecords, verdict: Verdict, filed: Filed) -> Facts:
+    label = f"{record.component} {record.version}"
+    if filed.existing:
+        if filed.refused:
+            return Facts(title, (f"proposal {filed.number} was already refused for {label}",
+                                 "it cannot be approved", "nothing has been created"),
+                         outcome="refused")
+        return Facts(title, (f"proposal {filed.number} is already on file for {label} "
+                             "(filed in the last 4 hours)",
+                             f"it waits for a person's approval: make decide ID={filed.number} "
+                             "VERDICT=approve", "nothing has been created yet"))
+    if verdict.klass == "never":
+        why = _WHY_REFUSED.get(verdict.reason, "the policy does not allow it")
+        return Facts(title, (f"proposal {filed.number} was refused by policy: {why}",
+                             "it cannot be approved", "nothing has been created"),
+                     outcome="refused")
+    return Facts(title, (f"proposal {filed.number} filed for {label}: a Jira version and a "
+                         "ServiceNow change",
+                         "it waits for a person's approval: make decide "
+                         f"ID={filed.number} VERDICT=approve",
+                         "nothing has been created yet"))
+
+
 QUOTE = 300
 
 
@@ -177,7 +232,8 @@ def _policy(question: str, kb: KnowledgeSource | None) -> Facts:
 
 def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         jira: JiraSource, snow: ChangeSource | None = None,
-        kb: KnowledgeSource | None = None) -> Facts:
+        kb: KnowledgeSource | None = None, proposals: ProposalSink | None = None,
+        actor: tuple[str, str] = ("", ""), classify: Classify = policy.classify) -> Facts:
     name = pick.component
     if pick.lookup is Lookup.NONE:
         return _refused("I can answer these", *(
@@ -199,6 +255,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _scope(g, pick, keys_of, jira)
     if pick.lookup is Lookup.CHANGE:
         return _change(g, pick, snow)
+    if pick.lookup is Lookup.PROPOSE_RELEASE:
+        return _propose(g, pick, proposals, actor, classify)
     if pick.lookup is Lookup.SHIPS_BEFORE:
         return _from_graph(g, f"What ships before {name} {pick.version}",
                            ["before", name, pick.version])

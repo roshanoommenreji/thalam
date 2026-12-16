@@ -39,3 +39,7 @@ examples:
   - what is the rollback runbook for a failed deployment
   - what are the CAB approval rules
   - what does our release policy require before go-live
+  - file a proposal to create the Jira version and ServiceNow change for ledger-svc 4.2
+  - please raise the release records for cart-api 2.3 so someone can approve them
+  - open a release proposal for web-shop 5.1
+  - propose the release of pricing-svc 4.1
