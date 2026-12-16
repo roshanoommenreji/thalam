@@ -236,6 +236,10 @@ and running `make load` is enough).
   of inherited roles with it; that is normal for `itil`.
 - **`.env` values can carry a trailing ` # comment`.** A hand-made parser that kept the comment sent a
   token with extra text, and Jira answered 401 for a token that was fine. The project's own loader strips it.
+- **CI's evals job had no `opa`.** Locally the binary sat in `.tools/`; the `test` job installed it but
+  the `evals` job did not, so the two proposal-injection evals got `never / unavailable` (the policy
+  failing closed, as designed) and the first PR run failed after 20 minutes. The job now installs the
+  pinned binary and sets `THALAM_REQUIRE_OPA`. A new check needs its tool in every job that runs it.
 - **The one gate Claude must not pass.** The permission layer refused Claude's first attempt to approve
   proposal 409 as "undermining oversight", correctly, because the design is that a person decides. Roshan,
   away from the laptop, then told Claude to do it and it did, with the decision's reason text saying so.

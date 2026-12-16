@@ -134,6 +134,7 @@ jobs:
       LLM_LOCAL_BASE_URL: http://127.0.0.1:11434
       LLM_LOCAL_MODEL: granite4:3b
       THALAM_REQUIRE_MODEL: "1" # no model is a failure here, never a skip
+      THALAM_REQUIRE_OPA: "1" # the proposal evals file a proposal through the policy; no opa fails, never skips (SPEC-007-R4)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,6 +154,8 @@ jobs:
           key: screen-models-${{ hashFiles('services/agent/thalam_agent/screen/models.json') }}
       - name: fetch the input screen's models (pinned, no token)
         run: uv run python scripts/ops/fetch_screen_models.py
+      - name: opa, the pinned binary, checksum-verified (SPEC-007-R4, R13)
+        run: uv run python scripts/ops/opa_install.py
       - run: uv run pytest evals/chat evals/screen -ra
 
   # The chat page (SPEC-005-R15): installed from the lock file, tested, built, and audited. Node is a
