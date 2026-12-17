@@ -1,6 +1,6 @@
 # Lab 07 — Slack approval and a chat that resumes
 
-Proves SPEC-008 ([spec](../specs/SPEC-008-phase-3-slack-approval-and-resume.md); shape in
+Proves SPEC-008-R16 and, with it, R1 to R13 (the live parts) ([spec](../specs/SPEC-008-phase-3-slack-approval-and-resume.md); shape in
 [ADR-0021](../adr/0021-phase-3-slack-approval-and-pause-resume.md)). A person approves or denies a
 proposal by clicking a Slack card; the executor acts; the card says what happened.
 
