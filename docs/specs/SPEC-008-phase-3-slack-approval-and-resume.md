@@ -1,6 +1,6 @@
 # SPEC-008 — Phase 3, slice 2: Slack approval, reminders and a chat that resumes
 
-- **Status:** Built (live proof partly done: see Lab 07)
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 3 · THL-4 (the Phase 3 epic)
 - **Approved by / date:** Roshan, 2026-12-17, as written, including the defaults in questions 6 to 13 and
   the contracts change ACR-009
