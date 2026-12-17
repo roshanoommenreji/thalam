@@ -1,7 +1,7 @@
 # K2: database roles and grants
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); `thalam_agent` added by ACR-004
-> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), and given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
+> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5), and given the approver's Slack grants and the agent's `outcome` read by ACR-009 (ARCH-2.6). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
 > `scripts/ops/db_roles.py` (`make db-roles`, and CI's "database roles" step) after every
 > `make migrate`. Confidence: high (read from the script and the grant tests; the grants were also
 > exercised live by `make chat`, Lab 02). This is the pilot's rule 3 ("the agent never gets write
@@ -24,7 +24,7 @@
 - `release`, `release_need`, `release_event`: `SELECT`, `INSERT` only.
 - `USAGE` on all sequences in `public`, except `audit_event_id_seq`, `model_call_id_seq` and the four
   sequences of the proposal tables (`proposal_id_seq`, `decision_id_seq`, `execution_id_seq`,
-  `outcome_id_seq`), which it may not use. It has no access to `model_call` or to any of the four
+  `outcome_id_seq`) and `approval_notice_id_seq`, which it may not use. It has no access to `model_call` or to any of the four
   proposal tables at all.
 
 `thalam_agent`, exactly (the chat agent, SPEC-003-R10):
@@ -44,11 +44,17 @@
   tables: it files a proposal and reads proposals back to find an open duplicate. No `UPDATE`,
   `DELETE` or `TRUNCATE`. It cannot see `decision`, `execution` or `outcome`, so it can never learn
   or influence whether a proposal was approved.
+- `SELECT` on `outcome` (ACR-009, SPEC-008-R9): the gateway's resumer reads which proposals have an
+  outcome, to wake the chat thread that is paused on each. Read only: it cannot write an outcome, and
+  it still cannot see a `decision` or an `execution`.
 
-`thalam_approver`, exactly (the terminal approval, `make proposals` and `make decide`, SPEC-007-R6):
-- `SELECT` on `proposal` and `outcome`.
-- `SELECT` and `INSERT` on `decision`. Nothing else: it cannot write a proposal, an execution or an
-  outcome, and cannot read the graph.
+`thalam_approver`, exactly (the terminal approval, `make proposals` and `make decide`, SPEC-007-R6; and
+the Slack approver, `make approver`, SPEC-008):
+- `SELECT` on `proposal`, `outcome` and `execution` (the Slack card says what happened).
+- `SELECT` and `INSERT` on `decision` and on `approval_notice` (ACR-009).
+- `INSERT` on `audit_event`, and nothing else there (ACR-009): a refused click leaves a row, as a
+  chat turn does, and it cannot read the trail back.
+- Nothing else: it cannot write a proposal, an execution or an outcome, and cannot read the graph.
 
 `thalam_executor`, exactly (`make executor`, the only component that writes outside, SPEC-007-R2):
 - `SELECT` on `proposal` and `decision`, and on `component`, `dependency`, `release`,
@@ -58,7 +64,7 @@
   cannot approve its own work, and it cannot write the graph.
 - It holds no Jira or ServiceNow credential through Postgres; those are settings (K3).
 
-No role can `UPDATE`, `DELETE` or `TRUNCATE` any of the four proposal tables.
+No role can `UPDATE`, `DELETE` or `TRUNCATE` any of the four proposal tables or `approval_notice`.
 ## Rules that hold
 
 1. None of the five roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
