@@ -1,0 +1,68 @@
+"""The approver's database reads and its one write, as `thalam_approver` (SPEC-008-R1, R2).
+
+It reads proposals, decisions, outcomes and its own notices, and appends notices. Time is the
+database's: an age comes from `now()` in SQL, so the approver and `make decide` agree on what is
+open even if their clocks differ.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
+
+# Proposals filed inside the window and still `pending` (a refused one is never carded). The age is
+# floored, so 14.6 minutes is not yet 15. The window is the expiry plus an hour, so the final edit
+# for something decided late is still seen, and old history is never walked.
+OPEN_WORK = text("""
+    SELECT p.id, p.component, p.version, p.policy_class, p.filed_by,
+           floor(extract(epoch FROM now() - p.at) / 60)::int AS age,
+           d.verdict, d.decided_by, o.result,
+           COALESCE(array_agg(n.kind) FILTER (WHERE n.kind IS NOT NULL), '{}') AS sent,
+           max(n.message_ts) FILTER (WHERE n.kind = 'card') AS card_ts,
+           max(n.channel) FILTER (WHERE n.kind = 'card') AS card_channel
+    FROM proposal p
+    LEFT JOIN decision d ON d.proposal_id = p.id
+    LEFT JOIN outcome o ON o.proposal_id = p.id
+    LEFT JOIN approval_notice n ON n.proposal_id = p.id
+    WHERE p.status = 'pending' AND p.at > now() - make_interval(mins => :window)
+    GROUP BY p.id, d.verdict, d.decided_by, o.result
+    ORDER BY p.id
+""")
+
+
+@dataclass(frozen=True)
+class Work:
+    number: int
+    component: str
+    version: str
+    policy_class: str
+    filed_by: str
+    age: int
+    verdict: str | None
+    decided_by: str | None
+    outcome: str | None
+    sent: frozenset[str]
+    card_ts: str | None
+    card_channel: str | None
+
+
+def open_work(connection: Connection, expire_minutes: int) -> list[Work]:
+    rows = connection.execute(OPEN_WORK, {"window": expire_minutes + 60})
+    return [Work(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], frozenset(r[9]), r[10],
+                 r[11]) for r in rows]
+
+
+def record_notice(connection: Connection, number: int, kind: str, channel: str, ts: str) -> bool:
+    """Append one notice. False when that kind was already recorded for the proposal (another
+    approver got there first): the unique key, not this code, is what stops a second one."""
+    try:
+        with connection.begin_nested():
+            connection.execute(
+                text("INSERT INTO approval_notice (proposal_id, kind, channel, message_ts)"
+                     " VALUES (:p, :k, :c, :t)"),
+                {"p": number, "k": kind, "c": channel, "t": ts})
+    except IntegrityError:
+        return False
+    return True

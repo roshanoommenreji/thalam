@@ -92,4 +92,4 @@ testpaths = ["services", "scripts/dev", "scripts/ops", "scripts/tracking", "infr
 # bare name are listed here.
 addopts = "--import-mode=importlib"
 pythonpath = ["scripts/dev", "scripts/ops", "scripts/tracking", "services/gateway/tests",
-              "services/executor/tests"]
+              "services/executor/tests", "services/approver/tests"]

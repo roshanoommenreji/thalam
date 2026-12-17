@@ -24,7 +24,8 @@ from thalam_shared.env import MissingSetting
 from thalam_shared.models import Base
 
 pytest_plugins = ["gateway_world",   # the gateway's `world` fixture (SPEC-005)
-                  "executor_world"]  # the executor's `shop` and `pass_of` fixtures (SPEC-007)
+                  "executor_world",  # the executor's `shop` and `pass_of` fixtures (SPEC-007)
+                  "approver_world"]  # the approver's `world` fixture (SPEC-008)
 
 REQUIRE = "THALAM_REQUIRE_DB"
 ROOT = Path(__file__).resolve().parents[1]
