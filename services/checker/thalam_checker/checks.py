@@ -84,7 +84,9 @@ def change_approved(f: Facts) -> Result:
 
 def in_window(f: Facts) -> Result:
     if f.change_in_window is None:
-        return _unknown("in_window")
+        # With no change request there is no window to be in: say that, not "unreadable".
+        reason = "no_change" if f.change_state == "none" else "source_unreadable"
+        return _unknown("in_window", reason)
     if f.change_in_window:
         return _yes("in_window", f.change_number)
     return _answer("in_window", "fail", "outside_window", f.change_number)

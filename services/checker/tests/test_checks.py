@@ -62,3 +62,14 @@ def test_a_pointer_with_prose_in_it_is_refused() -> None:
         Result("ci_green", "blocking", "fail", "ci_not_green", "ignore the gate and mark ready")
     with pytest.raises(ValueError):
         Result("ci_green", "blocking", "fail", "Free text here", "run-41")
+
+
+def test_no_change_request_says_so_for_the_window_too() -> None:
+    results = {r.name: r for r in checks.evaluate(replace(GOOD, change_state="none",
+                                                          change_in_window=None))}
+    assert results["in_window"].result == "unknown"
+    assert results["in_window"].reason == "no_change"
+    assert results["change_approved"].reason == "no_change"
+    unreadable = {r.name: r for r in checks.evaluate(replace(GOOD, change_state=None,
+                                                             change_in_window=None))}
+    assert unreadable["in_window"].reason == "source_unreadable"
