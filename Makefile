@@ -38,6 +38,10 @@ executor-live: ## One executor pass, LIVE: writes to Jira and ServiceNow. Ask Ro
 	@echo "LIVE: this writes to the Jira and ServiceNow sandboxes"
 	EXECUTOR_MODE=live uv run python -m thalam_executor
 
+.PHONY: approver
+approver: ## Run the Slack approver: cards, reminders, clicks. Ask Roshan first (SPEC-008-R1)
+	uv run python -m thalam_approver
+
 .PHONY: opa-install
 opa-install: ## Fetch the pinned OPA binary into .tools/, checksum-verified (SPEC-007-R4)
 	uv run python scripts/ops/opa_install.py

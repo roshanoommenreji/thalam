@@ -65,6 +65,7 @@
       "Bash(make guardrails-apply:*)",
       "Bash(make foundry-up:*)",
       "Bash(make executor-live:*)",
+      "Bash(make approver:*)",
       "Bash(kubectl delete:*)",
       "Bash(kubectl apply:*)",
       "Bash(make up:*)",

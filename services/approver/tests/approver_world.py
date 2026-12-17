@@ -58,12 +58,13 @@ class World:
                                     " ORDER BY id"), {"p": number})
         return [kind for (kind,) in rows]
 
-    def loop(self, timings: Timings = TIMINGS) -> Loop:
-        @contextmanager
-        def begin() -> Iterator[Connection]:
-            yield self.as_role("thalam_approver").connection()
+    @contextmanager
+    def begin(self) -> Iterator[Connection]:
+        """A connection as the approver's role, the way the real program opens one."""
+        yield self.as_role("thalam_approver").connection()
 
-        return Loop(begin, self.slack, CHANNEL, timings, timings.expire)
+    def loop(self, timings: Timings = TIMINGS) -> Loop:
+        return Loop(self.begin, self.slack, CHANNEL, timings, timings.expire)
 
 
 @pytest.fixture

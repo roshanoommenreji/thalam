@@ -74,26 +74,41 @@ def _reason(given: str, note: bool) -> str:
     return cleaned[:MAX_REASON - len(suffix)].rstrip() + suffix
 
 
-def decide(connection: Connection, number: int, verdict: str, reason: str, user: str,
-           minutes: int, *, four_eyes: bool = True) -> tuple[bool, str]:
-    """(done, one plain line). A proposal that is refused, expired or already decided is not
-    decided again, and a second decision is refused by the database's unique key, not appended.
+@dataclass(frozen=True)
+class Attempt:
+    """What came of trying to decide. `status` is one of: done, four_eyes (the filer tried),
+    closed (refused by policy, expired, or already has an outcome), already (decided meanwhile),
+    missing (no such proposal), bad (not approve or deny)."""
+
+    status: str
+    message: str
+    component: str = ""
+    version: str = ""
+
+
+def attempt(connection: Connection, number: int, verdict: str, reason: str, user: str,
+            minutes: int, *, four_eyes: bool = True) -> Attempt:
+    """Decide a proposal if it may be decided, and say what happened. A proposal that is refused,
+    expired or already decided is not decided again, and a second decision is refused by the
+    database's unique key, not appended.
 
     `user` is the identity string `proposal.filed_by` uses for a person. With `four_eyes` on, the
     person named there cannot decide it; with it off they can, and the stored reason says so."""
     if verdict not in ("approve", "deny"):
-        return False, "the verdict is approve or deny"
+        return Attempt("bad", "the verdict is approve or deny")
     row = connection.execute(text(f"{SELECT} WHERE p.id = :id"),
                              {"id": number, "minutes": minutes}).first()
     if row is None:
-        return False, f"no proposal {number}"
+        return Attempt("missing", f"no proposal {number}")
     found = Listed(*row)
+    seen = {"component": found.component, "version": found.version}
     if found.state != "open":
-        return False, f"proposal {number} is {found.state}, so it cannot be decided"
+        return Attempt("closed", f"proposal {number} is {found.state}, so it cannot be decided",
+                       **seen)
     same_person = user == found.filed_by
     if four_eyes and same_person:
-        return False, (f"proposal {number} was filed by you: someone else must decide it "
-                       "(four-eyes)")
+        return Attempt("four_eyes", f"proposal {number} was filed by you: someone else must "
+                       "decide it (four-eyes)", **seen)
     try:
         with connection.begin_nested():
             connection.execute(
@@ -102,6 +117,13 @@ def decide(connection: Connection, number: int, verdict: str, reason: str, user:
                 {"id": number, "verdict": verdict, "who": user,
                  "reason": _reason(reason, note=same_person and not four_eyes)})
     except IntegrityError:
-        return False, f"proposal {number} was already decided"
+        return Attempt("already", f"proposal {number} was already decided", **seen)
     word = "approved" if verdict == "approve" else "denied"
-    return True, f"proposal {number} {word}: {found.component} {found.version}"
+    return Attempt("done", f"proposal {number} {word}: {found.component} {found.version}", **seen)
+
+
+def decide(connection: Connection, number: int, verdict: str, reason: str, user: str,
+           minutes: int, *, four_eyes: bool = True) -> tuple[bool, str]:
+    """(done, one plain line): `attempt` for callers that only need to print the result."""
+    result = attempt(connection, number, verdict, reason, user, minutes, four_eyes=four_eyes)
+    return result.status == "done", result.message

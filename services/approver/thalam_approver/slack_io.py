@@ -32,6 +32,10 @@ class Slack(Protocol):
 
     def update(self, channel: str, ts: str, blocks: list[dict[str, Any]], text: str) -> None: ...
 
+    def whisper(self, channel: str, user: str, text: str) -> None:
+        """Show `text` to one person only (an answer to their click)."""
+        ...
+
 
 class WebSlack:
     def __init__(self, client: WebClient) -> None:
@@ -58,5 +62,13 @@ class WebSlack:
             self._client.chat_update(channel=channel, ts=ts, text=text, blocks=blocks)
         except SlackApiError as exc:
             raise SlackError(f"slack refused the edit: {_why(exc)}") from None
+        except OSError:
+            raise SlackError("slack could not be reached") from None
+
+    def whisper(self, channel: str, user: str, text: str) -> None:
+        try:
+            self._client.chat_postEphemeral(channel=channel, user=user, text=text)
+        except SlackApiError as exc:
+            raise SlackError(f"slack refused the reply: {_why(exc)}") from None
         except OSError:
             raise SlackError("slack could not be reached") from None

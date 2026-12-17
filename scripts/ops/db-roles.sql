@@ -124,6 +124,9 @@ GRANT SELECT, INSERT ON decision TO thalam_approver;
 -- asked can be told what happened; it still cannot see who decided or why.
 GRANT SELECT, INSERT ON approval_notice TO thalam_approver;
 GRANT SELECT ON execution TO thalam_approver;
+-- A refused click (someone off the allow-list, or the filer under four-eyes) leaves a row here, as
+-- the agent's chat turns do: INSERT only, so the approver cannot read the trail back (SPEC-008-R3).
+GRANT INSERT ON audit_event TO thalam_approver;
 GRANT SELECT ON outcome TO thalam_agent;
 GRANT SELECT ON proposal, decision TO thalam_executor;
 -- It re-asks the policy before every step, against the graph as it is then (SPEC-007-R5).

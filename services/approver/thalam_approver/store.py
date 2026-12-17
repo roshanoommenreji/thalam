@@ -66,3 +66,24 @@ def record_notice(connection: Connection, number: int, kind: str, channel: str, 
     except IntegrityError:
         return False
     return True
+
+
+def card_for(connection: Connection, number: int) -> tuple[str, str, str, str] | None:
+    """(component, version, channel, card time) for a proposal that has a card, from our own
+    records. A click never says which message to edit: the database does."""
+    row = connection.execute(
+        text("SELECT p.component, p.version, n.channel, n.message_ts FROM proposal p"
+             " JOIN approval_notice n ON n.proposal_id = p.id AND n.kind = 'card'"
+             " WHERE p.id = :p"), {"p": number}).first()
+    return None if row is None else (row[0], row[1], row[2], row[3])
+
+
+def record_refusal(connection: Connection, slack_id: str, number: int, action: str,
+                   why: str) -> None:
+    """Leave an audit row for a click that was refused. Every word is fixed here; the Slack user
+    ID is the one thing from outside, and the caller has already matched it to a pattern."""
+    connection.execute(
+        text("INSERT INTO audit_event (actor, thread, question, lookup, component, version,"
+             " outcome, verdict, model, screen) VALUES (:actor, 'slack', :question,"
+             " 'approval_click', '', '', 'refused', :why, 'none', '')"),
+        {"actor": slack_id, "question": f"{action} proposal {number}", "why": why})

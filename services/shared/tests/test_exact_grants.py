@@ -229,7 +229,8 @@ def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch
     assert _table_grants(db, APPROVER) == {"proposal": {"SELECT"}, "outcome": {"SELECT"},
                                            "decision": {"SELECT", "INSERT"},
                                            "execution": {"SELECT"},
-                                           "approval_notice": {"SELECT", "INSERT"}}
+                                           "approval_notice": {"SELECT", "INSERT"},
+                                           "audit_event": {"INSERT"}}  # refused clicks (R3)
     assert _table_grants(db, EXECUTOR) == {**{t: {"SELECT"} for t in SEVEN},
                                            "proposal": {"SELECT"}, "decision": {"SELECT"},
                                            "execution": {"SELECT", "INSERT"},

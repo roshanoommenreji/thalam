@@ -12,6 +12,7 @@ from thalam_approver.slack_io import SlackError
 class FakeSlack:
     posts: list[dict[str, Any]] = field(default_factory=list)
     updates: list[dict[str, Any]] = field(default_factory=list)
+    whispers: list[dict[str, str]] = field(default_factory=list)
     fail_posts: bool = False
     fail_updates: bool = False
     _clock: int = 0
@@ -30,3 +31,6 @@ class FakeSlack:
         if self.fail_updates:
             raise SlackError("slack refused the edit: message_not_found")
         self.updates.append({"channel": channel, "ts": ts, "blocks": blocks, "text": text})
+
+    def whisper(self, channel: str, user: str, text: str) -> None:
+        self.whispers.append({"channel": channel, "user": user, "text": text})
