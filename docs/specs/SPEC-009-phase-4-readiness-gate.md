@@ -1,6 +1,6 @@
 # SPEC-009 — Phase 4: the pre-release readiness gate
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 4 · THL-5
 - **Approved by / date:** Roshan, 2026-12-17, as written, including the defaults in questions 5 to 11
 
@@ -138,5 +138,15 @@ fails; conflicts are detected. Plus the live proof in R15 and Lab 08.
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+- **Tests:** full suite green at the last full run (1,536 passed before Tasks 8 to 10, which added about 60
+  more); `opa test` 22 of 22; chat evals 24 of 24 (golden now 32 questions, injection 15) in 44 min.
+- **Live (2026-12-17, Lab 08):** real run 198 on payments-gw 3.2.1 is no-go (open Jira issue FIN-411,
+  everything else passes); a go on it was refused by policy (proposal 2243, `check_blocking`); a no-go
+  (2244) was carded in Slack, approved by Roshan, and the executor recorded `go.record` with outcome
+  `done` and no outside call. `make azure-sweep` CLEAN.
+- **Not proved live:** a real *go* (no fixture release is clean against the real sandboxes, and Roshan chose
+  not to edit them), and the stale-run refusal (tests and Rego only).
+- **What the spec caught:** the reserved word `check`; the approver needing `check_result`; a go refused
+  on a failing run blocking the next go (hence a per-run idempotency key); the K9 and baseline-lock
+  coupling that forced the make targets into the contracts task.
+- Hours and tokens were not recorded this time.

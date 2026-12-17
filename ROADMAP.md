@@ -135,14 +135,16 @@ Cut in two (2026-12-14): [SPEC-007](docs/specs/SPEC-007-phase-3-proposals-policy
 **Exit gate:** a person approves in Slack; a Jira version and a ServiceNow change appear in the
 sandboxes; a denied proposal changes nothing.
 
-## Phase 4 — Pre-release readiness gate · `[ ]`
+## Phase 4 — Pre-release readiness gate · `[x]`
 
-- [ ] Checks as code: CI green on the release commit; scope (all fixVersion issues done); security
+[SPEC-009](docs/specs/SPEC-009-phase-4-readiness-gate.md), Lab 08. **CI, scan, image, SBOM and rollback-plan evidence is seeded, not from a real pipeline**; Jira scope, the ServiceNow change, the graph and freezes are real.
+
+- [x] Checks as code (twelve; eight block, four advise): CI green on the release commit; scope (all fixVersion issues done); security
       scan with no criticals; signed image + SBOM; upstream dependencies released or compatible;
       change approved and inside its window; not in a freeze; rollback plan present
-- [ ] A readiness report per release, and a **go / no-go proposal**
-- [ ] Cross-release conflict detection (two dependent components in the same window)
-- [ ] `check`, `check_result` tables
+- [x] A readiness report per release, and a **go / no-go proposal**
+- [x] Cross-release conflict detection (two dependent components in the same window)
+- [x] `check_run`, `check_result` tables (and `release_evidence`)
 
 ## Phase 5 — Release notes and calendar · `[ ]`
 
