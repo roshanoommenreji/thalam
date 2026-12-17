@@ -22,29 +22,40 @@ class Lookup(StrEnum):
     PROPOSE_RELEASE = "propose_release"
     READINESS = "readiness"
     PROPOSE_GO_NO_GO = "propose_go_no_go"
+    NOTES = "notes"
+    CALENDAR = "calendar"
     NONE = "none"
 
 
 MENU = {
-    Lookup.SHIPS_BEFORE: "what must ship before one release, its prerequisites and blockers",
+    Lookup.SHIPS_BEFORE: ("what must ship before one release; what is blocking it; "
+                          "its prerequisites"),
     Lookup.UPSTREAM: "what a component depends on",
     Lookup.DOWNSTREAM: "which components depend on a component",
     Lookup.RELEASE_ORDER: "a safe order for every release in flight",
     Lookup.RELEASES: "which releases are going out, on a day or in a period",
     Lookup.WINDOWS: "freeze and blackout windows",
     Lookup.SCOPE: "the Jira issues in one release and which are still open",
-    Lookup.CHANGE: "the ServiceNow change request of one release: state, approval, window, risk",
-    Lookup.POLICY: "what the written release policies, runbooks and CAB rules say",
-    Lookup.PROPOSE_RELEASE: ("file a proposal to create one release's Jira version and ServiceNow "
-                             "change, for a person to approve; it creates nothing itself"),
-    Lookup.READINESS: ("the stored readiness report of one release: which checks pass or fail and "
-                       "how old the run is; it runs nothing"),
+    Lookup.CHANGE: ("the ServiceNow change request of one release: its state, who approved it, "
+                    "window, risk"),
+    Lookup.POLICY: ("what the written release policies, runbooks and CAB rules say, such as how "
+                    "long a rollback should take"),
+    Lookup.PROPOSE_RELEASE: ("only when asked to file, raise or propose: a proposal to create one "
+                             "release's Jira version and ServiceNow change, for a person to "
+                             "approve; it creates nothing itself"),
+    Lookup.READINESS: ("whether one release is ready or safe to go: the stored readiness report, "
+                       "which checks pass or fail and how old the run is; it runs nothing"),
     Lookup.PROPOSE_GO_NO_GO: ("file a go or no-go proposal for one release from its latest "
                               "readiness run, for a person to approve; it releases nothing"),
+    Lookup.NOTES: ("the stored release-notes draft of one release, for engineers, customers or "
+                   "the CAB, each line with its source; it drafts nothing"),
+    Lookup.CALENDAR: ("the weekly release calendar digest, with freezes and conflicts flagged, "
+                      "and the iCal feed; not a plain list of releases on one day"),
     Lookup.NONE: "anything else",
 }
 NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE,
-                           Lookup.PROPOSE_RELEASE, Lookup.READINESS, Lookup.PROPOSE_GO_NO_GO})
+                           Lookup.PROPOSE_RELEASE, Lookup.READINESS, Lookup.PROPOSE_GO_NO_GO,
+                           Lookup.NOTES})
 # These act on one release, so the person must have written which one in this very question.
 PROPOSALS = frozenset({Lookup.PROPOSE_RELEASE, Lookup.PROPOSE_GO_NO_GO})
 TAKES_COMPONENT = NEEDS_RELEASE | {Lookup.UPSTREAM, Lookup.DOWNSTREAM, Lookup.RELEASES}

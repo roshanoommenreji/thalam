@@ -267,9 +267,41 @@ real pipeline**, and every report says so.
 - **Cost:** ₹0 (Postgres and the existing read-only sandboxes; nothing new in Azure).
 
 Not built yet: real CI, scanner and registry adapters; a schedule or webhook that runs the gate by
-itself; the post-release watch (Phase 5).
+itself; the post-release watch (Phase 6).
 
-## Components: the full design (Phases 2 to 8; Phases 2 to 4 are built)
+## Built today: Phase 5, release notes and the calendar
+
+[SPEC-010](../specs/SPEC-010-phase-5-release-notes-and-calendar.md), [ADR-0023](../adr/0023-phase-5-notes-and-calendar.md).
+The proof to run is Lab 09. **The merged pull requests are seeded, not from a real Git host**, and every
+draft says so. Nothing is published: a draft is a stored row.
+
+```
+ make seed-notes-sources (as thalam_loader) ─▶ release_fact      (seeded merged pull requests)
+ make notes COMPONENT=... VERSION=... (as thalam_noter, read-only to Jira, the local model words it)
+    facts: jira:FIN-411, pr:payments-gw#212 ... ─▶ the model words each line, citing fact ids
+    grounding check (code): a line must cite; every cite must exist; no key, version, number, link
+      or markup that is not in what it cites ─▶ a refused line becomes a template line
+    three renderings: engineering changelog · customer notes · CAB summary (cites the readiness run)
+    one release_notes + lines + cites, in one transaction
+ make calendar ─▶ thalam-calendar.ics (RFC 5545, all-day events) + this week's digest
+ chat: "show the notes for payments-gw 3.2.1" / "what is going out this week?" ─▶ reads stored rows
+```
+
+- **The model words it and code decides.** The model only rewrites cited facts; it cannot add one. A line
+  that cannot be traced is replaced by a template built from the fact, so a draft is always complete and
+  never ungrounded. If the model is down the whole draft is templates and says "template".
+- **Every line has a source.** The database refuses a line with no cite, and a cite must be a Jira issue,
+  a pull request or a readiness run. The chat shows every line with its cites and the draft's age.
+- **The chat reads and never drafts.** The agent role may `SELECT` the three notes tables and cannot
+  write them; a test fails if agent or gateway code names the noter's role or its inserts.
+- **The calendar is one function.** The feed and the digest come from the same graph, and the chat's
+  "what is going out this week?" runs the digest function `make calendar` prints.
+- **Cost:** ₹0. The local model words the lines; no hosted model is used (its routes allow only the pick).
+
+Not built yet: publishing notes (Confluence, Slack) or the feed through the executor; real Git
+adapters; ServiceNow change windows in the feed (the checker reads them, the graph does not store them).
+
+## Components: the full design (Phases 2 to 8; Phases 2 to 5 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.
 
@@ -312,10 +344,10 @@ None of these is reachable from `agent` or `executor`.
 
 ## Core entities
 
-The seventeen tables below exist (migrations 0001 to 0007, live contract K1). Three kinds: a mirror
+The twenty-one tables below exist (migrations 0001 to 0008, live contract K1). Three kinds: a mirror
 is made to match its file on every load, a written-once table only gains rows, and the append-only
 tables are `audit_event` (never read back by the agent), `model_call` (read back for the cap), the
-proposal chain, whose four tables are written by three different roles, and the three readiness tables.
+proposal chain, whose four tables are written by three different roles, the three readiness tables and the four release-notes tables.
 
 | Table | Meaning |
 |---|---|
@@ -336,11 +368,15 @@ proposal chain, whose four tables are written by three different roles, and the 
 | `check_result` | one row per check in a run: the check's name, `blocking` or `advisory`, `pass`, `fail` or `unknown`, a reason from a fixed list and an evidence pointer (a key or an id, never prose). Written by `thalam_checker` only |
 | `release_evidence` | the seeded CI, scan, image, SBOM and rollback-plan evidence for a release, until a real adapter replaces it. Append-only; written by the loader |
 | `approval_notice` | what the Slack approver has already said about a proposal: `card`, `reminder`, `escalation`, `expired` or `final`, with the channel and message time Slack gave. One per proposal and kind, so a restart never repeats a message. Written by `thalam_approver` only |
+| `release_fact` | the seeded merged pull requests behind a release (a ref such as `payments-gw#212`, a capped title, an `internal` flag), until a real Git adapter replaces them. Append-only; written by the loader |
+| `release_notes` | one draft of a release's notes: when, where the Jira status came from (`live`, `stored`, `none`), whether the pull requests were `seeded`, whether the `model` or the `template` wrote it, and how many lines fell back to a template. Append-only; written by `thalam_noter` only |
+| `release_note_line` | one line of one audience's rendering (`engineering`, `customer` or `cab`), in order, with a flag for a template line. Append-only |
+| `release_note_cite` | the fact a line came from: a Jira issue, a pull request or a readiness run (`check:none` when none exists). A line is never stored without one. Append-only |
 
 LangGraph's three checkpoint tables live in schema `agent`, apart from these.
 
 The proposal chain is Kaval's and arrived with SPEC-007 in Phase 3; the readiness tables arrived with
-SPEC-009 in Phase 4.
+SPEC-009 in Phase 4; the release-notes tables arrived with SPEC-010 in Phase 5.
 
 ## Release life cycle
 

@@ -21,6 +21,7 @@ from thalam_agent.knowledge import KnowledgeSource
 from thalam_agent.lookups import Facts, KeysOf, run
 from thalam_agent.menu import Pick
 from thalam_agent.model import Model
+from thalam_agent.notes import NotesSource
 from thalam_agent.phrase import phrase
 from thalam_agent.pick import Turn, pick
 from thalam_agent.proposals import ProposalSink
@@ -54,6 +55,7 @@ class Deps:
     kb: KnowledgeSource | None = None  # None: Foundry IQ is not configured (SPEC-006)
     proposals: ProposalSink | None = None  # None: proposing is not configured (SPEC-007)
     readiness: ReadinessSource | None = None  # None: the readiness lookups are off (SPEC-009)
+    notes: NotesSource | None = None  # None: the release-notes lookup is off (SPEC-010)
 
 
 def facts_from(data: dict[str, Any]) -> Facts:
@@ -76,7 +78,7 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
             facts = run(Pick.model_validate(state["pick"]), deps.read_graph(), state["question"],
                         deps.today, deps.release_keys, deps.jira, deps.snow, deps.kb,
                         deps.proposals, (state.get("user", ""), state.get("thread", "")),
-                        readiness=deps.readiness)
+                        readiness=deps.readiness, notes=deps.notes)
             current.set_attribute("thalam.lookup", wanted["lookup"])
             current.set_attribute("thalam.lines", len(facts.lines))
         # The history is kept here, not after wording: a model that goes down while wording

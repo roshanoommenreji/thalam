@@ -1,0 +1,13 @@
+# Seeded merged pull requests for the fixture company (SPEC-010, question 1).
+#
+# What a Git host would say was merged for each release in flight. It is SEEDED: no real repository
+# stands behind it, and every draft says "prs: seeded". A real adapter replaces this file without
+# changing the notes code. `ref` is `<repo>#<number>`; a title is capped at 120 characters and is
+# treated as untrusted text, like a Jira summary. `internal: true` keeps a change out of the
+# customer notes.
+releases:
+  payments-gw 3.2.1:
+    - {ref: "payments-gw#212", title: "Retry failed card captures with backoff", internal: false}
+    - {ref: "payments-gw#215", title: "Upgrade the ledger client library", internal: true}
+  payments-gw 3.3.0:
+    - {ref: "payments-gw#220", title: "Add idempotency keys to refunds", internal: false}

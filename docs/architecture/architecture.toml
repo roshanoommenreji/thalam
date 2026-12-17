@@ -273,6 +273,21 @@ definition = "Runs twelve checks for one release and stores one run: CI, scope, 
 inputs = ["A component and a version", "Seeded evidence", "Jira scope, the ServiceNow change, the graph"]
 outputs = ["check_run and check_result rows", "A report in fixed words"]
 
+
+[[architecture.node]]
+id = "noter"
+label = "Notes and calendar"
+sub = "cited drafts, iCal feed"
+kind = "service"
+phase = 5
+col = 0.3
+row = 1.2
+access = "read-only to Jira; writes only its own three tables; asks the local model, never a hosted one"
+code = "`services/noter/thalam_noter/` (`make notes`, `make calendar`, `make seed-notes-sources`) and `thalam_shared/{ical,digest}.py`, run as the Postgres role `thalam_noter`, SPEC-010"
+definition = "Drafts a release's notes from facts it can point to: the Jira issues in the release and the merged pull requests behind them (seeded, and every draft says so). The model words each line from its cited facts only; code then rejects any line with no cite, a cite outside the fact set, or a ticket key, version, number, link or markup that is not in what it cites, and replaces a refused line with a template line. One draft has three renderings: engineering changelog, customer notes and CAB summary. It also writes an iCal (RFC 5545) feed and a weekly digest of releases, freezes and conflicts. It stores drafts and publishes nothing; the chat only reads them."
+inputs = ["A component and a version", "Jira issues, seeded pull requests, the latest readiness run, the graph"]
+outputs = ["release_notes, release_note_line and release_note_cite rows", "thalam-calendar.ics and a digest"]
+
 [[architecture.node]]
 id = "proposals"
 label = "Proposals"
@@ -364,7 +379,7 @@ phase = 5
 col = 4.2
 row = 6.5
 access = "executor's bot account"
-definition = "Release notes in which every line cites a Jira key or a PR (the grounding check), for engineers, customers and the CAB."
+definition = "Release notes in which every line cites a Jira key or a PR (the grounding check), for engineers, customers and the CAB. Phase 5 stores drafts and the chat reads them; publishing them here through the executor is not built."
 inputs = ["Approved drafts"]
 outputs = ["Published notes"]
 
@@ -377,7 +392,7 @@ phase = 5
 col = 5.6
 row = 6.5
 access = "executor"
-definition = "Every release and freeze window, published as an iCal (RFC 5545) feed and a weekly digest."
+definition = "Every release and freeze window, as an iCal (RFC 5545) feed and a weekly digest. Phase 5 writes the feed to a local file with `make calendar`; publishing it to a calendar service through the executor is not built."
 inputs = ["Releases and calendar windows"]
 outputs = ["A feed people subscribe to"]
 
@@ -465,6 +480,24 @@ kind = "data"
 from = "agent"
 to = "checker"
 label = "reads runs"
+kind = "data"
+
+[[architecture.edge]]
+from = "noter"
+to = "graph"
+label = "reads graph, writes drafts"
+kind = "data"
+
+[[architecture.edge]]
+from = "jira-in"
+to = "noter"
+label = "issues"
+kind = "data"
+
+[[architecture.edge]]
+from = "agent"
+to = "noter"
+label = "reads drafts"
 kind = "data"
 
 [[architecture.edge]]
@@ -966,6 +999,22 @@ steps = [
   { from = "checker", to = "graph", kind = "return", label = "check_run, check_result", note = "One run and twelve results are stored in one transaction. A run goes stale after READINESS_MAX_AGE_MINUTES." },
   { from = "agent", to = "graph", kind = "call", label = "reads the latest run", note = "The chat reads the stored run (read-only) and never runs a check." },
   { from = "agent", to = "proposals", kind = "call", label = "go / no-go", note = "A person asks for it. The policy refuses a go on a blocking failure or a stale run; a person decides through the approval flow, and the executor only records it." },
+]
+
+[[flow]]
+id = "flow-notes"
+title = "Release notes and the calendar"
+phase = 5
+trigger = "A person runs `make notes` for a release, or `make calendar` (both on demand)."
+outcome = "A stored, cited draft in three audiences and an iCal feed with a weekly digest. Nothing is published; the chat reads what is stored."
+lanes = [["noter", "Notes and calendar"], ["jira-in", "Jira"], ["graph", "Release graph"], ["ollama", "Local model"], ["agent", "Chat agent"]]
+steps = [
+  { from = "noter", to = "jira-in", kind = "call", label = "issues in the release", note = "Read-only. If Jira is unreachable the stored copy is used and the draft says so." },
+  { from = "noter", to = "graph", kind = "call", label = "pull requests, readiness run", note = "The merged pull requests are seeded and every draft says so; the CAB summary cites the latest stored readiness run." },
+  { from = "noter", to = "ollama", kind = "call", label = "word the lines", note = "Titles reach the model only inside a labelled data block; its reply is schema-validated." },
+  { from = "noter", to = "noter", kind = "self", label = "grounding check", note = "Code rejects a line with no cite, a foreign cite, or a key, version, number, link or markup not in its cited facts; a refused line becomes a template line." },
+  { from = "noter", to = "graph", kind = "return", label = "release_notes, lines, cites", note = "One draft, three audiences, one transaction. A new run is a new draft; nothing is edited." },
+  { from = "agent", to = "graph", kind = "call", label = "reads the draft and the week", note = "The chat reads the stored draft (read-only), shows every line with its cites and says how old it is. It never drafts." },
 ]
 
 [[flow]]

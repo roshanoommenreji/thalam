@@ -16,6 +16,7 @@ import psycopg
 from sqlalchemy.exc import SQLAlchemyError
 from thalam_shared.console import utf8_output
 from thalam_shared.env import MissingSetting, setting
+from thalam_shared.notes_age import notes_max_age_minutes
 from thalam_shared.proposals import expiry_minutes, readiness_max_age_minutes
 
 from thalam_agent import store, tracing
@@ -26,6 +27,7 @@ from thalam_agent.flow import Deps, build
 from thalam_agent.hosted import make_hosted
 from thalam_agent.jira import LiveJira
 from thalam_agent.model import Model, ModelUnavailable, OllamaModel
+from thalam_agent.notes import PostgresNotes
 from thalam_agent.proposals import PostgresProposals
 from thalam_agent.readiness import PostgresReadiness
 from thalam_agent.router import Cap, PickRouter
@@ -96,7 +98,8 @@ def main(argv: list[str] | None = None) -> int:
                         pick_model=pick_model, snow=servicenow_from(setting),
                         kb=knowledge_from(setting),
                         proposals=PostgresProposals(expiry_minutes()),
-                        readiness=PostgresReadiness(readiness_max_age_minutes()))
+                        readiness=PostgresReadiness(readiness_max_age_minutes()),
+                        notes=PostgresNotes(notes_max_age_minutes()))
             app = build(deps, saver)
             screen = load_screen(setting, lambda: list(store.read_graph().components))
             if isinstance(screen, ClosedScreen):

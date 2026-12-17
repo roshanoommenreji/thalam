@@ -53,6 +53,20 @@ check: ## Run the readiness gate: make check COMPONENT=payments-gw VERSION=3.3.0
 	@test -n "$$COMPONENT" -a -n "$$VERSION" || { echo 'usage: make check COMPONENT=payments-gw VERSION=3.3.0'; exit 2; }
 	@uv run python -m thalam_checker "$$COMPONENT" "$$VERSION"
 
+.PHONY: seed-notes-sources
+seed-notes-sources: ## Load the seeded merged pull requests behind the release notes (SPEC-010-R1)
+	uv run python -m thalam_noter.seed
+
+# Like `check`, the values reach the recipe as environment variables, quoted.
+.PHONY: notes
+notes: ## Draft a release's notes, stored with cites: make notes COMPONENT=payments-gw VERSION=3.2.1 (SPEC-010-R11)
+	@test -n "$$COMPONENT" -a -n "$$VERSION" || { echo 'usage: make notes COMPONENT=payments-gw VERSION=3.2.1'; exit 2; }
+	@uv run python -m thalam_noter "$$COMPONENT" "$$VERSION"
+
+.PHONY: calendar
+calendar: ## Write thalam-calendar.ics (iCal) and print this week's digest (SPEC-010-R11)
+	uv run python -m thalam_noter.feed
+
 .PHONY: approver
 approver: ## Run the Slack approver: cards, reminders, clicks. Ask Roshan first (SPEC-008-R1)
 	uv run python -m thalam_approver

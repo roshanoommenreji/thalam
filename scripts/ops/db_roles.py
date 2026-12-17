@@ -30,7 +30,7 @@ SQL = Path(__file__).with_name("db-roles.sql")
 
 def apply(connection: Connection, loader_password: str, reader_password: str,
           agent_password: str, approver_password: str, executor_password: str,
-          checker_password: str) -> None:
+          checker_password: str, noter_password: str) -> None:
     """Run the roles script inside the caller's transaction (tests roll it back)."""
     raw = connection.connection.driver_connection
     if raw is None:
@@ -38,7 +38,7 @@ def apply(connection: Connection, loader_password: str, reader_password: str,
     for name, value in (("loader", loader_password), ("reader", reader_password),
                         ("agent", agent_password),
                         ("approver", approver_password), ("executor", executor_password),
-                        ("checker", checker_password)):
+                        ("checker", checker_password), ("noter", noter_password)):
         # Computed here: the server, and so its log, only ever sees the verifier.
         verifier = raw.pgconn.encrypt_password(
             value.encode(), f"thalam_{name}".encode(), b"scram-sha-256").decode()
@@ -70,10 +70,11 @@ def main() -> int:
         approver = setting("THALAM_APPROVER_PASSWORD")
         executor = setting("THALAM_EXECUTOR_PASSWORD")
         checker = setting("THALAM_CHECKER_PASSWORD")
+        noter = setting("THALAM_NOTER_PASSWORD")
         owner = engine("owner")
         checkpoint_tables()  # before the grants: a GRANT reaches only tables that exist
         with owner.begin() as connection:
-            apply(connection, loader, reader, agent, approver, executor, checker)
+            apply(connection, loader, reader, agent, approver, executor, checker, noter)
     except MissingSetting as exc:
         print(f"set {exc.args[0]} in .env (see .env.example)", file=sys.stderr)
         return 2
@@ -91,7 +92,7 @@ def main() -> int:
               f"{': ' + message if message else ''}", file=sys.stderr)
         return 1
     print("roles ready: thalam_loader, thalam_reader, thalam_agent, thalam_approver,"
-          " thalam_executor, thalam_checker")
+          " thalam_executor, thalam_checker, thalam_noter")
     return 0
 
 

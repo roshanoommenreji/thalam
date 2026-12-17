@@ -1,12 +1,12 @@
-# K1: release-graph schema (Postgres, migrations 0001 to 0007)
+# K1: release-graph schema (Postgres, migrations 0001 to 0008)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2), ACR-006 (ARCH-2.3), ACR-008 (ARCH-2.5), ACR-009 (ARCH-2.6) and ACR-010 (ARCH-2.7). Provider:
+> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2), ACR-006 (ARCH-2.3), ACR-008 (ARCH-2.5), ACR-009 (ARCH-2.6), ACR-010 (ARCH-2.7) and ACR-011 (ARCH-2.8). Provider:
 > C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py`,
-> `0002_agent_state.py`, `0003_model_call.py`, `0004_audit_screen.py`, `0005_proposals.py`, `0006_approval_notice.py` and `0007_readiness_gate.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
+> `0002_agent_state.py`, `0003_model_call.py`, `0004_audit_screen.py`, `0005_proposals.py`, `0006_approval_notice.py`, `0007_readiness_gate.py` and `0008_release_notes.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
 > that (`alembic check`, `test_the_check_constraints_and_the_models_agree`). Confidence: high. Read
 > from the code; no database was opened.
 
-Seventeen tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
+Twenty-one tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
 `fk_<table>_<col>_<ref>`, `ck_<table>_<name>`. No foreign key cascades. Revision `0001` has
 `down_revision = None` and makes the first seven tables; revision `0002` (`down_revision = '0001'`)
 makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) makes
@@ -31,6 +31,10 @@ makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) m
 | `check_run` | append-only | `id` pk identity; `at` timestamptz default `now()`; `release_id` fk release; `verdict` text; `source` text; `requested_by` text; index `ix_check_run_release_id` on (`release_id`, `at`); checks `verdict`: `verdict IN ('go','no-go')`, `source`: `source IN ('seeded','live')`. One run of the readiness gate for one release. Named `check_run` because `check` is a reserved word in SQL (SPEC-009-R1) |
 | `check_result` | append-only | `id` pk identity; `check_run_id` fk check_run; `name` text; `severity` text; `result` text; `reason` text; `evidence` text (a pointer, never prose); unique `(check_run_id, name)`; checks `name`: one of the twelve check names, `severity`: `severity IN ('blocking','advisory')`, `result`: `result IN ('pass','fail','unknown')`, `reason`: `reason ~ '^[a-z_]{1,40}$'`, `evidence`: `evidence ~ '^[A-Za-z0-9._@:#-]{0,60}$'`. One row per check per run (SPEC-009-R1) |
 | `release_evidence` | append-only | `id` pk identity; `at`; `release_id` fk release; `kind` text; `value` text; `ref` text; checks `kind`: `kind IN ('ci','scan','image','sbom','rollback')`, `value`: `value ~ '^[a-z0-9_.-]{1,40}$'`, `ref`: the same pointer pattern. The seeded CI, scan, image, SBOM and rollback-plan evidence, until a real adapter replaces it (SPEC-009-R3) |
+| `release_fact` | append-only | `id` pk identity; `at`; `release_id` fk release; `kind` text; `ref` text; `title` text (untrusted, capped); `status` text; `internal` boolean; index `ix_release_fact_release_id` on (`release_id`, `ref`); checks `kind`: `kind IN ('pr')`, `ref`: `ref ~ '^[a-z0-9-]+#[0-9]+$'`, `title`: `length(title) <= 120`, `status`: `status IN ('merged')`. The seeded merged pull requests behind a release; a real Git adapter replaces them (SPEC-010-R9) |
+| `release_notes` | append-only | `id` pk identity; `at`; `release_id` fk release; `source_jira` text; `source_prs` text; `drafted_by` text; `lines_total` int; `lines_fallback` int; `requested_by` text; index `ix_release_notes_release_id` on (`release_id`, `at`); checks `source_jira IN ('live','stored','none')`, `source_prs IN ('seeded','none')`, `drafted_by IN ('model','template')`, `counts`: `lines_total >= 0 AND lines_fallback >= 0 AND lines_fallback <= lines_total`. One draft of a release's notes; a new draft is a new row (SPEC-010-R9) |
+| `release_note_line` | append-only | `id` pk identity; `notes_id` fk release_notes; `audience` text; `position` int; `text` text; `fallback` boolean; unique `(notes_id, audience, position)`; checks `audience IN ('engineering','customer','cab')`, `text`: `length(text) BETWEEN 1 AND 400` |
+| `release_note_cite` | append-only | `id` pk identity; `line_id` fk release_note_line; `fact_id` text; unique `(line_id, fact_id)`; check `fact_id`: `fact_id ~ '^(jira:[A-Z][A-Z0-9]+-[0-9]+\|pr:[a-z0-9-]+#[0-9]+\|check:([0-9]+\|none))$'`: a line cites a Jira issue, a pull request or a readiness run (`check:none` means none was found). The pattern is why no uncited line can be explained away (SPEC-010-R4, R9) |
 
 `release_event` checks, exactly:
 - `kind`: `kind IN ('state', 'replan')`
@@ -78,3 +82,5 @@ makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) m
 
 Any new table, column, constraint or state is a new Alembic revision and an ACR against this file.
 Dropping or retyping anything is a major bump.
+
+Revision `0008` (`down_revision = '0007'`) makes `release_fact`, `release_notes`, `release_note_line` and `release_note_cite`: four append-only tables for release notes (SPEC-010). No existing table changes.
