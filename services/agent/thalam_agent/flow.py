@@ -10,7 +10,9 @@ from typing import Any, TypedDict
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import interrupt
 from thalam_shared.graph import Graph
+from thalam_shared.outcomes import OUTCOME_WORDS, notice
 
 from thalam_agent import tracing
 from thalam_agent.jira import JiraSource
@@ -35,6 +37,7 @@ class ChatState(TypedDict, total=False):
     facts: dict[str, Any]
     summary: str
     verdict: str
+    notice: str  # set when a paused thread resumes: what happened to the proposal
 
 
 @dataclass(frozen=True)
@@ -53,7 +56,7 @@ class Deps:
 def facts_from(data: dict[str, Any]) -> Facts:
     return Facts(data["title"], tuple(data["lines"]),
                  tuple((label, text) for label, text in data["notes"]), data["outcome"],
-                 data.get("quoted", 0))
+                 data.get("quoted", 0), data.get("proposal", 0))
 
 
 def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any, Any, Any, Any]:
@@ -86,6 +89,22 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
                                           sorted(deps.read_graph().components))
         return {"summary": summary, "verdict": verdict}
 
+    def wait_step(state: ChatState) -> ChatState:
+        """Pause until the executor records what happened to the proposal this turn filed.
+
+        Nothing else lives in this node: on resume LangGraph runs it again from the top, so
+        anything above `interrupt` would run twice. The only thing that may resume it is one of the
+        six outcome words; anything else raises and the thread stays paused."""
+        number = int(state["facts"]["proposal"])
+        result = interrupt({"proposal": number})
+        if not isinstance(result, str) or result not in OUTCOME_WORDS:
+            raise ValueError("unknown outcome")
+        wanted = state["pick"]
+        return {"notice": notice(result, wanted["component"], wanted["version"], number)}
+
+    def after_word(state: ChatState) -> str:
+        return "wait" if int(state["facts"].get("proposal", 0)) > 0 else END
+
     # The node names differ from the state keys: LangGraph refuses a node called "pick".
     builder = StateGraph(ChatState)
     builder.add_node("choose", pick_step)
@@ -94,5 +113,7 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
     builder.add_edge(START, "choose")
     builder.add_edge("choose", "look")
     builder.add_edge("look", "word")
-    builder.add_edge("word", END)
+    builder.add_node("wait", wait_step)
+    builder.add_conditional_edges("word", after_word, {"wait": "wait", END: END})
+    builder.add_edge("wait", END)
     return builder.compile(checkpointer=saver)

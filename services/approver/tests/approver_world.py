@@ -68,5 +68,5 @@ class World:
 
 
 @pytest.fixture
-def world(db: Session, as_role: Switch) -> World:
+def desk(db: Session, as_role: Switch) -> World:
     return World(db, as_role, FakeSlack())

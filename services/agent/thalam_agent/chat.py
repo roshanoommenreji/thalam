@@ -107,6 +107,9 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
                     observe("facts", facts)
                 if "word" in update:
                     summary, verdict = update["word"]["summary"], update["word"]["verdict"]
+                if "__interrupt__" in update and facts is not None and facts.proposal:
+                    # Not an error: the thread waits for a person. The page learns it from this.
+                    observe("waiting", {"proposal": facts.proposal, "thread": thread})
         except ModelUnavailable:
             if facts is None:
                 record("none", "", "", "unavailable", "model unavailable")

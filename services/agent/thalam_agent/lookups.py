@@ -42,6 +42,9 @@ class Facts:
     # How many of the last `lines` are quotes from a document. They are printed, but never sent to
     # the model as FACTS: the model reads that text only inside the labelled data block (rule 4).
     quoted: int = 0
+    # The proposal number when THIS call filed a new one that was not refused: the chat then pauses
+    # until a person decides (SPEC-008-R9). Zero for every other answer.
+    proposal: int = 0
 
 
 def render(facts: Facts) -> str:
@@ -208,7 +211,9 @@ def _filed(title: str, record: ReleaseRecords, verdict: Verdict, filed: Filed) -
                          "ServiceNow change",
                          "it waits for a person's approval: make decide "
                          f"ID={filed.number} VERDICT=approve",
-                         "nothing has been created yet"))
+                         "nothing has been created yet; this chat is paused until a person "
+                         "decides and the executor records what happened"),
+                 proposal=filed.number)
 
 
 QUOTE = 300
