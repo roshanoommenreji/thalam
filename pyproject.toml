@@ -67,7 +67,7 @@ allow-direct-references = true
 packages = ["services/shared/thalam_shared", "services/collector/thalam_collector",
             "services/agent/thalam_agent", "services/gateway/thalam_gateway",
             "services/executor/thalam_executor", "services/approver/thalam_approver",
-            "services/checker/thalam_checker"]
+            "services/checker/thalam_checker", "services/noter/thalam_noter"]
 
 [tool.ruff]
 line-length = 100
@@ -93,4 +93,4 @@ testpaths = ["services", "scripts/dev", "scripts/ops", "scripts/tracking", "infr
 # bare name are listed here.
 addopts = "--import-mode=importlib"
 pythonpath = ["scripts/dev", "scripts/ops", "scripts/tracking", "services/gateway/tests",
-              "services/executor/tests", "services/approver/tests", "services/checker/tests"]
+              "services/executor/tests", "services/approver/tests", "services/checker/tests", "services/noter/tests"]
