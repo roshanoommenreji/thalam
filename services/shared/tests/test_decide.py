@@ -20,7 +20,7 @@ def _file(db: Session, version: str = "3.3.0", *, cls: str = "ask", status: str 
     new_id: int = db.execute(text(
         "INSERT INTO proposal (kind, component, version, idempotency_key, filed_by, thread,"
         " policy_class, reason, status, at) VALUES ('release_records', 'payments-gw', :v,"
-        " 'release_records:payments-gw@' || CAST(:v AS text), 'roshan', 't1', :cls,"
+        " 'release_records:payments-gw@' || CAST(:v AS text), 'filer', 't1', :cls,"
         " CASE WHEN CAST(:cls AS text) = 'never' THEN 'freeze' ELSE '' END, :status,"
         " now() - CAST(:age AS interval))"
         " RETURNING id"), {"v": version, "cls": cls, "status": status, "age": age}).scalar_one()

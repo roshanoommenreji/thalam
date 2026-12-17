@@ -119,17 +119,17 @@ tracing (**built 2026-12-13**, its shape is [ADR-0017](docs/adr/0017-phase-2-hos
 command-line slice on 2026-12-12 (SPEC-003), and the hosted pick, the cap and the traces were proved live on
 2026-12-13 (SPEC-004); met for ServiceNow and the policy documents on 2026-12-13 (SPEC-006), which closes Phase 2.
 
-## Phase 3 — Proposals, policy, approval, executor · `[ ]`
+## Phase 3 — Proposals, policy, approval, executor · `[x]`
 
 Cut in two (2026-12-14): [SPEC-007](docs/specs/SPEC-007-phase-3-proposals-policy-and-executor.md), the safe core: proposals, policy, a decision from the terminal and the executor (**approved 2026-12-14**); then SPEC-008, the Slack approval card, reminders, escalation and `interrupt()` with resume.
 
 - [x] Proposal schema and the `propose_*` tools (the agent's only "write") (SPEC-007)
 - [x] OPA policy: every action `ask`; `never` list (e.g. close a change as successful without a
       post-release check, release into a freeze window) (SPEC-007)
-- [ ] Slack approval card (Kaval ADR-0026, 0048: reminder, escalation, expiry)
+- [x] Slack approval card (Kaval ADR-0026, 0048: reminder, escalation, expiry) (SPEC-008; live proof 2026-12-17, Lab 07)
 - [x] Executor: **create Jira version** and **create ServiceNow change** (Change Management API),
       idempotent, with scoped bot accounts (SPEC-007; live proof 2026-12-16, Lab 06)
-- [ ] LangGraph `interrupt()` → resume on the executor's recorded outcome
+- [x] LangGraph `interrupt()` → resume on the executor's recorded outcome (SPEC-008; built and tested, not yet seen live in the web chat, Lab 07)
 - [x] `proposal` → `decision` → `execution` → `outcome` tables (SPEC-007)
 
 **Exit gate:** a person approves in Slack; a Jira version and a ServiceNow change appear in the

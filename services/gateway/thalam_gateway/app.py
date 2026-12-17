@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from thalam_agent.untrusted import printable
 
 from thalam_gateway.limits import RateLimit
 from thalam_gateway.oidc import Oidc, SignInRefused
@@ -72,8 +73,12 @@ def events(run_turn: RunTurn, user: str, body: AskBody,
     yield sse("done", {})
 
 
+ReadNotice = Callable[[str, str], str]
+
+
 def create_app(settings: Settings, oidc: Oidc, sessions: Sessions, run_turn: RunTurn,
-               static_dir: Path | None = None, log: Callable[[str], None] = print) -> FastAPI:
+               static_dir: Path | None = None, log: Callable[[str], None] = print,
+               read_notice: ReadNotice | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     limit = RateLimit(settings.per_minute)
 
@@ -146,6 +151,17 @@ def create_app(settings: Settings, oidc: Oidc, sessions: Sessions, run_turn: Run
             return one_error("Too many questions: wait a moment.")
         return StreamingResponse(events(run_turn, user, body, log), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+    @app.get("/api/thread/{thread}/notice")
+    def thread_notice(thread: str, session: Annotated[Session, Depends(current)]) -> dict[str, str]:
+        """What the chat says once its proposal has an outcome; empty while it still waits. A
+        read only: the key is the signed-in account plus the thread name (SPEC-008-R9)."""
+        if read_notice is None:
+            raise HTTPException(404, "no such thread")
+        try:
+            return {"text": printable(read_notice(session.identity.oid, thread))}
+        except ValueError:
+            raise HTTPException(404, "no such thread") from None
 
     if static_dir is not None and static_dir.is_dir():
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="web")

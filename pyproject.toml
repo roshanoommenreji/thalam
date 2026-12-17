@@ -20,6 +20,7 @@ dependencies = [
     "uvicorn>=0.56",
     "httpx>=0.29",
     "pyjwt[crypto]>=2.15",
+    "slack-sdk>=3.52.0",
 ]
 
 [project.optional-dependencies]
@@ -65,7 +66,7 @@ allow-direct-references = true
 [tool.hatch.build.targets.wheel]
 packages = ["services/shared/thalam_shared", "services/collector/thalam_collector",
             "services/agent/thalam_agent", "services/gateway/thalam_gateway",
-            "services/executor/thalam_executor"]
+            "services/executor/thalam_executor", "services/approver/thalam_approver"]
 
 [tool.ruff]
 line-length = 100
@@ -91,4 +92,4 @@ testpaths = ["services", "scripts/dev", "scripts/ops", "scripts/tracking", "infr
 # bare name are listed here.
 addopts = "--import-mode=importlib"
 pythonpath = ["scripts/dev", "scripts/ops", "scripts/tracking", "services/gateway/tests",
-              "services/executor/tests"]
+              "services/executor/tests", "services/approver/tests"]

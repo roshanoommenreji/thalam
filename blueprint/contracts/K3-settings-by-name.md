@@ -1,6 +1,6 @@
 # K3: settings by name (`.env` and the environment)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1), the hosted and tracing names by ACR-005 (ARCH-2.2), the web chat and screen names by ACR-006 (ARCH-2.3), the ServiceNow and knowledge names by ACR-007 (ARCH-2.4), the proposal and executor names by ACR-008 (ARCH-2.5). Provider: C02 `release-store`
+> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1), the hosted and tracing names by ACR-005 (ARCH-2.2), the web chat and screen names by ACR-006 (ARCH-2.3), the ServiceNow and knowledge names by ACR-007 (ARCH-2.4), the proposal and executor names by ACR-008 (ARCH-2.5), the Slack approval names by ACR-009 (ARCH-2.6). Provider: C02 `release-store`
 > (`services/shared/thalam_shared/env.py`), plus `.env.example`, which is the list of every name.
 > Confidence: high. No `.env` was opened: only the code and `.env.example` were read.
 
@@ -34,12 +34,18 @@ Nothing sources `.env` into a shell. The Makefile never exports it. A caller ask
 | `SERVICENOW_WRITE_USER`, `SERVICENOW_WRITE_PASSWORD` | `thalam_executor/__main__.py`, `snow_write.py`, `scripts/dev/check_sandboxes.py` | the executor's ServiceNow user: may create `change_request` and nothing else; called at `SERVICENOW_BASE_URL`, which must be `https` and `*.service-now.com`. Same naming ban and same optional check |
 | `EXECUTOR_MODE` | `thalam_executor/__main__.py` | `dry-run` (default; records `would_do`, calls nothing) or `live`; anything else is refused. `make executor-live` sets it for one run |
 | `PROPOSAL_EXPIRY_MINUTES` | `thalam_shared/proposals.py`, `thalam_agent/__main__.py`, `scripts/dev/decide.py`, `thalam_executor/store.py` | how long a filed proposal stays open: whole minutes, 1 to 1440, default 240. Read from the same setting by every reader, so none disagrees |
+| `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_CHANNEL_ID` | `thalam_approver/__main__.py` | the Slack approver only (a test fails if any other service names a Slack token). Bot token: `chat:write`; app-level token: `connections:write` for Socket Mode. The channel is where cards go. `SLACK_BOT_TOKEN` is also read by `check_sandboxes.py` |
+| `SLACK_APPROVERS` | `thalam_approver/__main__.py` | who may approve in Slack: `U123ABC=login,U456DEF=login+other-identity`. Each Slack user ID maps to the identity string `proposal.filed_by` holds (OS login for the terminal, Entra object id for the web chat; several joined by `+` count as one person for four-eyes). Empty or malformed admits nobody and says so at start |
+| `APPROVAL_FOUR_EYES` | `thalam_approver/__main__.py`, `scripts/dev/decide.py` | `off` lets the filer decide their own proposal, and is honoured only when `THALAM_ENV` is `local`; anything else (or unset) keeps four-eyes on |
+| `THALAM_ENV` | same | where this runs: `local` (or unset on a laptop), later `staging`, `prod`. Four-eyes cannot be turned off outside `local` |
+| `APPROVAL_REMINDER_MINUTES`, `APPROVAL_ESCALATE_MINUTES` | `thalam_approver/__main__.py` | minutes after filing for the reminder (default 15) and the louder message (default 30). Both blank, or out of order or not under the expiry, give the defaults. The expiry is `PROPOSAL_EXPIRY_MINUTES` |
+| `EXECUTOR_WATCH_SECONDS` | `thalam_executor/__main__.py` | the pause between passes of `make executor-watch`: whole seconds 5 to 120, default 15 |
 | `SCREEN_MODEL_DIR` | `thalam_agent/screen/load.py`, `scripts/ops/fetch_screen_models.py` | where the input screen's two models live (default `.models/screen`) |
 | `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | `thalam_agent/tracing.py` | traces. Export is on only when the host is `https` and both keys are real; a missing or placeholder value means no tracing and no error |
 | `JIRA_SANDBOX_CLOUD_ID`, `JIRA_SANDBOX_EMAIL`, `JIRA_READ_TOKEN`, `SERVICENOW_BASE_URL`, `SERVICENOW_READ_USER`, `SERVICENOW_READ_PASSWORD`, `SLACK_BOT_TOKEN`, `ANTHROPIC_FOUNDRY_RESOURCE`, `ANTHROPIC_FOUNDRY_API_KEY`, `LLM_HOSTED_MODEL` | `scripts/dev/check_sandboxes.py` | read-only sandbox checks |
 | `ANTHROPIC_FOUNDRY_RESOURCE`, `LLM_HOSTED_MODEL`, `THALAM_ALERT_EMAIL`, `CLAUDE_ORGANIZATION_NAME`, `CLAUDE_COUNTRY_CODE`, `CLAUDE_INDUSTRY` | `scripts/ops/foundry_park.py`, `tf.py` | Azure guardrails; `tf.py` passes them to Terraform as `TF_VAR_*`, and `ARM_SUBSCRIPTION_ID` comes from `az account show` |
 
-`.env.example` also lists names nothing reads yet (`OTEL_*`, `SLACK_APP_TOKEN`): placeholders for
+`.env.example` also lists names nothing reads yet (`OTEL_*`): placeholders for
 phases not built. They stay in the file; they are not part of the live contract until code reads them.
 
 ## Rules that hold

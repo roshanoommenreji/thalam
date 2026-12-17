@@ -1,4 +1,4 @@
-# covers: SPEC-006-R2, SPEC-006-R6, SPEC-007-R11
+# covers: SPEC-006-R2, SPEC-006-R6, SPEC-007-R11, SPEC-008-R8, SPEC-008-R11
 """The agent's code never mentions the seed user, the search admin key or a write call."""
 from __future__ import annotations
 
@@ -8,7 +8,10 @@ ROOT = Path(__file__).resolve().parents[3]
 FORBIDDEN = ("SERVICENOW_SEED", "SERVICENOW_WRITE", "SEARCH_ADMIN_KEY",
              # SPEC-007-R11: the executor's credentials, switch and database roles
              "JIRA_WRITE", "EXECUTOR_MODE", "thalam_executor", "THALAM_EXECUTOR",
-             "thalam_approver", "THALAM_APPROVER", "thalam_executor")
+             "thalam_approver", "THALAM_APPROVER", "thalam_executor",
+             # SPEC-008-R8, R11: the Slack tokens belong to the approver alone, and the gateway
+             # (which now files proposals) is scanned for them and for the executor's keys too
+             "SLACK_", "SERVICENOW_WRITE_USER", "SERVICENOW_WRITE_PASSWORD", "JIRA_WRITE_TOKEN")
 
 
 def _sources() -> list[Path]:

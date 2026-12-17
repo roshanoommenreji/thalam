@@ -49,7 +49,7 @@ class World:
 
 
 def make_world(tmp_path: Path, *, allowed: frozenset[str] | None = None, max_question: int = 1000,
-               per_minute: int = 10) -> World:
+               per_minute: int = 10, real_run: Any = None, read_notice: Any = None) -> World:
     settings = Settings(TENANT, CLIENT, "secret-for-tests", ORIGIN,
                         frozenset({ME}) if allowed is None else allowed, 480, max_question,
                         per_minute)
@@ -70,7 +70,8 @@ def make_world(tmp_path: Path, *, allowed: frozenset[str] | None = None, max_que
     (tmp_path / "web").mkdir(exist_ok=True)
     (tmp_path / "web" / "index.html").write_text(
         '<html><body><div id="root"></div><script src="/assets/x.js"></script></body></html>')
-    app = create_app(settings, oidc, sessions, run_turn, tmp_path / "web", log=lambda text: None)
+    app = create_app(settings, oidc, sessions, real_run or run_turn, tmp_path / "web",
+                     log=lambda text: None, read_notice=read_notice)
     world = World(settings, issuer, sessions, oidc,
                   TestClient(app, follow_redirects=False, base_url=ORIGIN))
     holder["w"] = world

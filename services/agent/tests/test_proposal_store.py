@@ -85,7 +85,8 @@ def test_the_window_is_the_one_the_setting_gives(db: Session, as_role: Switch) -
     "INSERT INTO execution (proposal_id, step, result, detail)"
     " VALUES (1, 'jira.create_version', 'done', '')",
     "INSERT INTO outcome (proposal_id, result) VALUES (1, 'done')",
-    "SELECT * FROM decision", "SELECT * FROM execution", "SELECT * FROM outcome",
+    # It may read `outcome` (SPEC-008-R9: the resumer wakes a paused chat), and only that.
+    "SELECT * FROM decision", "SELECT * FROM execution",
     "UPDATE proposal SET status = 'pending'", "DELETE FROM proposal", "TRUNCATE proposal",
 ])
 def test_the_agent_cannot_decide_execute_or_rewrite(db: Session, as_role: Switch,
@@ -95,3 +96,14 @@ def test_the_agent_cannot_decide_execute_or_rewrite(db: Session, as_role: Switch
     with pytest.raises(ProgrammingError) as refused, db.begin_nested():
         db.execute(text(sql))
     assert getattr(refused.value.orig, "sqlstate", None) == "42501"  # insufficient_privilege
+
+
+def test_the_agent_may_read_an_outcome_and_only_read_it(db: Session, as_role: Switch) -> None:
+    # covers: SPEC-008-R9
+    as_role("thalam_agent")
+    db.execute(text("SELECT * FROM outcome")).all()
+    for sql in ("INSERT INTO outcome (proposal_id, result) VALUES (1, 'done')",
+                "UPDATE outcome SET result = 'done'", "DELETE FROM outcome"):
+        with pytest.raises(ProgrammingError) as refused, db.begin_nested():
+            db.execute(text(sql))
+        assert getattr(refused.value.orig, "sqlstate", None) == "42501"

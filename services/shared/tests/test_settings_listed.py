@@ -1,4 +1,4 @@
-# covers: SPEC-007-R14
+# covers: SPEC-007-R14, SPEC-008-R15
 """K3: every setting the code reads is named in `.env.example`.
 
 K3's change rule says a new name is added to `.env.example` in the same change as the code that
@@ -112,3 +112,23 @@ def test_every_name_compose_reads_is_in_env_example() -> None:
     assert names == {"POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"}
     assert names <= _env_example_names()
 
+
+
+SPEC_008_NAMES = ("SLACK_APPROVERS", "SLACK_CHANNEL_ID", "APPROVAL_FOUR_EYES",
+                  "APPROVAL_REMINDER_MINUTES", "APPROVAL_ESCALATE_MINUTES", "THALAM_ENV",
+                  "EXECUTOR_WATCH_SECONDS", "SLACK_APP_TOKEN")
+
+
+def test_the_slack_approval_names_are_in_k3_and_env_example() -> None:
+    k3 = (ROOT / "blueprint" / "contracts" / "K3-settings-by-name.md").read_text(encoding="utf-8")
+    missing_k3 = [name for name in SPEC_008_NAMES if f"`{name}`" not in k3]
+    missing_env = [name for name in SPEC_008_NAMES if name not in _env_example_names()]
+    assert missing_k3 == [] and missing_env == []
+
+
+def test_env_example_holds_no_real_slack_id_or_channel() -> None:
+    """The file is public (CLAUDE.md rule 6): placeholders only, never a real member or channel."""
+    text = (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert not re.search(r"\bU[A-Z0-9]{8,}\b", text), "a Slack member ID is in .env.example"
+    assert not re.search(r"\bC[A-Z0-9]{8,}\b", text), "a Slack channel ID is in .env.example"
+    assert not re.search(r"xox[abp]-\d{8,}|xapp-\d-[A-Z0-9]+-\d{6,}", text)

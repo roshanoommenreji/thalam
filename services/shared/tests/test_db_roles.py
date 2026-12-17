@@ -26,7 +26,7 @@ COLUMN = {"component": "name", "dependency": "src_id", "release": "version",
           "release_need": "spec", "release_event": "kind", "release_item": "summary",
           "calendar_window": "name", "audit_event": "question", "model_call": "model",
           "proposal": "component", "decision": "verdict", "execution": "step",
-          "outcome": "result"}
+          "outcome": "result", "approval_notice": "kind"}
 ROLE_NAMES = ("thalam_loader", "thalam_reader", "thalam_agent", "thalam_approver",
               "thalam_executor")
 GRAPH_TABLES = ("component", "dependency", "release", "release_need", "release_event",

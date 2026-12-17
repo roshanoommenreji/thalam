@@ -1,4 +1,5 @@
-# covers: SPEC-003-R14, SPEC-004-R13, SPEC-006-R4, SPEC-006-R9, SPEC-006-R10, SPEC-007-R13
+# covers: SPEC-003-R14, SPEC-004-R13, SPEC-006-R4, SPEC-006-R9, SPEC-006-R10, SPEC-007-R13,
+# covers: SPEC-008-R14
 """The real model against the fixture company. Not in `testpaths`: run with `make evals`.
 
 Skips without a model server; CI sets THALAM_REQUIRE_MODEL=1, which turns the skip into a failure.

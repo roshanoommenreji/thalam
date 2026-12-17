@@ -163,7 +163,7 @@ is [Lab 04](../labs/04-web-chat-and-input-screen.md).
 Not built yet: group filtering, Slack approval, the watch and rollback. The graph does not work out compound
 questions, such as "is payments-api safe to release before ledger-svc?": each needs a menu entry first.
 
-## Built today: Phase 3, slice 1, proposals, one policy and an executor
+## Built today: Phase 3, slice 1 (proposals, one policy and an executor) and slice 2 (Slack approval and resume)
 
 [SPEC-007](../specs/SPEC-007-phase-3-proposals-policy-and-executor.md) and
 [ADR-0020](../adr/0020-phase-3-proposals-policy-and-executor.md): the first time Thalam changes
@@ -207,8 +207,34 @@ The proof to run is [Lab 06](../labs/06-proposals-policy-and-executor.md).
   is no `auto`. The Rego tests caught a rule that treated an empty input as allowed.
 - **Cost:** ₹0 (OPA runs locally; nothing new in Azure).
 
-Not built yet: Slack approval, reminders, escalation, and the graph's `interrupt()` and resume
-(SPEC-008, which closes Phase 3); closing a change; releasing a Jira version; rollback.
+### Slice 2: a person decides in Slack, and the chat waits for the answer
+
+[SPEC-008](../specs/SPEC-008-phase-3-slack-approval-and-resume.md). The proof to run is Lab 07.
+
+```
+ chat files a proposal ─▶ the graph pauses itself (interrupt) on the Postgres checkpointer
+                           the page shows "Waiting for approval of proposal N"
+ make approver (as thalam_approver, Slack over Socket Mode, outbound only)
+    every ~10 s, for each open proposal:  card ─▶ reminder (15 min) ─▶ louder (30 min) ─▶ expiry (240 min)
+    a click on Approve or Deny:  allow-list? ─▶ four-eyes? ─▶ the same decide code as `make decide`
+    what it has said is in approval_notice (written after Slack accepted it): a restart repeats nothing
+ make executor-watch (live, a pass every ~15 s) ─▶ Jira version, ServiceNow change, outcome row
+ the gateway's resumer (as thalam_agent, read only on `outcome`) ─▶ resumes the paused thread once
+    with one of six fixed outcome words; the card is edited to the same words
+```
+
+- **Slack is where a person decides, not where anything acts.** The approver holds the Slack tokens and
+  nothing else: no model, no Jira or ServiceNow credential, no executor code (a test fails if that
+  changes). Only people on `SLACK_APPROVERS` count, and the person who filed a proposal cannot decide it
+  unless four-eyes is switched off on a local machine, in which case the stored reason says so.
+- **A paused chat answers nothing.** A new question on a thread that waits on a proposal is refused, so
+  the pause cannot be cancelled by accident and the outcome always reaches the chat.
+- **Words come from code.** The card, the reminders and the resumed message are fixed sentences with a
+  validated component, version and proposal number; nothing from Slack, a person, Jira or ServiceNow is
+  put in them.
+- **Cost:** ₹0 (Slack's free tier, Socket Mode; nothing new in Azure).
+
+Not built yet: closing a change; releasing a Jira version; rollback.
 
 ## Components: the full design (Phases 2 to 8; Phase 2 is built, Phase 3 is under way)
 
@@ -253,7 +279,7 @@ None of these is reachable from `agent` or `executor`.
 
 ## Core entities
 
-The thirteen tables below exist (migrations 0001 to 0005, live contract K1). Three kinds: a mirror
+The fourteen tables below exist (migrations 0001 to 0006, live contract K1). Three kinds: a mirror
 is made to match its file on every load, a written-once table only gains rows, and the append-only
 tables are `audit_event` (never read back by the agent), `model_call` (read back for the cap) and the
 proposal chain, whose four tables are written by three different roles.
@@ -273,6 +299,7 @@ proposal chain, whose four tables are written by three different roles.
 | `decision` | a person's approve or deny for one proposal, with who and a reason capped at 200 characters. One per proposal. Written by `thalam_approver` only; the agent cannot even read it |
 | `execution` | one row per executor step: `jira.create_version` or `servicenow.create_change`, and `done`, `already_done`, `would_do` or `failed` with a short reason from our own vocabulary. Written by `thalam_executor` only |
 | `outcome` | the proposal's final result: `done`, `partial`, `failed`, `denied`, `expired` or `refused`. One per proposal. Written by `thalam_executor` only |
+| `approval_notice` | what the Slack approver has already said about a proposal: `card`, `reminder`, `escalation`, `expired` or `final`, with the channel and message time Slack gave. One per proposal and kind, so a restart never repeats a message. Written by `thalam_approver` only |
 
 LangGraph's three checkpoint tables live in schema `agent`, apart from these.
 

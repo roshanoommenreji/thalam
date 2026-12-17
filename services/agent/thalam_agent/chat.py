@@ -49,6 +49,14 @@ def thread_id(user: str, thread: str) -> str:
     return f"{user}:{thread}"
 
 
+def _paused_for(app: CompiledStateGraph[Any, Any, Any, Any], config: RunnableConfig) -> int:
+    """The proposal number this thread is paused on, or 0 when it is free to take a question."""
+    state = app.get_state(config)
+    if "wait" not in state.next:
+        return 0
+    return int(state.values.get("facts", {}).get("proposal", 0))
+
+
 def _nobody(kind: str, payload: Any) -> None:
     """The default observer: the command line shows text, and needs nothing structured."""
 
@@ -95,6 +103,20 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
             return Reply(Facts(checked.reply, (), outcome="refused"), "", verdict)
         if checked.notice:
             show(checked.notice)
+        waiting = _paused_for(app, config)
+        if waiting:
+            # A new question on a paused thread would end the pause, and the outcome would never
+            # reach this chat. The thread answers nothing until a person has decided (SPEC-008-R9).
+            title = f"This thread is waiting for proposal {waiting} to be decided"
+            lines = ("it can answer again once the outcome is recorded",
+                     "to ask something else now, open another thread")
+            paused = Facts(title, lines, outcome="refused")
+            record("none", "", "", "refused", "paused: waiting for a decision")
+            show(render(paused))
+            observe("facts", paused)
+            root.set_attribute("thalam.outcome", "refused")
+            root.set_attribute("thalam.verdict", "paused")
+            return Reply(paused, "", "paused: waiting for a decision")
         try:
             for update in app.stream({"question": question, "user": user, "thread": thread}, config,
                                 stream_mode="updates"):
@@ -107,6 +129,9 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
                     observe("facts", facts)
                 if "word" in update:
                     summary, verdict = update["word"]["summary"], update["word"]["verdict"]
+                if "__interrupt__" in update and facts is not None and facts.proposal:
+                    # Not an error: the thread waits for a person. The page learns it from this.
+                    observe("waiting", {"proposal": facts.proposal, "thread": thread})
         except ModelUnavailable:
             if facts is None:
                 record("none", "", "", "unavailable", "model unavailable")

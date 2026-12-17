@@ -8,7 +8,7 @@ Characterisation: it pins the grants as they are today.
 
 Skips without a migrated Postgres; CI sets THALAM_REQUIRE_DB=1, which makes a skip a failure.
 """
-# covers: SPEC-003-R10, SPEC-004-R1, SPEC-007-R2
+# covers: SPEC-003-R10, SPEC-004-R1, SPEC-007-R2, SPEC-008-R2
 
 from __future__ import annotations
 
@@ -24,7 +24,8 @@ Switch = Callable[[str | None], Session]
 LOADER, READER, AGENT = "thalam_loader", "thalam_reader", "thalam_agent"
 APPROVER, EXECUTOR = "thalam_approver", "thalam_executor"
 ROLE_NAMES = (LOADER, READER, AGENT, APPROVER, EXECUTOR)
-CHAIN = ("proposal", "decision", "execution", "outcome")  # the append-only tables (SPEC-007-R1)
+CHAIN = ("proposal", "decision", "execution", "outcome",  # the append-only tables (SPEC-007-R1)
+         "approval_notice")  # and the approver's memory of what it said (SPEC-008-R1)
 SEVEN = {"component", "dependency", "release", "release_need", "release_event", "release_item",
          "calendar_window"}
 
@@ -190,7 +191,8 @@ def test_the_agent_holds_exactly_its_grants(as_role: Switch) -> None:
     assert _table_grants(db, AGENT) == {**{t: {"SELECT"} for t in SEVEN},
                                         "audit_event": {"INSERT"},
                                         "model_call": {"SELECT", "INSERT"},
-                                        "proposal": {"SELECT", "INSERT"}}
+                                        "proposal": {"SELECT", "INSERT"},
+                                        "outcome": {"SELECT"}}  # SPEC-008-R2: nothing else new
     rows = db.execute(text(
         "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
         " WHERE table_schema = 'agent' AND grantee = :role"), {"role": AGENT}).all()
@@ -225,7 +227,10 @@ def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch
     appends executions and outcomes."""
     db = as_role(None)
     assert _table_grants(db, APPROVER) == {"proposal": {"SELECT"}, "outcome": {"SELECT"},
-                                           "decision": {"SELECT", "INSERT"}}
+                                           "decision": {"SELECT", "INSERT"},
+                                           "execution": {"SELECT"},
+                                           "approval_notice": {"SELECT", "INSERT"},
+                                           "audit_event": {"INSERT"}}  # refused clicks (R3)
     assert _table_grants(db, EXECUTOR) == {**{t: {"SELECT"} for t in SEVEN},
                                            "proposal": {"SELECT"}, "decision": {"SELECT"},
                                            "execution": {"SELECT", "INSERT"},
@@ -252,7 +257,8 @@ def test_nobody_may_change_or_remove_a_row_in_the_proposal_chain(as_role: Switch
 def test_only_the_right_role_may_write_each_table_of_the_chain(as_role: Switch) -> None:
     db = as_role(None)
     writers = {"proposal": {AGENT}, "decision": {APPROVER},
-               "execution": {EXECUTOR}, "outcome": {EXECUTOR}}
+               "execution": {EXECUTOR}, "outcome": {EXECUTOR},
+               "approval_notice": {APPROVER}}
     for table, expected in writers.items():
         actual = {role for role in ROLE_NAMES if "INSERT" in _table_grants(db, role).get(table, ())}
         assert actual == expected, table

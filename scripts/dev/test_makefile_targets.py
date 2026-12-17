@@ -23,9 +23,10 @@ K9_TARGETS = (
     "dashboard", "dashboard-azure", "jira-csv", "jira-check", "screen-models", "web",
     "web-build", "web-test", "snow-seed", "snow-check",
     "kb-load", "kb-check",
-    "proposals", "decide", "executor", "executor-live", "opa-install", "policy-test",
+    "proposals", "decide", "executor", "executor-live", "executor-watch", "approver",
+    "opa-install", "policy-test",
 )
-# ACR-008 added the last six, with SPEC-007.
+# ACR-008 added the last six, with SPEC-007; ACR-009 adds `approver` (and `executor-watch`).
 # `load` joined K9 with ACR-001 (ARCH-1.1), `ask` with ACR-002 (ARCH-1.2), `chat` and `evals` with
 # ACR-004. A new target is free
 # to add (K9's change rule) but must be added to K9 and to K9_TARGETS in the same PR.
@@ -64,8 +65,8 @@ def test_phony_targets_match_the_documented_list() -> None:
     assert unexpected == set(), f"new target(s) {sorted(unexpected)}: add to K9 and K9_TARGETS"
 
 
-def test_k9_lists_thirty_nine_distinct_targets() -> None:
-    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 39
+def test_k9_lists_forty_one_distinct_targets() -> None:
+    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 41
 
 
 def test_every_phony_target_has_a_rule_and_every_rule_is_phony() -> None:
@@ -143,11 +144,20 @@ def _make_rules(kind: str) -> set[str]:
 
 def test_cloud_creating_targets_ask_and_the_safe_ones_are_allowed() -> None:
     ask, allow = _make_rules("ask"), _make_rules("allow")
-    assert {"guardrails-apply", "foundry-up", "executor-live"} <= ask
+    assert {"guardrails-apply", "foundry-up", "executor-live", "executor-watch", "approver"} <= ask
     assert {"foundry-down", "azure-sweep", "guardrails-plan"} <= allow
-    assert not {"guardrails-apply", "foundry-up", "executor-live"} & allow
+    asked_first = {"guardrails-apply", "foundry-up", "executor-live", "executor-watch", "approver"}
+    assert not asked_first & allow
 
 
 def test_settings_name_only_real_targets_plus_the_known_stale_ones() -> None:
     named = _make_rules("ask") | _make_rules("allow")
     assert named - set(_phony()) == STALE_IN_SETTINGS
+
+
+def test_executor_watch_recipe_is_live_and_is_not_allowed_without_asking() -> None:
+    # covers: SPEC-008-R10
+    recipe = (ROOT / "Makefile").read_text(encoding="utf-8")
+    block = recipe[recipe.index("executor-watch:"):].split("\n\n")[0]
+    assert "EXECUTOR_MODE=live" in block and "--watch" in block
+    assert "executor-watch" in _make_rules("ask") and "executor-watch" not in _make_rules("allow")

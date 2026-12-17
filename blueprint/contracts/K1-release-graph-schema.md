@@ -1,16 +1,16 @@
-# K1: release-graph schema (Postgres, migrations 0001 to 0005)
+# K1: release-graph schema (Postgres, migrations 0001 to 0006)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2), ACR-006 (ARCH-2.3) and ACR-008 (ARCH-2.5). Provider:
+> **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2), ACR-006 (ARCH-2.3), ACR-008 (ARCH-2.5) and ACR-009 (ARCH-2.6). Provider:
 > C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py`,
-> `0002_agent_state.py`, `0003_model_call.py`, `0004_audit_screen.py` and `0005_proposals.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
+> `0002_agent_state.py`, `0003_model_call.py`, `0004_audit_screen.py`, `0005_proposals.py` and `0006_approval_notice.py`; `services/shared/thalam_shared/models.py` must match them, and CI proves
 > that (`alembic check`, `test_the_check_constraints_and_the_models_agree`). Confidence: high. Read
 > from the code; no database was opened.
 
-Thirteen tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
+Fourteen tables, and a schema `agent`. Naming convention: `pk_<table>`, `uq_<table>_<cols>`,
 `fk_<table>_<col>_<ref>`, `ck_<table>_<name>`. No foreign key cascades. Revision `0001` has
 `down_revision = None` and makes the first seven tables; revision `0002` (`down_revision = '0001'`)
 makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) makes
-`model_call`; revision `0004` (`down_revision = '0003'`) adds `audit_event.screen`; revision `0005` (`down_revision = '0004'`) makes `proposal`, `decision`, `execution` and `outcome`.
+`model_call`; revision `0004` (`down_revision = '0003'`) adds `audit_event.screen`; revision `0005` (`down_revision = '0004'`) makes `proposal`, `decision`, `execution` and `outcome`; revision `0006` (`down_revision = '0005'`) makes `approval_notice`.
 
 | Table | Kind | Columns (all NOT NULL unless marked `?`) |
 |---|---|---|
@@ -27,6 +27,7 @@ makes `audit_event` and the schema; revision `0003` (`down_revision = '0002'`) m
 | `decision` | append-only | `id` pk identity; `at`; `proposal_id` fk proposal, unique; `verdict` text; `decided_by` text; `reason` text; checks `verdict`: `verdict IN ('approve','deny')`, `reason`: `char_length(reason) <= 200` (SPEC-007-R1, R6) |
 | `execution` | append-only | `id` pk identity; `at`; `proposal_id` fk proposal; `step` text; `result` text; `detail` text (our own vocabulary, never a response body); checks `step`: `step IN ('jira.create_version','servicenow.create_change')`, `result`: `result IN ('done','already_done','would_do','failed')` (SPEC-007-R1, R9) |
 | `outcome` | append-only | `id` pk identity; `at`; `proposal_id` fk proposal, unique; `result` text; check `result`: `result IN ('done','partial','failed','denied','expired','refused')` (SPEC-007-R1, R7) |
+| `approval_notice` | append-only | `id` pk identity; `at` timestamptz default `now()`; `proposal_id` fk proposal; `kind` text; `channel` text; `message_ts` text; unique `(proposal_id, kind)`; checks `kind`: `kind IN ('card','reminder','escalation','expired','final')`, `channel`: `channel ~ '^[A-Z0-9]{1,20}$'`, `message_ts`: `message_ts ~ '^[0-9]{1,12}[.][0-9]{1,8}$'`. What the Slack approver has already said about a proposal, written only after Slack accepted the message, so a restart never repeats a card or a reminder (SPEC-008-R1) |
 
 `release_event` checks, exactly:
 - `kind`: `kind IN ('state', 'replan')`

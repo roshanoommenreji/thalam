@@ -1,6 +1,8 @@
-"""`make executor`: python -m thalam_executor [--loop] (SPEC-007-R8).
+"""`make executor`: python -m thalam_executor [--loop | --watch] (SPEC-007-R8, SPEC-008-R10).
 
-Runs one pass, or passes forever with --loop. EXECUTOR_MODE decides what a pass may do:
+Runs one pass, or passes forever with --loop (every 10 s, any mode) or --watch (live only, every
+EXECUTOR_WATCH_SECONDS, 15 by default; it is what lets a Slack approval turn into a Jira version
+and a ServiceNow change within seconds). EXECUTOR_MODE decides what a pass may do:
 `dry-run` (the default) records what it would do and calls no outside API; `live` writes to Jira
 and ServiceNow. Live is chosen by hand, on purpose: nothing here sets it.
 
@@ -26,6 +28,7 @@ from thalam_executor.snow_write import SnowWriter
 from thalam_executor.steps import Writer
 
 PAUSE_SECONDS = 10
+WATCH_DEFAULT, WATCH_MIN, WATCH_MAX = 15, 5, 120
 PLACEHOLDERS = frozenset({"", "placeholder"})
 
 
@@ -57,13 +60,32 @@ def writers_from() -> Mapping[str, Writer]:
     }
 
 
+def watch_seconds() -> int:
+    """EXECUTOR_WATCH_SECONDS, default 15. Anything not a whole number from 5 to 120 gives the
+    default, so a typo cannot make the watch hammer Jira or sleep for a day."""
+    try:
+        value = int(setting("EXECUTOR_WATCH_SECONDS"))
+    except (MissingSetting, ValueError):
+        return WATCH_DEFAULT
+    return value if WATCH_MIN <= value <= WATCH_MAX else WATCH_DEFAULT
+
+
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     parser = argparse.ArgumentParser(prog="thalam_executor")
     parser.add_argument("--loop", action="store_true", help="keep running, a pass every 10 s")
+    parser.add_argument("--watch", action="store_true",
+                        help="live only: a pass every EXECUTOR_WATCH_SECONDS (15) until stopped")
     args = parser.parse_args(argv)
     try:
         mode, minutes = mode_from(), expiry_minutes()
+        if args.watch and mode != run.LIVE:
+            # Dry-run records a `would_do` row on every pass: a pass every few seconds would
+            # fill the table. It also must not read a write credential. Refused before either.
+            print("watch runs live only: set EXECUTOR_MODE=live (`make executor-watch` does)",
+                  file=sys.stderr)
+            return 2
+        pause = watch_seconds() if args.watch else PAUSE_SECONDS
         writers = writers_from() if mode == run.LIVE else None
         print(f"executor: {mode} mode"
               + (" (nothing is sent anywhere)" if mode == run.DRY_RUN else ""), flush=True)
@@ -71,9 +93,9 @@ def main(argv: list[str] | None = None) -> int:
             for line in run.run_once(store.begin_executor, store.read_graph, writers, mode,
                                      minutes):
                 print(line, flush=True)
-            if not args.loop:
+            if not (args.loop or args.watch):
                 return 0
-            time.sleep(PAUSE_SECONDS)
+            time.sleep(pause)
     except MissingSetting as exc:
         print(f"set {exc.args[0]} in .env (see .env.example)", file=sys.stderr)
         return 2

@@ -296,7 +296,8 @@ phase = 3
 col = 6
 row = 4.3
 access = "one channel: #thalam-releases"
-definition = "An approval card with a reminder, an escalation and an expiry (Kaval's pattern). The person's decision is recorded as a decision row."
+code = "`services/approver/thalam_approver/` (`make approver`), run as the Postgres role `thalam_approver`, SPEC-008"
+definition = "An approval card with Approve and Deny, a reminder at 15 minutes, a louder message at 30 and an expiry at 240 (Kaval's pattern). The approver program holds the Slack tokens and reaches Slack outbound only (Socket Mode: it opens no port). A click counts only from a Slack user on the allow-list, never from the person who filed the proposal (four-eyes), and is recorded as a decision row by the same code `make decide` uses. What it has already said is in `approval_notice`, so a restart repeats nothing. When the executor records the outcome, the card is edited to say what happened."
 inputs = ["Proposals classed ask"]
 outputs = ["Approve or deny, with who and when"]
 
@@ -309,7 +310,7 @@ phase = 3
 col = 4.6
 row = 5.4
 access = "scoped bot accounts"
-code = "`services/executor/thalam_executor/` (`make executor`, dry-run by default, `make executor-live`), run as the Postgres role `thalam_executor`, SPEC-007"
+code = "`services/executor/thalam_executor/` (`make executor`, dry-run by default, `make executor-live`, and `make executor-watch`, a live pass every ~15 s), run as the Postgres role `thalam_executor`, SPEC-007, SPEC-008"
 definition = "The only part that writes to Jira, ServiceNow, Confluence, the calendar or Slack announcements, and only for a proposal that passed policy and, where asked, a person. Every step is idempotent: a Jira version is found by name, a ServiceNow change by its correlation id, so a retry never makes a second one. A step's failure is recorded from a fixed vocabulary, never a response body. It starts in dry-run, which records what it would do and calls nothing."
 inputs = ["Approved decisions"]
 outputs = ["Changes in outside systems", "Execution and outcome rows that resume the graph"]
@@ -517,7 +518,7 @@ kind = "control"
 [[architecture.edge]]
 from = "executor"
 to = "agent"
-label = "outcome resumes"
+label = "outcome resumes (gateway resumer)"
 kind = "control"
 at = 0.3
 

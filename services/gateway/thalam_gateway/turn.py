@@ -4,7 +4,8 @@ from collections.abc import Callable
 from threading import Lock
 from typing import Any
 
-from thalam_agent.chat import ask
+from langchain_core.runnables import RunnableConfig
+from thalam_agent.chat import ask, thread_id
 from thalam_agent.screen import Checker
 from thalam_agent.store import AuditRow
 
@@ -19,3 +20,18 @@ def make_run_turn(app: Any, screen: Checker, audit: Callable[[AuditRow], None], 
                 show=lambda text: None, screen=screen, observe=emit)
 
     return run
+
+
+def make_read_notice(app: Any, lock: Lock) -> Callable[[str, str], str]:
+    """What the resumed chat said about its proposal, or "" while it is still waiting.
+
+    The thread key is built from the signed-in person's own account id, so one person can never
+    read another's thread by guessing its name. A bad thread name raises ValueError."""
+
+    def read(user: str, thread: str) -> str:
+        config: RunnableConfig = {"configurable": {"thread_id": thread_id(user, thread)}}
+        with lock:
+            values = app.get_state(config).values
+        return str(values.get("notice", ""))
+
+    return read
