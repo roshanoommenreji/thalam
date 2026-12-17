@@ -127,12 +127,152 @@ well_formed(d) if {
 
 well_formed(d) if {
 	d.class == "never"
-	d.reason in {"unknown", "freeze", "state_final", "no_post_release_check"}
+	d.reason in {
+		"unknown", "freeze", "state_final", "no_post_release_check",
+		"check_blocking", "check_stale",
+	}
+}
+
+# The same sweep for `go.record`: every call, verdict and freshness, readable or not.
+go_sweep := [
+	{"step": "go.record", "release": {"state": state, "in_freeze": freeze},
+		"check": {"call": call, "verdict": verdict, "fresh": fresh}}
+	|
+	some state in ["ready", "released", "bogus"]
+	some freeze in [true, false]
+	some call in ["go", "no-go", "maybe"]
+	some verdict in ["go", "no-go"]
+	some fresh in [true, false]
+]
+
+test_a_go_is_never_ask_on_a_failing_or_stale_run_for_every_input if {
+	count(go_sweep) == 3 * 2 * 3 * 2 * 2
+	every i in go_sweep {
+		d := policy.decision with input as i
+		not bad_go_allowed(d, i)
+	}
+}
+
+# What must never be allowed: a go on a run that said no-go, or on a stale one.
+bad_go_allowed(d, i) if {
+	d.class == "ask"
+	i.check.call == "go"
+	i.check.verdict != "go"
+}
+
+bad_go_allowed(d, i) if {
+	d.class == "ask"
+	i.check.call == "go"
+	i.check.fresh == false
+}
+
+test_every_go_answer_is_well_formed if {
+	every i in go_sweep {
+		d := policy.decision with input as i
+		d.class in {"ask", "never"}
+		well_formed(d)
+	}
 }
 
 test_every_answer_is_well_formed if {
 	every i in sweep {
 		d := policy.decision with input as i
 		well_formed(d)
+	}
+}
+
+# SPEC-009-R9: the step `go.record` and the readiness run it cites.
+# covers: SPEC-009-R9
+
+clean_go := {"call": "go", "verdict": "go", "fresh": true}
+
+go_input(check) := {"step": "go.record", "release": ready, "check": check}
+
+test_a_go_on_a_clean_fresh_run_is_ask if {
+	policy.decision == {"class": "ask", "reason": ""} with input as go_input(clean_go)
+}
+
+test_a_go_on_a_run_with_a_blocking_failure_is_never if {
+	policy.decision == {"class": "never", "reason": "check_blocking"} with input as go_input({
+		"call": "go",
+		"verdict": "no-go",
+		"fresh": true,
+	})
+}
+
+test_a_go_on_a_stale_run_is_never if {
+	policy.decision == {"class": "never", "reason": "check_stale"} with input as go_input({
+		"call": "go",
+		"verdict": "go",
+		"fresh": false,
+	})
+}
+
+test_a_blocking_failure_is_named_before_staleness if {
+	policy.decision.reason == "check_blocking" with input as go_input({
+		"call": "go",
+		"verdict": "no-go",
+		"fresh": false,
+	})
+}
+
+test_a_no_go_is_ask_even_on_a_stale_or_failing_run if {
+	every check in [
+		{"call": "no-go", "verdict": "no-go", "fresh": true},
+		{"call": "no-go", "verdict": "go", "fresh": true},
+		{"call": "no-go", "verdict": "no-go", "fresh": false},
+	] {
+		policy.decision == {"class": "ask", "reason": ""} with input as go_input(check)
+	}
+}
+
+test_a_no_go_is_ask_inside_a_freeze_or_for_a_final_release if {
+	policy.decision == {"class": "ask", "reason": ""} with input as {
+		"step": "go.record",
+		"release": {"state": "ready", "in_freeze": true},
+		"check": {"call": "no-go", "verdict": "no-go", "fresh": true},
+	}
+	policy.decision == {"class": "ask", "reason": ""} with input as {
+		"step": "go.record",
+		"release": {"state": "released", "in_freeze": false},
+		"check": {"call": "no-go", "verdict": "no-go", "fresh": true},
+	}
+}
+
+test_a_go_inside_a_freeze_or_for_a_final_release_is_still_never if {
+	policy.decision == {"class": "never", "reason": "freeze"} with input as {
+		"step": "go.record",
+		"release": {"state": "ready", "in_freeze": true},
+		"check": clean_go,
+	}
+	policy.decision == {"class": "never", "reason": "state_final"} with input as {
+		"step": "go.record",
+		"release": {"state": "released", "in_freeze": false},
+		"check": clean_go,
+	}
+}
+
+test_a_go_step_without_a_readable_check_is_never_unknown if {
+	every bad in [
+		{},
+		{"call": "go"},
+		{"call": "maybe", "verdict": "go", "fresh": true},
+		{"call": "go", "verdict": "perhaps", "fresh": true},
+		{"call": "go", "verdict": "go", "fresh": "yes"},
+		{"call": "go", "verdict": "go"},
+	] {
+		policy.decision == {"class": "never", "reason": "unknown"} with input as go_input(bad)
+	}
+	policy.decision == {"class": "never", "reason": "unknown"} with input as {
+		"step": "go.record",
+		"release": ready,
+	}
+}
+
+test_the_other_steps_ignore_a_check_entirely if {
+	policy.decision == {"class": "ask", "reason": ""} with input as {
+		"step": "jira.create_version",
+		"release": ready,
+		"check": {"call": "go", "verdict": "no-go", "fresh": false},
 	}
 }
