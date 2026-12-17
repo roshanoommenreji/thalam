@@ -1,4 +1,4 @@
-# covers: SPEC-007-R14, SPEC-008-R15, SPEC-009-R14
+# covers: SPEC-007-R14, SPEC-008-R15, SPEC-009-R14, SPEC-010-R15
 """K3: every setting the code reads is named in `.env.example`.
 
 K3's change rule says a new name is added to `.env.example` in the same change as the code that
@@ -156,3 +156,18 @@ def test_k1_k2_and_k9_name_what_spec_009_added() -> None:
     assert all(f"`{t}`" in k1 for t in ("check_run", "check_result", "release_evidence"))
     assert "`thalam_checker`, exactly" in k2
     assert "| `check` |" in k9 and "| `seed-evidence` |" in k9
+
+
+SPEC_010_NAMES = ("NOTES_MAX_AGE_MINUTES", "THALAM_NOTER_PASSWORD")
+
+
+def test_the_notes_names_are_in_k3_and_env_example_with_placeholders_only() -> None:
+    """SPEC-010-R15."""
+    k3 = (ROOT / "blueprint" / "contracts" / "K3-settings-by-name.md").read_text(encoding="utf-8")
+    assert [n for n in SPEC_010_NAMES if f"`{n}`" not in k3] == []
+    assert [n for n in SPEC_010_NAMES if n not in _env_example_names()] == []
+    lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+    for name in SPEC_010_NAMES:
+        (value,) = [line.split("=", 1)[1].split("#")[0].strip() for line in lines
+                    if line.startswith(f"{name}=")]
+        assert value in ("", "change-me") or value.isdigit(), f"{name} holds a real value"
