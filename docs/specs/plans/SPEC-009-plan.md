@@ -50,6 +50,11 @@ weaken a guardrail.
    sixth password), `db-roles.sql`, the CI environment and `.env.example`; plus the tests that list the
    roles (`services/conftest.py`, `test_db_roles.py`, `test_exact_grants.py`).
 
+8. **Make targets wait for Task 10.** K9 pins every target and the baseline lock hashes the contracts,
+   so a target cannot be added without ACR-010. Until then the seeder runs as
+   `uv run python -m thalam_checker.seed` and the gate as `uv run python -m thalam_checker`. Task 10
+   adds `seed-evidence` and `check` together (K9 goes from 41 to 43 targets).
+
 ---
 
 ## File map
@@ -244,7 +249,7 @@ modify `Makefile`, `.claude/settings.json` (not on `ask`: it writes only its own
   RunResult` gathers `Facts` (Tasks 3 to 5), calls `evaluate` and `verdict`, then `store.write(...)`
   inside one `begin()`. `__main__`: `python -m thalam_checker <component> <version>`; engine role
   `checker`; settings read through `env.setting`. `Makefile`: `check: ; uv run python -m
-  thalam_checker $(COMPONENT) $(VERSION)` (K9 now 42 targets; update the count in the contract test).
+  thalam_checker $(COMPONENT) $(VERSION)` (K9 gets its two targets in Task 10).
 - [ ] **Step 3: Run, lint, commit** `feat: THL-5 make check stores one readiness run per release`.
 
 ### Task 7: The policy and the go / no-go proposal (R9)
