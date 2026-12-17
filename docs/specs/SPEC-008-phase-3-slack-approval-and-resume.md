@@ -1,8 +1,9 @@
 # SPEC-008 — Phase 3, slice 2: Slack approval, reminders and a chat that resumes
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 3 · THL-4 (the Phase 3 epic)
-- **Approved by / date:** _not yet_ (Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-17, as written, including the defaults in questions 6 to 13 and
+  the contracts change ACR-009
 
 > `CLAUDE.md` wins over anything written here. Drafted through `superpowers:brainstorming` on
 > 2026-12-17 ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)). This is the second and last slice
