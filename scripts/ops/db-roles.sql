@@ -34,7 +34,8 @@ DO $$
 DECLARE
   who text;
 BEGIN
-  FOREACH who IN ARRAY ARRAY['loader', 'reader', 'agent', 'approver', 'executor', 'checker'] LOOP
+  FOREACH who IN ARRAY ARRAY['loader', 'reader', 'agent', 'approver', 'executor', 'checker',
+                            'noter'] LOOP
     BEGIN
       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'thalam_' || who) THEN
         EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', 'thalam_' || who,
@@ -51,12 +52,12 @@ BEGIN
   -- The ALTER branch never resets these, and on a managed server it could not: refuse instead.
   IF EXISTS (SELECT FROM pg_roles
              WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',
-                                 'thalam_executor', 'thalam_checker')
+                                 'thalam_executor', 'thalam_checker', 'thalam_noter')
                AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))
      OR EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
                 WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent',
                                     'thalam_approver', 'thalam_executor',
-                                    'thalam_checker')) THEN
+                                    'thalam_checker', 'thalam_noter')) THEN
     RAISE EXCEPTION 'an application role holds a privilege or membership it must not';
   END IF;
 END $$;
@@ -69,16 +70,16 @@ DO $$
 BEGIN
   EXECUTE format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO thalam_loader, thalam_reader, thalam_agent,
-                 thalam_approver, thalam_executor, thalam_checker',
+                 thalam_approver, thalam_executor, thalam_checker, thalam_noter',
                  current_database());
 END $$;
 
 GRANT USAGE ON SCHEMA public TO thalam_loader, thalam_reader, thalam_agent, thalam_approver,
-  thalam_executor, thalam_checker;
+  thalam_executor, thalam_checker, thalam_noter;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
-  thalam_approver, thalam_executor, thalam_checker;
+  thalam_approver, thalam_executor, thalam_checker, thalam_noter;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
-  thalam_approver, thalam_executor, thalam_checker;
+  thalam_approver, thalam_executor, thalam_checker, thalam_noter;
 
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO thalam_reader;
 
@@ -97,7 +98,8 @@ REVOKE ALL ON SEQUENCE audit_event_id_seq FROM thalam_loader;
 REVOKE ALL ON SEQUENCE model_call_id_seq FROM thalam_loader;
 REVOKE ALL ON SEQUENCE proposal_id_seq, decision_id_seq, execution_id_seq, outcome_id_seq,
   approval_notice_id_seq, check_run_id_seq, check_result_id_seq,
-  release_evidence_id_seq FROM thalam_loader;
+  release_evidence_id_seq, release_notes_id_seq, release_note_line_id_seq,
+  release_note_cite_id_seq, release_fact_id_seq FROM thalam_loader;
 
 -- The chat agent (SPEC-003-R10): reads the graph, keeps its own checkpoints, appends audit rows.
 -- It may not read audit rows back, and may create nothing. Its INSERT needs no sequence grant: an
@@ -148,3 +150,13 @@ GRANT SELECT, INSERT ON check_run, check_result TO thalam_checker;
 GRANT SELECT ON check_run, check_result TO thalam_agent;
 GRANT SELECT ON check_run TO thalam_approver, thalam_executor;
 GRANT SELECT ON check_result TO thalam_approver;  -- the go card counts blocking failures
+
+-- Release notes and the calendar (SPEC-010-R9). Four more append-only tables, no UPDATE or DELETE.
+-- The noter reads the graph, the PR facts and the readiness runs, and appends its own drafts and
+-- nothing else. The loader seeds the PR facts until a real adapter replaces them. The agent reads
+-- the drafts (the chat answers from them) and cannot write them.
+GRANT SELECT, INSERT ON release_fact TO thalam_loader;
+GRANT SELECT ON component, dependency, release, release_need, release_event, release_item,
+  calendar_window, release_fact, check_run, check_result TO thalam_noter;
+GRANT SELECT, INSERT ON release_notes, release_note_line, release_note_cite TO thalam_noter;
+GRANT SELECT ON release_notes, release_note_line, release_note_cite TO thalam_agent;

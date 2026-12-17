@@ -19,12 +19,14 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
     Identity,
     Index,
+    Integer,
     MetaData,
     Numeric,
     Text,
@@ -362,3 +364,81 @@ class ReleaseEvidence(Base):
     kind: Mapped[str] = mapped_column(Text)
     value: Mapped[str] = mapped_column(Text)
     ref: Mapped[str] = mapped_column(Text)
+
+
+FACT_ID = "'^(jira:[A-Z][A-Z0-9]+-[0-9]+|pr:[a-z0-9-]+#[0-9]+)$'"  # what a note line may cite
+
+
+class ReleaseFact(Base):
+    """A merged pull request behind a release. Seeded until a real Git adapter replaces it
+    (SPEC-010 question 1). The Jira side of a release is `release_item`."""
+
+    __tablename__ = "release_fact"
+    __table_args__ = (
+        CheckConstraint("kind IN ('pr')", name="kind"),
+        CheckConstraint("ref ~ '^[a-z0-9-]+#[0-9]+$'", name="ref"),
+        CheckConstraint("length(title) <= 120", name="title"),
+        CheckConstraint("status IN ('merged')", name="status"),
+        Index("ix_release_fact_release_id", "release_id", "ref"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    release_id: Mapped[int] = mapped_column(ForeignKey("release.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    ref: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)  # untrusted text, capped; never copied unchecked
+    status: Mapped[str] = mapped_column(Text)
+    internal: Mapped[bool] = mapped_column(Boolean)
+
+
+class ReleaseNotes(Base):
+    """One draft of a release's notes (SPEC-010-R9). A new draft is a new row."""
+
+    __tablename__ = "release_notes"
+    __table_args__ = (
+        CheckConstraint("source_jira IN ('live', 'stored', 'none')", name="source_jira"),
+        CheckConstraint("source_prs IN ('seeded', 'none')", name="source_prs"),
+        CheckConstraint("drafted_by IN ('model', 'template')", name="drafted_by"),
+        CheckConstraint("lines_total >= 0 AND lines_fallback >= 0"
+                        " AND lines_fallback <= lines_total", name="counts"),
+        Index("ix_release_notes_release_id", "release_id", "at"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    release_id: Mapped[int] = mapped_column(ForeignKey("release.id"))
+    source_jira: Mapped[str] = mapped_column(Text)
+    source_prs: Mapped[str] = mapped_column(Text)
+    drafted_by: Mapped[str] = mapped_column(Text)
+    lines_total: Mapped[int] = mapped_column(Integer)
+    lines_fallback: Mapped[int] = mapped_column(Integer)
+    requested_by: Mapped[str] = mapped_column(Text)
+
+
+class ReleaseNoteLine(Base):
+    """One line of one audience's rendering. `fallback` means a template replaced the model."""
+
+    __tablename__ = "release_note_line"
+    __table_args__ = (
+        CheckConstraint("audience IN ('engineering', 'customer', 'cab')", name="audience"),
+        CheckConstraint("length(text) BETWEEN 1 AND 400", name="text"),
+        UniqueConstraint("notes_id", "audience", "position"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    notes_id: Mapped[int] = mapped_column(ForeignKey("release_notes.id"))
+    audience: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    fallback: Mapped[bool] = mapped_column(Boolean)
+
+
+class ReleaseNoteCite(Base):
+    """The fact a line came from. A line with no cite is never stored."""
+
+    __tablename__ = "release_note_cite"
+    __table_args__ = (
+        CheckConstraint(f"fact_id ~ {FACT_ID}", name="fact_id"),
+        UniqueConstraint("line_id", "fact_id"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    line_id: Mapped[int] = mapped_column(ForeignKey("release_note_line.id"))
+    fact_id: Mapped[str] = mapped_column(Text)
