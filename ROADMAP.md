@@ -146,11 +146,14 @@ sandboxes; a denied proposal changes nothing.
 - [x] Cross-release conflict detection (two dependent components in the same window)
 - [x] `check_run`, `check_result` tables (and `release_evidence`)
 
-## Phase 5 — Release notes and calendar · `[ ]`
+## Phase 5 — Release notes and calendar · `[x]`
 
-- [ ] Notes drafted from Jira + merged PRs; **every line cites its source** (grounding check)
-- [ ] Audiences: engineering changelog, customer notes, CAB summary
-- [ ] Release calendar with freeze windows; iCal (RFC 5545) feed; weekly digest
+[SPEC-010](docs/specs/SPEC-010-phase-5-release-notes-and-calendar.md), Lab 09. **The merged pull requests are seeded, not from a real Git host**; Jira issues, the readiness run and the calendar windows are real. Drafts are stored and nothing is published.
+
+- [x] Notes drafted from Jira + merged PRs; **every line cites its source** (grounding check in code, template fallback)
+- [x] Audiences: engineering changelog, customer notes, CAB summary
+- [x] Release calendar with freeze windows; iCal (RFC 5545) feed; weekly digest
+- [ ] Publishing the notes and the feed through the executor (later slice); ServiceNow change windows in the feed
 
 ## Phase 6 — Post-release verification · `[ ]`
 

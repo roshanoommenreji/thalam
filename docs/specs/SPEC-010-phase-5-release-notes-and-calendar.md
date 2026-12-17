@@ -1,6 +1,6 @@
 # SPEC-010 — Phase 5: release notes and the release calendar
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 5 · THL-6
 - **Approved by / date:** Roshan, 2026-12-17, as written, including the defaults in questions 5 to 11
 
@@ -148,7 +148,15 @@ From ROADMAP.md: notes drafted from Jira and merged PRs with every line citing i
 the three audiences; a release calendar with freeze windows, an iCal feed and a weekly digest. Plus R18's
 live proof, the lab doc, the ADR, the journal entry and the refreshed dashboard.
 
-## Measured (filled in at the end)
+## Measured
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+- **Tests:** shared and script suites green (950 at the last full run before the evals commit, plus noter 78, agent
+  and gateway 445); chat evals 22 of 22 (golden 35 questions, injection 16) in 32 min; screen evals 3 of 3.
+- **Live (2026-12-17, Lab 09):** `make notes COMPONENT=payments-gw VERSION=3.2.1` stored draft 91: 14 lines,
+  3 fell back to templates, 0 rejected, Jira live, pull requests seeded, drafted by the local model, in
+  about 44 s. `make calendar` wrote a feed of 10 events that an independent parser (`icalendar`) reads.
+- **Defects the live run found:** a still-open issue appeared in the customer notes (fixed and tested); the
+  cite pattern had not admitted a readiness run (fixed in migration 0008 before any push).
+- **Not proved live:** a calendar client importing the feed (Roshan to do), the web chat asking for notes,
+  a model outage on a real run (`test_fallback.py` covers it).
+- **Cost:** ₹0; local model only, no hosted call. Hours, pages reviewed and tokens are in the journal.
