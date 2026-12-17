@@ -1,8 +1,8 @@
 # SPEC-010 — Phase 5: release notes and the release calendar
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 5 · THL-6
-- **Approved by / date:** (not yet. Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-17, as written, including the defaults in questions 5 to 11
 
 > `CLAUDE.md` wins over anything written here. Drafted through `superpowers:brainstorming` on
 > 2026-12-17 ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)). Questions 1 to 4 were asked and
