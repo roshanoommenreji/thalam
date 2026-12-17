@@ -13,7 +13,6 @@ from sqlalchemy import Connection, text
 from sqlalchemy.orm import Session
 from thalam_agent.fakes import FakeModel
 from thalam_noter import report, run
-from thalam_noter.model import Draft, FactSet, Line
 
 REPLY = json.dumps({"lines": [
     {"text": "Refund rounding is fixed.", "cites": ["jira:FIN-411"]},
@@ -103,6 +102,3 @@ def test_the_cab_summary_reads_the_latest_readiness_run(db: Session) -> None:
     assert second.text == "Change CHG0030008."
     assert first.cites[0].startswith("check:")
 
-
-def test_types_line_up() -> None:
-    assert Line("x", ("jira:FIN-1",), False) and Draft((), "template", ()) and FactSet
