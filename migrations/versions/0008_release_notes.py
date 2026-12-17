@@ -18,7 +18,7 @@ down_revision = "0007"
 branch_labels = None
 depends_on = None
 
-FACT_ID = "'^(jira:[A-Z][A-Z0-9]+-[0-9]+|pr:[a-z0-9-]+#[0-9]+)$'"
+FACT_ID = "'^(jira:[A-Z][A-Z0-9]+-[0-9]+|pr:[a-z0-9-]+#[0-9]+|check:([0-9]+|none))$'"
 
 
 def _id() -> sa.Column:  # type: ignore[type-arg]

@@ -50,7 +50,9 @@ def test_a_draft_with_a_cited_line_can_be_stored(db: Session) -> None:
     line = _line(db, notes)
     _cite(db, line)
     _cite(db, line, "pr:payments-gw#212")
-    assert db.execute(text("SELECT count(*) FROM release_note_cite")).scalar_one() == 2
+    _cite(db, line, "check:198")
+    _cite(db, line, "check:none")
+    assert db.execute(text("SELECT count(*) FROM release_note_cite")).scalar_one() == 4
 
 
 @pytest.mark.parametrize("sql", [
@@ -68,7 +70,7 @@ def test_a_line_needs_a_known_audience_and_a_sane_length(db: Session, sql: str) 
 
 
 @pytest.mark.parametrize("fact", ["FIN-411", "jira:fin-411", "pr:Payments#1", "pr:x", "jira:",
-                                  "url:http://x"])
+                                  "url:http://x", "check:", "check:x1", "check:-3"])
 def test_a_cite_must_be_a_fact_id(db: Session, fact: str) -> None:
     line = _line(db, _notes(db, _release(db)))
     with pytest.raises(IntegrityError), db.begin_nested():

@@ -366,7 +366,8 @@ class ReleaseEvidence(Base):
     ref: Mapped[str] = mapped_column(Text)
 
 
-FACT_ID = "'^(jira:[A-Z][A-Z0-9]+-[0-9]+|pr:[a-z0-9-]+#[0-9]+)$'"  # what a note line may cite
+# What a note line may cite: a Jira issue, a pull request, or a readiness run (CAB summary).
+FACT_ID = "'^(jira:[A-Z][A-Z0-9]+-[0-9]+|pr:[a-z0-9-]+#[0-9]+|check:([0-9]+|none))$'"
 
 
 class ReleaseFact(Base):

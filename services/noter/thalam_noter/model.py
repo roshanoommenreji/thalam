@@ -1,6 +1,7 @@
 """What a note is made of (SPEC-010-R1).
 
-A fact is one Jira issue in a release or one merged pull request. Its id is the only thing a
+A fact is one Jira issue in a release or one merged pull request (the CAB summary also cites a
+readiness run, `check:198`, or `check:none` when there is none). Its id is the only thing a
 note line may cite: `jira:FIN-411` or `pr:payments-gw#212`. Titles are written by people, so
 they are flattened and capped here and only ever reach the model inside a data block
 (CLAUDE.md rule 4).
@@ -12,7 +13,7 @@ import re
 from dataclasses import dataclass
 
 TITLE_CAP = 120
-FACT_ID = re.compile(r"jira:[A-Z][A-Z0-9]+-[0-9]+|pr:[a-z0-9-]+#[0-9]+")
+FACT_ID = re.compile(r"jira:[A-Z][A-Z0-9]+-[0-9]+|pr:[a-z0-9-]+#[0-9]+|check:(?:[0-9]+|none)")
 INTERNAL = "[internal]"  # a summary that starts with this is left out of the customer notes
 
 
@@ -51,3 +52,14 @@ class Draft:
     @property
     def fallbacks(self) -> int:
         return sum(1 for line in self.lines if line.fallback)
+
+
+@dataclass(frozen=True)
+class Readiness:
+    """The latest stored readiness run for a release, in fixed words and pointers only."""
+
+    run_id: int
+    verdict: str  # "go" | "no-go"
+    age_minutes: int
+    change: str  # the change number pointer, or "" when the run had none
+    blocking_failed: tuple[str, ...]  # check names, a fixed set
