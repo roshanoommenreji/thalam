@@ -20,7 +20,7 @@ import psycopg
 from sqlalchemy.exc import SQLAlchemyError
 from thalam_shared.console import utf8_output
 from thalam_shared.env import MissingSetting, setting
-from thalam_shared.proposals import STEP_JIRA, STEP_SNOW, expiry_minutes
+from thalam_shared.proposals import STEP_JIRA, STEP_SNOW, expiry_minutes, readiness_max_age_minutes
 
 from thalam_executor import run, store
 from thalam_executor.jira_write import JiraWriter
@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
               + (" (nothing is sent anywhere)" if mode == run.DRY_RUN else ""), flush=True)
         while True:
             for line in run.run_once(store.begin_executor, store.read_graph, writers, mode,
-                                     minutes):
+                                     minutes, max_age=readiness_max_age_minutes()):
                 print(line, flush=True)
             if not (args.loop or args.watch):
                 return 0

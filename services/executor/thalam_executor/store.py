@@ -29,6 +29,9 @@ class Candidate:
     expired: bool  # by the database's clock
     steps: tuple[tuple[str, str], ...]  # (step, result) rows already recorded, oldest first
     seconds_since_failure: int | None  # None when no step has failed
+    kind: str = "release_records"  # or release_go | release_no_go (SPEC-009)
+    check_verdict: str = ""  # the cited readiness run's verdict, "" when none is cited
+    fresh: bool = False  # the run was young enough when the proposal was filed (database clock)
 
     def done(self, step: str) -> bool:
         return any(s == step and r in ("done", "already_done") for s, r in self.steps)
@@ -54,9 +57,12 @@ def read_graph() -> Iterator[Graph]:
 # its window, is left alone.
 CANDIDATES = text("""
     SELECT p.id, p.component, p.version, p.status, coalesce(d.verdict, ''),
-           p.at <= now() - make_interval(mins => :minutes) AS expired
+           p.at <= now() - make_interval(mins => :minutes) AS expired,
+           p.kind, coalesce(cr.verdict, ''),
+           coalesce(p.at - cr.at <= make_interval(mins => :max_age), false) AS fresh
     FROM proposal p
     LEFT JOIN decision d ON d.proposal_id = p.id
+    LEFT JOIN check_run cr ON cr.id = p.check_run_id
     WHERE NOT EXISTS (SELECT 1 FROM outcome o WHERE o.proposal_id = p.id)
       AND (p.status = 'refused' OR d.verdict IS NOT NULL
            OR p.at <= now() - make_interval(mins => :minutes))
@@ -68,8 +74,8 @@ STEPS = text("""
 """)
 
 
-def candidates(connection: Connection, minutes: int) -> list[Candidate]:
-    rows = connection.execute(CANDIDATES, {"minutes": minutes}).all()
+def candidates(connection: Connection, minutes: int, max_age: int = 60) -> list[Candidate]:
+    rows = connection.execute(CANDIDATES, {"minutes": minutes, "max_age": max_age}).all()
     steps: dict[int, list[tuple[str, str]]] = {row[0]: [] for row in rows}
     failed: dict[int, int] = {}
     if rows:
@@ -83,7 +89,8 @@ def candidates(connection: Connection, minutes: int) -> list[Candidate]:
             else:
                 failed.pop(number, None)
     return [Candidate(row[0], row[1], row[2], row[3], row[4], bool(row[5]),
-                      tuple(steps[row[0]]), failed.get(row[0])) for row in rows]
+                      tuple(steps[row[0]]), failed.get(row[0]), row[6], row[7], bool(row[8]))
+            for row in rows]
 
 
 def record_execution(connection: Connection, number: int, step: str, result: str,

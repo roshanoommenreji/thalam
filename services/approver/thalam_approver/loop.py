@@ -18,7 +18,8 @@ from contextlib import AbstractContextManager
 
 from sqlalchemy import Connection
 from thalam_shared.approval import Timings
-from thalam_shared.outcomes import OUTCOME_WORDS, notice
+from thalam_shared.outcomes import notice, words_for
+from thalam_shared.proposals import KIND
 
 from thalam_approver import card, schedule, store
 from thalam_approver.slack_io import Slack, SlackError
@@ -75,8 +76,10 @@ class Loop:
         """Do the Slack side of one step and return the message time to record."""
         channel = w.card_channel or self._channel
         if kind == "card":
+            go = (card.GoCard(w.kind, w.check_run_id or 0, w.run_age or 0, w.blocking)
+                  if w.kind != KIND else None)
             blocks, text = card.open_card(w.number, w.component, w.version, w.policy_class,
-                                          w.filed_by, w.age)
+                                          w.filed_by, w.age, go)
             return self._slack.post(channel, blocks, text)
         assert w.card_ts is not None  # schedule.due only returns later steps once a card exists
         thread = w.card_ts
@@ -89,9 +92,9 @@ class Loop:
                                     card.escalation_text(w.number, w.component, w.version, w.age),
                                     thread_ts=thread, broadcast=True)
         result = "expired" if kind == "expired" else str(w.outcome)
-        if result not in OUTCOME_WORDS:
+        if result not in words_for(w.kind):
             raise SlackError("an outcome with no words")
-        blocks, text = card.final_card(w.number, w.component, w.version, result)
+        blocks, text = card.final_card(w.number, w.component, w.version, result, w.kind)
         try:
             self._slack.update(channel, thread, blocks, text)
         except SlackError:
@@ -100,5 +103,5 @@ class Loop:
             if kind == "final":
                 return thread  # the edit was the message: its time is the card's
         return self._slack.post(channel, None,
-                                notice(result, w.component, w.version, w.number),
+                                notice(result, w.component, w.version, w.number, w.kind),
                                 thread_ts=thread)

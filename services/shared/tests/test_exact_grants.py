@@ -238,7 +238,8 @@ def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch
                                            "execution": {"SELECT"},
                                            "approval_notice": {"SELECT", "INSERT"},
                                            "audit_event": {"INSERT"},  # refused clicks (R3)
-                                           "check_run": {"SELECT"}}  # the card cites the run
+                                           "check_run": {"SELECT"},  # the card cites the run
+                                           "check_result": {"SELECT"}}  # and counts its failures
     assert _table_grants(db, EXECUTOR) == {**{t: {"SELECT"} for t in SEVEN},
                                            "proposal": {"SELECT"}, "decision": {"SELECT"},
                                            "execution": {"SELECT", "INSERT"},

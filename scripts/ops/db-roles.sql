@@ -147,3 +147,4 @@ GRANT SELECT ON component, dependency, release, release_need, release_event, rel
 GRANT SELECT, INSERT ON check_run, check_result TO thalam_checker;
 GRANT SELECT ON check_run, check_result TO thalam_agent;
 GRANT SELECT ON check_run TO thalam_approver, thalam_executor;
+GRANT SELECT ON check_result TO thalam_approver;  -- the go card counts blocking failures
