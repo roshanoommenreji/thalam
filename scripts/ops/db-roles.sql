@@ -94,8 +94,8 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO thalam_loader;
 -- The loader never writes the audit trail or the model calls, so it may not draw their numbers either.
 REVOKE ALL ON SEQUENCE audit_event_id_seq FROM thalam_loader;
 REVOKE ALL ON SEQUENCE model_call_id_seq FROM thalam_loader;
-REVOKE ALL ON SEQUENCE proposal_id_seq, decision_id_seq, execution_id_seq, outcome_id_seq
-  FROM thalam_loader;
+REVOKE ALL ON SEQUENCE proposal_id_seq, decision_id_seq, execution_id_seq, outcome_id_seq,
+  approval_notice_id_seq FROM thalam_loader;
 
 -- The chat agent (SPEC-003-R10): reads the graph, keeps its own checkpoints, appends audit rows.
 -- It may not read audit rows back, and may create nothing. Its INSERT needs no sequence grant: an
@@ -119,6 +119,12 @@ ALTER ROLE thalam_agent SET search_path = agent, public;
 GRANT SELECT, INSERT ON proposal TO thalam_agent;
 GRANT SELECT ON proposal, outcome TO thalam_approver;
 GRANT SELECT, INSERT ON decision TO thalam_approver;
+-- SPEC-008-R2: the approver remembers what it has said in Slack (append-only, one row per kind per
+-- proposal) and reads executions. The agent reads outcomes, and nothing else new, so the chat that
+-- asked can be told what happened; it still cannot see who decided or why.
+GRANT SELECT, INSERT ON approval_notice TO thalam_approver;
+GRANT SELECT ON execution TO thalam_approver;
+GRANT SELECT ON outcome TO thalam_agent;
 GRANT SELECT ON proposal, decision TO thalam_executor;
 -- It re-asks the policy before every step, against the graph as it is then (SPEC-007-R5).
 GRANT SELECT ON component, dependency, release, release_need, release_event, release_item,

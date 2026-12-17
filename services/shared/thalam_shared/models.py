@@ -275,3 +275,23 @@ class Outcome(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     proposal_id: Mapped[int] = mapped_column(ForeignKey("proposal.id"), unique=True)
     result: Mapped[str] = mapped_column(Text)
+
+
+class ApprovalNotice(Base):
+    """One thing the approver said in Slack about a proposal (SPEC-008-R1). At most one of each
+    kind per proposal, so a restart cannot send a second card, reminder or louder message."""
+
+    __tablename__ = "approval_notice"
+    __table_args__ = (
+        CheckConstraint("kind IN ('card', 'reminder', 'escalation', 'expired', 'final')",
+                        name="kind"),
+        CheckConstraint("channel ~ '^[A-Z0-9]{1,20}$'", name="channel"),
+        CheckConstraint("message_ts ~ '^[0-9]{1,12}[.][0-9]{1,8}$'", name="message_ts"),
+        UniqueConstraint("proposal_id", "kind"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposal.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    channel: Mapped[str] = mapped_column(Text)
+    message_ts: Mapped[str] = mapped_column(Text)
