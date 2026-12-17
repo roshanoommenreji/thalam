@@ -34,7 +34,7 @@ DO $$
 DECLARE
   who text;
 BEGIN
-  FOREACH who IN ARRAY ARRAY['loader', 'reader', 'agent', 'approver', 'executor'] LOOP
+  FOREACH who IN ARRAY ARRAY['loader', 'reader', 'agent', 'approver', 'executor', 'checker'] LOOP
     BEGIN
       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'thalam_' || who) THEN
         EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', 'thalam_' || who,
@@ -51,11 +51,12 @@ BEGIN
   -- The ALTER branch never resets these, and on a managed server it could not: refuse instead.
   IF EXISTS (SELECT FROM pg_roles
              WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',
-                                 'thalam_executor')
+                                 'thalam_executor', 'thalam_checker')
                AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))
      OR EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
                 WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent',
-                                    'thalam_approver', 'thalam_executor')) THEN
+                                    'thalam_approver', 'thalam_executor',
+                                    'thalam_checker')) THEN
     RAISE EXCEPTION 'an application role holds a privilege or membership it must not';
   END IF;
 END $$;
@@ -68,16 +69,16 @@ DO $$
 BEGIN
   EXECUTE format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO thalam_loader, thalam_reader, thalam_agent,
-                 thalam_approver, thalam_executor',
+                 thalam_approver, thalam_executor, thalam_checker',
                  current_database());
 END $$;
 
 GRANT USAGE ON SCHEMA public TO thalam_loader, thalam_reader, thalam_agent, thalam_approver,
-  thalam_executor;
+  thalam_executor, thalam_checker;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
-  thalam_approver, thalam_executor;
+  thalam_approver, thalam_executor, thalam_checker;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
-  thalam_approver, thalam_executor;
+  thalam_approver, thalam_executor, thalam_checker;
 
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO thalam_reader;
 
@@ -95,7 +96,8 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO thalam_loader;
 REVOKE ALL ON SEQUENCE audit_event_id_seq FROM thalam_loader;
 REVOKE ALL ON SEQUENCE model_call_id_seq FROM thalam_loader;
 REVOKE ALL ON SEQUENCE proposal_id_seq, decision_id_seq, execution_id_seq, outcome_id_seq,
-  approval_notice_id_seq FROM thalam_loader;
+  approval_notice_id_seq, check_run_id_seq, check_result_id_seq,
+  release_evidence_id_seq FROM thalam_loader;
 
 -- The chat agent (SPEC-003-R10): reads the graph, keeps its own checkpoints, appends audit rows.
 -- It may not read audit rows back, and may create nothing. Its INSERT needs no sequence grant: an
@@ -133,3 +135,15 @@ GRANT SELECT ON proposal, decision TO thalam_executor;
 GRANT SELECT ON component, dependency, release, release_need, release_event, release_item,
   calendar_window TO thalam_executor;
 GRANT SELECT, INSERT ON execution, outcome TO thalam_executor;
+
+-- The readiness gate (SPEC-009-R2). Three more append-only tables, no UPDATE or DELETE for anyone.
+-- The checker reads the graph and the evidence and appends its own runs and results, and nothing
+-- else: it cannot read a proposal, a decision or the audit trail. The evidence is seeded by the
+-- loader until a real adapter replaces it. The agent, approver and executor read the runs (the chat
+-- answers from them, the card and the policy input cite them) and cannot write them.
+GRANT SELECT, INSERT ON release_evidence TO thalam_loader;
+GRANT SELECT ON component, dependency, release, release_need, release_event, release_item,
+  calendar_window, release_evidence TO thalam_checker;
+GRANT SELECT, INSERT ON check_run, check_result TO thalam_checker;
+GRANT SELECT ON check_run, check_result TO thalam_agent;
+GRANT SELECT ON check_run TO thalam_approver, thalam_executor;

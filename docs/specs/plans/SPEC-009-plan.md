@@ -43,6 +43,13 @@ weaken a guardrail.
 5. The checker reads Jira and ServiceNow through `thalam_agent.jira.JiraSource` and
    `thalam_agent.servicenow.ChangeSource`, the existing read-only clients, so it holds no write key.
 
+6. **The run table is `check_run`, and the proposal column `check_run_id`**, not `check`: `check` is a
+   reserved word in SQL and would need quoting in every statement, grant and test. Everywhere this plan
+   and SPEC-009 say the table `check`, read `check_run`. The roadmap line is amended in Task 10.
+7. A new database role needs five places to agree: `db.py` (`Role`), `db_roles.py` (`apply` takes a
+   sixth password), `db-roles.sql`, the CI environment and `.env.example`; plus the tests that list the
+   roles (`services/conftest.py`, `test_db_roles.py`, `test_exact_grants.py`).
+
 ---
 
 ## File map

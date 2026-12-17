@@ -26,12 +26,13 @@ COLUMN = {"component": "name", "dependency": "src_id", "release": "version",
           "release_need": "spec", "release_event": "kind", "release_item": "summary",
           "calendar_window": "name", "audit_event": "question", "model_call": "model",
           "proposal": "component", "decision": "verdict", "execution": "step",
-          "outcome": "result", "approval_notice": "kind"}
+          "outcome": "result", "approval_notice": "kind", "check_run": "verdict",
+          "check_result": "name", "release_evidence": "kind"}
 ROLE_NAMES = ("thalam_loader", "thalam_reader", "thalam_agent", "thalam_approver",
-              "thalam_executor")
+              "thalam_executor", "thalam_checker")
 GRAPH_TABLES = ("component", "dependency", "release", "release_need", "release_event",
                 "release_item", "calendar_window")
-WRITTEN_ONCE = ("release", "release_need", "release_event")
+WRITTEN_ONCE = ("release", "release_need", "release_event", "release_evidence")
 
 
 def _seed(db: Session) -> int:
@@ -120,7 +121,7 @@ def test_the_loader_keeps_the_mirrors_but_never_deletes_a_component(as_role: Swi
 def test_the_script_can_run_twice(as_role: Switch) -> None:
     db = as_role(None)
     db_roles.apply(db.connection(), "again-loader", "again-reader", "again-agent",
-                    "again-approver", "again-executor")
+                    "again-approver", "again-executor", "again-checker")
     rows = db.execute(text(
         "SELECT rolname, rolcanlogin, rolconfig FROM pg_roles"
         " WHERE rolname = ANY(:names)"), {"names": list(ROLE_NAMES)}).all()
@@ -144,7 +145,8 @@ def test_a_failing_script_leaves_no_password_in_the_error(as_role: Switch) -> No
     with pytest.raises(psycopg.Error) as caught, db.begin_nested():
         as_role("thalam_reader")
         db_roles.apply(db.connection(), "leak-probe-loader", "leak-probe-reader",
-                       "leak-probe-agent", "leak-probe-approver", "leak-probe-executor")
+                       "leak-probe-agent", "leak-probe-approver", "leak-probe-executor",
+                       "leak-probe-checker")
     as_role(None)
     # Pin the cause: an unrelated earlier failure would also leave no password in its message.
     assert caught.value.sqlstate == "42501"  # insufficient_privilege: the reader cannot ALTER ROLE
@@ -159,7 +161,8 @@ def test_each_role_can_log_in(migrated_engine: Engine) -> None:
     Not the `db` fixture: its TRUNCATE locks would block a second connection."""
     logins: tuple[tuple[Role, str], ...] = (
         ("reader", "thalam_reader"), ("loader", "thalam_loader"), ("agent", "thalam_agent"),
-        ("approver", "thalam_approver"), ("executor", "thalam_executor"))
+        ("approver", "thalam_approver"), ("executor", "thalam_executor"),
+        ("checker", "thalam_checker"))
     for role, user in logins:
         try:
             with engine(role).connect() as connection:

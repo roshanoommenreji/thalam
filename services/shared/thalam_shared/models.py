@@ -206,13 +206,15 @@ class Proposal(Base):
 
     __tablename__ = "proposal"
     __table_args__ = (
-        CheckConstraint("kind IN ('release_records')", name="kind"),
+        CheckConstraint("kind IN ('release_records', 'release_go', 'release_no_go')", name="kind"),
         CheckConstraint(COMPONENT_CHECK, name="component"),
         CheckConstraint(VERSION_CHECK, name="version"),
         CheckConstraint("policy_class IN ('ask', 'never')", name="policy_class"),
         CheckConstraint("status IN ('pending', 'refused')", name="status"),
         # `never` is filed already refused and nothing else is: one rule, enforced twice
         CheckConstraint("(policy_class = 'never') = (status = 'refused')", name="class_status"),
+        # a go or no-go cites the readiness run it rests on; release records cite none (SPEC-009-R1)
+        CheckConstraint("(kind = 'release_records') = (check_run_id IS NULL)", name="check_run_id"),
         Index("ix_proposal_idempotency_key", "idempotency_key", "at"),
     )
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
@@ -226,6 +228,7 @@ class Proposal(Base):
     policy_class: Mapped[str] = mapped_column(Text)  # ask | never; there is no auto
     reason: Mapped[str] = mapped_column(Text)  # the policy's word, from our own vocabulary
     status: Mapped[str] = mapped_column(Text)  # pending | refused
+    check_run_id: Mapped[int | None] = mapped_column(ForeignKey("check_run.id"))
 
 
 class Decision(Base):
@@ -249,8 +252,9 @@ class Execution(Base):
 
     __tablename__ = "execution"
     __table_args__ = (
-        CheckConstraint("step IN ('jira.create_version', 'servicenow.create_change')",
-                        name="step"),
+        CheckConstraint(
+            "step IN ('jira.create_version', 'servicenow.create_change', 'go.record')",
+            name="step"),
         CheckConstraint("result IN ('done', 'already_done', 'would_do', 'failed')",
                         name="result"),
     )
@@ -295,3 +299,66 @@ class ApprovalNotice(Base):
     kind: Mapped[str] = mapped_column(Text)
     channel: Mapped[str] = mapped_column(Text)
     message_ts: Mapped[str] = mapped_column(Text)
+
+
+CHECK_NAMES = ("ci_green", "scope_done", "scan_no_critical", "image_signed", "sbom_present",
+               "upstream_ready", "change_approved", "in_window", "not_frozen", "rollback_plan",
+               "order_ok", "window_overlap")
+POINTER = "'^[A-Za-z0-9._@:#-]{0,60}$'"  # a Jira key, a change number, a run id: never prose
+
+
+class CheckRun(Base):
+    """One run of the readiness gate for one release (SPEC-009-R1). A new run is a new row."""
+
+    __tablename__ = "check_run"
+    __table_args__ = (
+        CheckConstraint("verdict IN ('go', 'no-go')", name="verdict"),
+        CheckConstraint("source IN ('seeded', 'live')", name="source"),
+        Index("ix_check_run_release_id", "release_id", "at"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    release_id: Mapped[int] = mapped_column(ForeignKey("release.id"))
+    verdict: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text)  # whether the evidence was seeded or from a real feed
+    requested_by: Mapped[str] = mapped_column(Text)
+
+
+class CheckResult(Base):
+    """One check's answer inside a run: a fixed reason word and a pointer, never prose."""
+
+    __tablename__ = "check_result"
+    __table_args__ = (
+        CheckConstraint("name IN (" + ", ".join(f"'{n}'" for n in CHECK_NAMES) + ")", name="name"),
+        CheckConstraint("severity IN ('blocking', 'advisory')", name="severity"),
+        CheckConstraint("result IN ('pass', 'fail', 'unknown')", name="result"),
+        CheckConstraint("reason ~ '^[a-z_]{1,40}$'", name="reason"),
+        CheckConstraint(f"evidence ~ {POINTER}", name="evidence"),
+        UniqueConstraint("check_run_id", "name"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    check_run_id: Mapped[int] = mapped_column(ForeignKey("check_run.id"))
+    name: Mapped[str] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(Text)
+    result: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[str] = mapped_column(Text)
+
+
+class ReleaseEvidence(Base):
+    """What CI, a scanner, a registry or a rollback plan says about a release. Seeded until a real
+    adapter replaces it (SPEC-009 question 1)."""
+
+    __tablename__ = "release_evidence"
+    __table_args__ = (
+        CheckConstraint("kind IN ('ci', 'scan', 'image', 'sbom', 'rollback')", name="kind"),
+        CheckConstraint("value ~ '^[a-z0-9_.-]{1,40}$'", name="value"),
+        CheckConstraint(f"ref ~ {POINTER}", name="ref"),
+        Index("ix_release_evidence_release_id", "release_id", "kind", "at"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    release_id: Mapped[int] = mapped_column(ForeignKey("release.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    value: Mapped[str] = mapped_column(Text)
+    ref: Mapped[str] = mapped_column(Text)
