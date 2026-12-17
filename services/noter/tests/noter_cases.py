@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from thalam_agent.jira import Issue, JiraUnavailable
+from thalam_agent.model import ModelUnavailable, Usage
 from thalam_noter.model import Fact, FactSet
 
 
@@ -50,3 +51,13 @@ def facts(*pairs: tuple[str, str], release_name: str = "payments-gw 3.2.1",
     built = tuple(Fact(i, i.split(":")[0], t, "done" if i.startswith("jira") else "merged",
                        i in internal) for i, t in pairs)
     return FactSet(release_name, built, "live", "seeded")
+
+
+class DownModel:
+    """A model server that is not there."""
+
+    name = "down"
+    usage = Usage()
+
+    def complete(self, system: str, user: str, schema: dict[str, object]) -> str:
+        raise ModelUnavailable("ConnectionError")

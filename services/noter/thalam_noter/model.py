@@ -31,3 +31,23 @@ class FactSet:
     facts: tuple[Fact, ...]
     jira: str  # "live" | "stored" | "none": where the Jira status came from
     prs: str  # "seeded" | "none"
+
+
+@dataclass(frozen=True)
+class Line:
+    text: str
+    cites: tuple[str, ...]  # fact ids; never empty
+    fallback: bool  # True when a template, not the model, wrote it
+
+
+@dataclass(frozen=True)
+class Draft:
+    lines: tuple[Line, ...]
+    drafted_by: str  # "model" if the model wrote at least one kept line, else "template"
+    rejected: tuple[str, ...]  # a fixed reason word per model line the grounding check refused
+    tokens_in: int = 0
+    tokens_out: int = 0
+
+    @property
+    def fallbacks(self) -> int:
+        return sum(1 for line in self.lines if line.fallback)
