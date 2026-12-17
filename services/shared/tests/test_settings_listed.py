@@ -1,4 +1,4 @@
-# covers: SPEC-007-R14, SPEC-008-R15, SPEC-009-R14, SPEC-010-R15
+# covers: SPEC-007-R14, SPEC-008-R15, SPEC-009-R14, SPEC-010-R15, SPEC-010-R16
 """K3: every setting the code reads is named in `.env.example`.
 
 K3's change rule says a new name is added to `.env.example` in the same change as the code that
@@ -171,3 +171,23 @@ def test_the_notes_names_are_in_k3_and_env_example_with_placeholders_only() -> N
         (value,) = [line.split("=", 1)[1].split("#")[0].strip() for line in lines
                     if line.startswith(f"{name}=")]
         assert value in ("", "change-me") or value.isdigit(), f"{name} holds a real value"
+
+
+def test_k1_k2_and_k9_name_what_spec_010_added() -> None:
+    """SPEC-010-R16."""
+    contracts = ROOT / "blueprint" / "contracts"
+    k1 = (contracts / "K1-release-graph-schema.md").read_text(encoding="utf-8")
+    k2 = (contracts / "K2-database-roles.md").read_text(encoding="utf-8")
+    k9 = (contracts / "K9-make-targets.md").read_text(encoding="utf-8")
+    assert all(f"`{t}`" in k1 for t in ("release_fact", "release_notes", "release_note_line",
+                                         "release_note_cite"))
+    assert "`thalam_noter`, exactly" in k2
+    assert all(f"| `{t}` |" in k9 for t in ("seed-notes-sources", "notes", "calendar"))
+
+
+def test_the_baseline_lock_is_arch_2_8_and_the_acr_and_adr_exist() -> None:
+    """SPEC-010-R16."""
+    lock = (ROOT / "blueprint" / "BASELINE.lock").read_text(encoding="utf-8")
+    assert lock.startswith('version = "ARCH-2.8"')
+    assert (ROOT / "blueprint" / "changes" / "ACR-011-release-notes.md").is_file()
+    assert (ROOT / "docs" / "adr" / "0023-phase-5-notes-and-calendar.md").is_file()

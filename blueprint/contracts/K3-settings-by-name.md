@@ -1,6 +1,6 @@
 # K3: settings by name (`.env` and the environment)
 
-> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1), the hosted and tracing names by ACR-005 (ARCH-2.2), the web chat and screen names by ACR-006 (ARCH-2.3), the ServiceNow and knowledge names by ACR-007 (ARCH-2.4), the proposal and executor names by ACR-008 (ARCH-2.5), the Slack approval names by ACR-009 (ARCH-2.6), the readiness names by ACR-010 (ARCH-2.7). Provider: C02 `release-store`
+> **Live: frozen from day one.** Approved at G-truth (PR #26); chat names added by ACR-004 (ARCH-2.1), the hosted and tracing names by ACR-005 (ARCH-2.2), the web chat and screen names by ACR-006 (ARCH-2.3), the ServiceNow and knowledge names by ACR-007 (ARCH-2.4), the proposal and executor names by ACR-008 (ARCH-2.5), the Slack approval names by ACR-009 (ARCH-2.6), the readiness names by ACR-010 (ARCH-2.7), the notes names by ACR-011 (ARCH-2.8). Provider: C02 `release-store`
 > (`services/shared/thalam_shared/env.py`), plus `.env.example`, which is the list of every name.
 > Confidence: high. No `.env` was opened: only the code and `.env.example` were read.
 

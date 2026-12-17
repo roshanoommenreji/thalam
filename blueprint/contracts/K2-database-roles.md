@@ -1,7 +1,7 @@
 # K2: database roles and grants
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); `thalam_agent` added by ACR-004
-> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5), given the approver's Slack grants and the agent's `outcome` read by ACR-009 (ARCH-2.6), and given a sixth role, `thalam_checker`, with read grants on the runs for the agent, approver and executor, by ACR-010 (ARCH-2.7). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
+> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5), given the approver's Slack grants and the agent's `outcome` read by ACR-009 (ARCH-2.6), given a sixth role, `thalam_checker`, with read grants on the runs for the agent, approver and executor, by ACR-010 (ARCH-2.7), and given a seventh role, `thalam_noter`, with a read grant on the drafts for the agent, by ACR-011 (ARCH-2.8). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
 > `scripts/ops/db_roles.py` (`make db-roles`, and CI's "database roles" step) after every
 > `make migrate`. Confidence: high (read from the script and the grant tests; the grants were also
 > exercised live by `make chat`, Lab 02). This is the pilot's rule 3 ("the agent never gets write
@@ -16,6 +16,7 @@
 | `thalam_approver` | yes | see below |
 | `thalam_executor` | yes | see below |
 | `thalam_checker` | yes | see below |
+| `thalam_noter` | yes | see below |
 
 `thalam_loader`, exactly:
 - `component`: `SELECT`, `INSERT`, and `UPDATE (owner, type, lifecycle, description, retired_at)`. No
@@ -81,14 +82,31 @@ Added to existing roles by ACR-010 (all read-only on the runs, none can write on
 - `thalam_loader`: `SELECT` and `INSERT` on `release_evidence` (the seeder), and no sequence grant on
   `check_run_id_seq`, `check_result_id_seq` or `release_evidence_id_seq`.
 
+`thalam_noter`, exactly (release notes and the calendar feed, `make notes` and `make calendar`, SPEC-010-R9):
+- `SELECT` on `component`, `dependency`, `release`, `release_need`, `release_event`, `release_item`,
+  `calendar_window`, `release_fact`, `check_run` and `check_result`: it reads the graph, the seeded pull
+  requests and the stored readiness runs (the CAB summary cites the latest).
+- `SELECT` and `INSERT` on `release_notes`, `release_note_line` and `release_note_cite`: it appends its
+  own drafts and nothing else.
+- It cannot read a proposal, a decision, an execution, an outcome, the audit trail or the evidence, and
+  it holds no write credential for Jira or ServiceNow and no hosted-model key (it reads Jira with the
+  agent's read-only settings and asks the local model, K3).
+
+Added to existing roles by ACR-011:
+- `thalam_agent`: `SELECT` on `release_notes`, `release_note_line` and `release_note_cite`. The chat reads
+  the stored draft and can make none.
+- `thalam_loader`: `SELECT` and `INSERT` on `release_fact` (the seeder), and no sequence grant on
+  `release_notes_id_seq`, `release_note_line_id_seq`, `release_note_cite_id_seq` or `release_fact_id_seq`.
+
 No role can `UPDATE`, `DELETE` or `TRUNCATE` any of the four proposal tables, `approval_notice`,
-`check_run`, `check_result` or `release_evidence`.
+`check_run`, `check_result`, `release_evidence`, `release_fact`, `release_notes`, `release_note_line` or
+`release_note_cite`.
 ## Rules that hold
 
-1. None of the six roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
+1. None of the seven roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
    `REPLICATION`, and none is a member of any role; the script raises if that is ever so.
-2. `PUBLIC` loses `CONNECT` and `TEMPORARY` on the database; only the six roles (and the owner) get `CONNECT`.
-3. Passwords come from `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD`, `THALAM_AGENT_PASSWORD`, `THALAM_APPROVER_PASSWORD`, `THALAM_EXECUTOR_PASSWORD` and `THALAM_CHECKER_PASSWORD` (K3). The plaintext never
+2. `PUBLIC` loses `CONNECT` and `TEMPORARY` on the database; only the seven roles (and the owner) get `CONNECT`.
+3. Passwords come from `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD`, `THALAM_AGENT_PASSWORD`, `THALAM_APPROVER_PASSWORD`, `THALAM_EXECUTOR_PASSWORD`, `THALAM_CHECKER_PASSWORD` and `THALAM_NOTER_PASSWORD` (K3). The plaintext never
    leaves `db_roles.py`: a SCRAM-SHA-256 verifier is computed client-side and passed as a
    transaction-local setting. No statement text or password reaches an error or the server log.
 4. The script is safe to repeat and takes an advisory lock (`hashtext('thalam.db_roles')`).
