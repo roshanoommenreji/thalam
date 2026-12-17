@@ -92,3 +92,6 @@ docs/azure-snapshot.json
 
 # ─── pinned tools fetched by `make opa-install` (SPEC-007-R4) ───
 .tools/
+
+# The release calendar feed `make calendar` writes (SPEC-010)
+thalam-calendar.ics
