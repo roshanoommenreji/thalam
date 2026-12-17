@@ -1,6 +1,6 @@
 """The go / no-go card: the run, its age and its blocking failures in fixed words, buttons that
 still carry only a number, and outcome words that say nothing was released (SPEC-009-R12)."""
-# covers: SPEC-009-R12
+# covers: SPEC-009-R9, SPEC-009-R12
 
 from __future__ import annotations
 

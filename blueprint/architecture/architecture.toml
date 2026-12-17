@@ -101,7 +101,7 @@ row = 3
 id = "postgres"
 label = "Postgres (release graph)"
 kind = "store"
-definition = "Postgres 16 with pgvector, in Docker on 127.0.0.1, one volume. Holds fourteen tables (ARCH-2.6 added the append-only `approval_notice`, written by the Slack approver; ARCH-2.1 added `audit_event`, ARCH-2.2 `model_call`; both are written only by the chat agent; ARCH-2.3 added `audit_event.screen`, the input screen's verdicts; ARCH-2.5 added the append-only `proposal`, `decision`, `execution` and `outcome`, written by the agent, the approver and the executor respectively). pgvector is installed but no table uses a vector column (UNCONFIRMED purpose). Nothing writes to it except migrations and test fixtures today."
+definition = "Postgres 16 with pgvector, in Docker on 127.0.0.1, one volume. Holds seventeen tables (ARCH-2.7 added the append-only `check_run`, `check_result` and `release_evidence`, written by the readiness checker and the loader; ARCH-2.6 added the append-only `approval_notice`, written by the Slack approver; ARCH-2.1 added `audit_event`, ARCH-2.2 `model_call`; both are written only by the chat agent; ARCH-2.3 added `audit_event.screen`, the input screen's verdicts; ARCH-2.5 added the append-only `proposal`, `decision`, `execution` and `outcome`, written by the agent, the approver and the executor respectively). pgvector is installed but no table uses a vector column (UNCONFIRMED purpose). Nothing writes to it except migrations and test fixtures today."
 col = 2
 row = 4
 

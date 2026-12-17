@@ -236,7 +236,40 @@ The proof to run is [Lab 06](../labs/06-proposals-policy-and-executor.md).
 
 Not built yet: closing a change; releasing a Jira version; rollback.
 
-## Components: the full design (Phases 2 to 8; Phase 2 is built, Phase 3 is under way)
+## Built today: Phase 4, the pre-release readiness gate
+
+[SPEC-009](../specs/SPEC-009-phase-4-readiness-gate.md), [ADR-0022](../adr/0022-phase-4-readiness-gate.md).
+The proof to run is Lab 08. **The CI, scan, image, SBOM and rollback-plan evidence is seeded, not from a
+real pipeline**, and every report says so.
+
+```
+ make seed-evidence (as thalam_loader) ─▶ release_evidence   (seeded CI, scan, image, SBOM, rollback)
+ make check COMPONENT=... VERSION=... (as thalam_checker, read-only to Jira and ServiceNow)
+    twelve checks ─▶ each pass | fail | unknown, blocking or advisory ─▶ verdict go | no-go
+    one check_run + twelve check_result rows, in one transaction ─▶ a report in fixed words
+ chat: "is payments-gw 3.3.0 ready?"  ─▶ reads the latest stored run (as thalam_agent, SELECT only)
+ chat: "propose go for payments-gw 3.3.0" ─▶ a release_go proposal citing that run
+    policy: never on a blocking failure, an unknown, or a run older than READINESS_MAX_AGE_MINUTES
+    a person approves in Slack ─▶ the executor records go.record (Postgres only, no outside call)
+```
+
+- **Unknown is not a pass.** A source that is down, or evidence that is missing, makes that check
+  `unknown`, and an unknown counts as a failure of its severity. Eight checks block (CI, scope, scan,
+  upstream, change approval, window, freeze, order); four advise (signed image, SBOM, rollback plan,
+  window overlap).
+- **A go cannot be forced.** The policy refuses a go proposal that cites a run with a blocking failure
+  or an unknown, or one older than the limit, and a refused proposal can never be approved. A no-go is
+  always allowed, even in a freeze. The executor asks the policy again before it records anything.
+- **The chat reads and never runs.** The agent role may `SELECT` the two tables and cannot write them; a
+  test fails if agent or gateway code names the checker's role or its inserts.
+- **Words come from code.** A reason is one of a fixed list, an evidence pointer is a key or an id, and
+  the sentences come from one shared table, so nothing a person wrote reaches a report or a card.
+- **Cost:** ₹0 (Postgres and the existing read-only sandboxes; nothing new in Azure).
+
+Not built yet: real CI, scanner and registry adapters; a schedule or webhook that runs the gate by
+itself; the post-release watch (Phase 5).
+
+## Components: the full design (Phases 2 to 8; Phases 2 to 4 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.
 
@@ -279,10 +312,10 @@ None of these is reachable from `agent` or `executor`.
 
 ## Core entities
 
-The fourteen tables below exist (migrations 0001 to 0006, live contract K1). Three kinds: a mirror
+The seventeen tables below exist (migrations 0001 to 0007, live contract K1). Three kinds: a mirror
 is made to match its file on every load, a written-once table only gains rows, and the append-only
-tables are `audit_event` (never read back by the agent), `model_call` (read back for the cap) and the
-proposal chain, whose four tables are written by three different roles.
+tables are `audit_event` (never read back by the agent), `model_call` (read back for the cap), the
+proposal chain, whose four tables are written by three different roles, and the three readiness tables.
 
 | Table | Meaning |
 |---|---|
@@ -295,16 +328,19 @@ proposal chain, whose four tables are written by three different roles.
 | `calendar_window` | freeze and blackout windows. Mirror |
 | `audit_event` | one row per chat turn: who, which thread, the question (capped), the lookup picked, its component and version, the outcome, the guard's verdict and the model. Append-only for the agent |
 | `model_call` | one row per model call, local or hosted: the step (pick or phrase), the provider, the model, tokens in and out, cost in US dollars, latency, the outcome and a short reason such as `parked` or `cap`. No text from a person. Append-only; the agent may read it, because the cap sums it |
-| `proposal` | what the agent wants done: a release's records (a Jira version and a ServiceNow change), the validated component and version, the policy's class (`ask` or `never`) and reason, and `pending` or `refused`. No outside text. Append-only; the agent inserts it and reads it back to find a duplicate |
+| `proposal` | what the agent wants done: a release's records (a Jira version and a ServiceNow change) or, from Phase 4, a go or no-go for a release resting on one readiness run (`check_run_id`), the validated component and version, the policy's class (`ask` or `never`) and reason, and `pending` or `refused`. No outside text. Append-only; the agent inserts it and reads it back to find a duplicate |
 | `decision` | a person's approve or deny for one proposal, with who and a reason capped at 200 characters. One per proposal. Written by `thalam_approver` only; the agent cannot even read it |
-| `execution` | one row per executor step: `jira.create_version` or `servicenow.create_change`, and `done`, `already_done`, `would_do` or `failed` with a short reason from our own vocabulary. Written by `thalam_executor` only |
+| `execution` | one row per executor step: `jira.create_version`, `servicenow.create_change` or `go.record` (which writes nothing outside Postgres), and `done`, `already_done`, `would_do` or `failed` with a short reason from our own vocabulary. Written by `thalam_executor` only |
 | `outcome` | the proposal's final result: `done`, `partial`, `failed`, `denied`, `expired` or `refused`. One per proposal. Written by `thalam_executor` only |
+| `check_run` | one run of the readiness gate for one release: when, the verdict `go` or `no-go`, whether the evidence was `seeded` or `live`, and who asked. Append-only; written by `thalam_checker` only. Named `check_run` because `check` is a reserved word in SQL |
+| `check_result` | one row per check in a run: the check's name, `blocking` or `advisory`, `pass`, `fail` or `unknown`, a reason from a fixed list and an evidence pointer (a key or an id, never prose). Written by `thalam_checker` only |
+| `release_evidence` | the seeded CI, scan, image, SBOM and rollback-plan evidence for a release, until a real adapter replaces it. Append-only; written by the loader |
 | `approval_notice` | what the Slack approver has already said about a proposal: `card`, `reminder`, `escalation`, `expired` or `final`, with the channel and message time Slack gave. One per proposal and kind, so a restart never repeats a message. Written by `thalam_approver` only |
 
 LangGraph's three checkpoint tables live in schema `agent`, apart from these.
 
-Not built yet, and added by the phase that needs it: `check` and `check_result` in Phase 4. The
-proposal chain is Kaval's, unchanged, and arrived with SPEC-007 in Phase 3.
+The proposal chain is Kaval's and arrived with SPEC-007 in Phase 3; the readiness tables arrived with
+SPEC-009 in Phase 4.
 
 ## Release life cycle
 

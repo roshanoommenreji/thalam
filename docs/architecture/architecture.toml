@@ -260,6 +260,20 @@ inputs = ["Chat messages"]
 outputs = ["Requests to the agent, with identity", "Escaped answers back"]
 
 [[architecture.node]]
+id = "checker"
+label = "Readiness checker"
+sub = "twelve checks, one run"
+kind = "service"
+phase = 4
+col = 1.5
+row = 2
+access = "read-only to Jira and ServiceNow; writes only its own two tables"
+code = "`services/checker/thalam_checker/` (`make check`, `make seed-evidence`), run as the Postgres role `thalam_checker`, SPEC-009"
+definition = "Runs twelve checks for one release and stores one run: CI, scope, scan, signed image, SBOM, upstream, change approval, window, freeze, rollback plan, ordering and window overlap. Eight block and four advise; a check that cannot be answered is `unknown` and counts as a failure of its severity, never as a pass. CI, scan, image, SBOM and rollback-plan evidence is seeded behind an interface (every report says so); Jira scope, the ServiceNow change, the dependency graph and the freeze windows are real. It runs on demand, and a run older than `READINESS_MAX_AGE_MINUTES` cannot back a go. The chat only reads stored runs; a go proposal the policy refuses cannot be approved."
+inputs = ["A component and a version", "Seeded evidence", "Jira scope, the ServiceNow change, the graph"]
+outputs = ["check_run and check_result rows", "A report in fixed words"]
+
+[[architecture.node]]
 id = "proposals"
 label = "Proposals"
 sub = "the only write"
@@ -428,6 +442,30 @@ to = "collector"
 label = "components"
 kind = "data"
 at = 0.4
+
+[[architecture.edge]]
+from = "checker"
+to = "graph"
+label = "reads graph, writes runs"
+kind = "data"
+
+[[architecture.edge]]
+from = "jira-in"
+to = "checker"
+label = "scope"
+kind = "data"
+
+[[architecture.edge]]
+from = "snow-in"
+to = "checker"
+label = "change"
+kind = "data"
+
+[[architecture.edge]]
+from = "agent"
+to = "checker"
+label = "reads runs"
+kind = "data"
 
 [[architecture.edge]]
 from = "collector"
@@ -917,17 +955,17 @@ steps = [
 id = "flow-readiness"
 title = "The pre-release readiness gate"
 phase = 4
-trigger = "A release's planned window is near."
-outcome = "A readiness report for the release and a go or no-go proposal for a person to decide."
-lanes = [["agent", "Readiness graph"], ["cicd", "CI/CD"], ["jira-in", "Jira"], ["graph", "Release graph"], ["snow-in", "ServiceNow"], ["iq", "Freeze calendar"], ["proposals", "Proposals"]]
+trigger = "A person runs `make check` for a release (Phase 4 runs on demand; a schedule is later)."
+outcome = "A stored readiness run and report, and, when a person asks in the chat, a go or no-go proposal for a person to decide."
+lanes = [["checker", "Readiness checker"], ["cicd", "CI/CD (seeded evidence)"], ["jira-in", "Jira"], ["graph", "Release graph"], ["snow-in", "ServiceNow"], ["agent", "Chat agent"], ["proposals", "Proposals"]]
 steps = [
-  { from = "agent", to = "cicd", kind = "call", label = "commit green?", note = "CI is green on the release commit; the security scan has no criticals; the image is signed and has an SBOM." },
-  { from = "agent", to = "jira-in", kind = "call", label = "scope done?", note = "Every issue in the fixVersion is done." },
-  { from = "agent", to = "graph", kind = "call", label = "upstream ready?", note = "Each upstream dependency is released or compatible; no dependent component shares the window (conflict detection)." },
-  { from = "agent", to = "snow-in", kind = "call", label = "change approved?", note = "The change is approved and the release sits inside its window." },
-  { from = "agent", to = "iq", kind = "call", label = "in a freeze?", note = "Not inside a freeze or blackout window; a rollback plan is present." },
-  { from = "agent", to = "graph", kind = "call", label = "check results", note = "Each check and its result is recorded (check, check_result)." },
-  { from = "agent", to = "proposals", kind = "call", label = "go / no-go", note = "The report becomes a proposal. A person decides, through the approval flow." },
+  { from = "checker", to = "cicd", kind = "call", label = "commit green?", note = "CI, the scan, the signed image, the SBOM and the rollback plan come from seeded evidence behind an interface; every report says so. A real adapter replaces the seed later." },
+  { from = "checker", to = "jira-in", kind = "call", label = "scope done?", note = "Every issue in the fixVersion is done. Read-only; an unreachable Jira is unknown, never a pass." },
+  { from = "checker", to = "graph", kind = "call", label = "upstream, order, overlap", note = "Each upstream dependency is released, the order is respected and no dependent release shares the window." },
+  { from = "checker", to = "snow-in", kind = "call", label = "change approved?", note = "The change is approved and the release sits inside its window; no change at all is a failure." },
+  { from = "checker", to = "graph", kind = "return", label = "check_run, check_result", note = "One run and twelve results are stored in one transaction. A run goes stale after READINESS_MAX_AGE_MINUTES." },
+  { from = "agent", to = "graph", kind = "call", label = "reads the latest run", note = "The chat reads the stored run (read-only) and never runs a check." },
+  { from = "agent", to = "proposals", kind = "call", label = "go / no-go", note = "A person asks for it. The policy refuses a go on a blocking failure or a stale run; a person decides through the approval flow, and the executor only records it." },
 ]
 
 [[flow]]

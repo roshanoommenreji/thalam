@@ -1,4 +1,4 @@
-# covers: SPEC-007-R14, SPEC-008-R15
+# covers: SPEC-007-R14, SPEC-008-R15, SPEC-009-R14
 """K3: every setting the code reads is named in `.env.example`.
 
 K3's change rule says a new name is added to `.env.example` in the same change as the code that
@@ -132,3 +132,27 @@ def test_env_example_holds_no_real_slack_id_or_channel() -> None:
     assert not re.search(r"\bU[A-Z0-9]{8,}\b", text), "a Slack member ID is in .env.example"
     assert not re.search(r"\bC[A-Z0-9]{8,}\b", text), "a Slack channel ID is in .env.example"
     assert not re.search(r"xox[abp]-\d{8,}|xapp-\d-[A-Z0-9]+-\d{6,}", text)
+
+
+SPEC_009_NAMES = ("READINESS_MAX_AGE_MINUTES", "THALAM_CHECKER_PASSWORD")
+
+
+def test_the_readiness_names_are_in_k3_and_env_example_with_placeholders_only() -> None:
+    k3 = (ROOT / "blueprint" / "contracts" / "K3-settings-by-name.md").read_text(encoding="utf-8")
+    assert [n for n in SPEC_009_NAMES if f"`{n}`" not in k3] == []
+    assert [n for n in SPEC_009_NAMES if n not in _env_example_names()] == []
+    lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+    for name in SPEC_009_NAMES:
+        (value,) = [line.split("=", 1)[1].split("#")[0].strip() for line in lines
+                    if line.startswith(f"{name}=")]
+        assert value in ("", "change-me") or value.isdigit(), f"{name} holds a real value"
+
+
+def test_k1_k2_and_k9_name_what_spec_009_added() -> None:
+    contracts = ROOT / "blueprint" / "contracts"
+    k1 = (contracts / "K1-release-graph-schema.md").read_text(encoding="utf-8")
+    k2 = (contracts / "K2-database-roles.md").read_text(encoding="utf-8")
+    k9 = (contracts / "K9-make-targets.md").read_text(encoding="utf-8")
+    assert all(f"`{t}`" in k1 for t in ("check_run", "check_result", "release_evidence"))
+    assert "`thalam_checker`, exactly" in k2
+    assert "| `check` |" in k9 and "| `seed-evidence` |" in k9

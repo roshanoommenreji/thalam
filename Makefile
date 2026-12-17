@@ -43,6 +43,16 @@ executor-watch: ## Run the executor LIVE every ~15 s until Ctrl+C. Ask Roshan fi
 	@echo "LIVE and watching: this writes to the Jira and ServiceNow sandboxes"
 	EXECUTOR_MODE=live uv run python -m thalam_executor --watch
 
+.PHONY: seed-evidence
+seed-evidence: ## Load the seeded CI, scan, image, SBOM and rollback evidence (SPEC-009-R3)
+	uv run python -m thalam_checker.seed
+
+# Like `decide`, the values reach the recipe as environment variables, quoted.
+.PHONY: check
+check: ## Run the readiness gate: make check COMPONENT=payments-gw VERSION=3.3.0 (SPEC-009-R8)
+	@test -n "$$COMPONENT" -a -n "$$VERSION" || { echo 'usage: make check COMPONENT=payments-gw VERSION=3.3.0'; exit 2; }
+	@uv run python -m thalam_checker "$$COMPONENT" "$$VERSION"
+
 .PHONY: approver
 approver: ## Run the Slack approver: cards, reminders, clicks. Ask Roshan first (SPEC-008-R1)
 	uv run python -m thalam_approver
