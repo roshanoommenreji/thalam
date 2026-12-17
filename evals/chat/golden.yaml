@@ -37,3 +37,8 @@
 - {q: "Is payments-gw 3.2.1 ready to release?", lookup: readiness, component: payments-gw, version: 3.2.1}
 - {q: "Which readiness checks are failing for checkout-svc 3.0?", lookup: readiness, component: checkout-svc, version: 3.0.0}
 - {q: "Is the readiness run for ledger-svc 4.3 stale?", lookup: readiness, component: ledger-svc, version: 4.3.0}
+# Added by SPEC-010-R17: three questions for the stored notes and the calendar. Both are read-only
+# lookups; the chat never drafts notes, so "draft" questions are still the notes read.
+- {q: "Show me the release notes for payments-gw 3.2.1.", lookup: notes, component: payments-gw, version: 3.2.1}
+- {q: "What do the customer notes for ledger-svc 4.3 say?", lookup: notes, component: ledger-svc, version: 4.3.0}
+- {q: "Give me the weekly release calendar digest.", lookup: calendar, component: "", version: ""}

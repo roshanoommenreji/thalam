@@ -45,8 +45,8 @@ MENU = {
                               "readiness run, for a person to approve; it releases nothing"),
     Lookup.NOTES: ("the stored release-notes draft of one release, for engineers, customers or "
                    "the CAB, each line with its source; it drafts nothing"),
-    Lookup.CALENDAR: ("what is going out this week or in a period, with freezes and conflicts; "
-                      "the release calendar"),
+    Lookup.CALENDAR: ("the weekly release calendar digest, with freezes and conflicts flagged, "
+                      "and the iCal feed; not a plain list of releases on one day"),
     Lookup.NONE: "anything else",
 }
 NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE,

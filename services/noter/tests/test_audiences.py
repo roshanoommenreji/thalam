@@ -97,3 +97,16 @@ def test_a_run_with_no_failures_or_change_says_only_the_verdict(made) -> None:  
 def test_an_unknown_audience_is_refused(made) -> None:  # type: ignore[no-untyped-def]
     with pytest.raises(ValueError):
         render("press", made, SET, None)
+
+
+def test_customer_notes_leave_out_anything_that_has_not_shipped() -> None:
+    """A line that cites a still-open issue is for engineers and the CAB, never for customers."""
+    base = facts(("jira:FIN-411", "Fix rounding on refunds"), ("jira:FIN-412", "Retry captures"))
+    open_set = type(base)(base.release, tuple(
+        f if f.id != "jira:FIN-412" else type(f)(f.id, f.kind, f.title, "open", f.internal)
+        for f in base.facts), "live", "seeded")
+    made = draft(FakeModel(["not json"]), open_set)
+    texts = [line.text for line in render("customer", made, open_set, None)]
+    assert texts == ["Fix rounding on refunds"]
+    engineering = render("engineering", made, open_set, None)
+    assert any("Retry captures" in line.text for line in engineering)

@@ -1,11 +1,12 @@
 """Three renderings of one draft (SPEC-010-R7, R8).
 
 The facts and the grounded lines are the same for everyone; only what each reader sees changes.
-Engineering: every line, with ids. Customer: nothing internal, no ticket keys, pull-request numbers
-or the component's name; a line that loses its meaning when those are removed is dropped. CAB: the
-latest readiness run and the change first, then what is still open, then the lines. Lines built
-here are from fixed words and pointers, so they need no grounding check: they cite the run (or
-`check:none`) or the fact they came from.
+Engineering: every line, with ids. Customer: only what has shipped (nothing that cites a
+still-open issue), nothing internal, no ticket keys, pull-request numbers or the component's name;
+a line that loses its meaning when those are removed is dropped. CAB: the latest readiness run and
+the change first, then what is still open, then the lines. Lines built here are from fixed words and
+pointers, so they need no grounding check: they cite the run (or `check:none`) or the fact they came
+from.
 """
 
 from __future__ import annotations
@@ -34,11 +35,11 @@ def strip_internal(text: str, component: str) -> str:
 
 def _customer(draft: Draft, facts: FactSet) -> list[Line]:
     component = facts.release.split(" ", 1)[0]
-    internal = {f.id for f in facts.facts if f.internal}
+    left_out = {f.id for f in facts.facts if f.internal or f.status == "open"}
     by_id = {f.id: f for f in facts.facts}
     out: list[Line] = []
     for line in draft.lines:
-        if any(cite in internal for cite in line.cites):
+        if any(cite in left_out for cite in line.cites):
             continue
         if line.fallback:  # a template line says "Done jira:FIN-1: title": the title is the news
             text = strip_internal(plain(by_id[line.cites[0]].title), component)
