@@ -38,6 +38,11 @@ executor-live: ## One executor pass, LIVE: writes to Jira and ServiceNow. Ask Ro
 	@echo "LIVE: this writes to the Jira and ServiceNow sandboxes"
 	EXECUTOR_MODE=live uv run python -m thalam_executor
 
+.PHONY: executor-watch
+executor-watch: ## Run the executor LIVE every ~15 s until Ctrl+C. Ask Roshan first (SPEC-008-R10)
+	@echo "LIVE and watching: this writes to the Jira and ServiceNow sandboxes"
+	EXECUTOR_MODE=live uv run python -m thalam_executor --watch
+
 .PHONY: approver
 approver: ## Run the Slack approver: cards, reminders, clicks. Ask Roshan first (SPEC-008-R1)
 	uv run python -m thalam_approver
