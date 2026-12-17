@@ -4,10 +4,10 @@
     python scripts/dev/decide.py list [--all]
     python scripts/dev/decide.py decide ID approve|deny [--reason "..."]
 
-The role can read proposals and outcomes and append one decision, so a decision cannot be changed
-or removed afterwards and nothing here can execute anything. The OS login is recorded as who
-decided: a stand-in until Slack identities arrive in SPEC-008. Time is the database's: whether a
-proposal is still open is decided by `now()` in SQL, like the agent and the executor do.
+The rules live in `thalam_shared.decisions`, shared with the Slack approver, so a decision made
+here and one made by a click follow one code path. The OS login is recorded as who decided, and
+four-eyes applies: the login that filed a proposal cannot decide it, unless APPROVAL_FOUR_EYES=off
+and THALAM_ENV is local (SPEC-008-R4). Time is the database's.
 Exit codes: 0 done; 1 not decidable; 2 bad input or a missing setting; 3 Postgres unreachable.
 """
 
@@ -17,85 +17,24 @@ import argparse
 import getpass
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass
 
 import psycopg
-from sqlalchemy import Connection, text
-from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
+from sqlalchemy.exc import DBAPIError, OperationalError
+from thalam_shared.approval import four_eyes_note, four_eyes_on
 from thalam_shared.console import utf8_output
 from thalam_shared.db import engine
-from thalam_shared.env import MissingSetting
-from thalam_shared.proposals import clean_reason, expiry_minutes
+from thalam_shared.decisions import SELECT, STATE, Listed, decide, listing
+from thalam_shared.env import MissingSetting, setting
+from thalam_shared.proposals import expiry_minutes
 
-# One CASE says what state a proposal is in, from the rows that exist. Nothing is ever updated.
-STATE = """
-    CASE
-      WHEN p.status = 'refused' THEN 'refused'
-      WHEN o.result IS NOT NULL THEN 'outcome: ' || o.result
-      WHEN d.verdict = 'approve' THEN 'approved'
-      WHEN d.verdict = 'deny' THEN 'denied'
-      WHEN p.at <= now() - make_interval(mins => :minutes) THEN 'expired'
-      ELSE 'open'
-    END
-"""
-SELECT = f"""
-    SELECT p.id, p.component, p.version, p.policy_class, p.reason, p.filed_by,
-           round(extract(epoch FROM now() - p.at) / 60)::int AS age_minutes,
-           {STATE} AS state
-    FROM proposal p
-    LEFT JOIN decision d ON d.proposal_id = p.id
-    LEFT JOIN outcome o ON o.proposal_id = p.id
-"""
+__all__ = ["SELECT", "STATE", "Listed", "decide", "listing", "main"]
 
 
-@dataclass(frozen=True)
-class Listed:
-    number: int
-    component: str
-    version: str
-    policy_class: str
-    reason: str
-    filed_by: str
-    age_minutes: int
-    state: str
-
-    def line(self) -> str:
-        why = f" ({self.reason})" if self.reason else ""
-        return (f"{self.number:>4}  {self.state:<18} {self.component} {self.version}"
-                f" · policy {self.policy_class}{why} · by {self.filed_by}"
-                f" · {self.age_minutes} min ago")
-
-
-def listing(connection: Connection, minutes: int, *, everything: bool = False) -> list[Listed]:
-    where = "" if everything else f"WHERE ({STATE}) = 'open'"
-    rows = connection.execute(text(f"{SELECT} {where} ORDER BY p.id DESC LIMIT 50"),
-                              {"minutes": minutes})
-    return [Listed(*row) for row in rows]
-
-
-def decide(connection: Connection, number: int, verdict: str, reason: str, user: str,
-           minutes: int) -> tuple[bool, str]:
-    """(done, one plain line). A proposal that is refused, expired or already decided is not
-    decided again, and a second decision is refused by the database's unique key, not appended."""
-    if verdict not in ("approve", "deny"):
-        return False, "the verdict is approve or deny"
-    row = connection.execute(text(f"{SELECT} WHERE p.id = :id"),
-                             {"id": number, "minutes": minutes}).first()
-    if row is None:
-        return False, f"no proposal {number}"
-    found = Listed(*row)
-    if found.state != "open":
-        return False, f"proposal {number} is {found.state}, so it cannot be decided"
+def _optional(name: str) -> str:
     try:
-        with connection.begin_nested():
-            connection.execute(
-                text("INSERT INTO decision (proposal_id, verdict, decided_by, reason)"
-                     " VALUES (:id, :verdict, :who, :reason)"),
-                {"id": number, "verdict": verdict, "who": user, "reason": clean_reason(reason)})
-    except IntegrityError:
-        return False, f"proposal {number} was already decided"
-    word = "approved" if verdict == "approve" else "denied"
-    return True, f"proposal {number} {word}: {found.component} {found.version}"
+        return setting(name)
+    except MissingSetting:
+        return ""
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -111,13 +50,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         minutes = expiry_minutes()
+        wanted, where = _optional("APPROVAL_FOUR_EYES"), _optional("THALAM_ENV")
+        note = four_eyes_note(setting=wanted, env=where)
+        if note:
+            print(note, file=sys.stderr)
         with engine("approver").begin() as connection:
             if args.command == "list":
                 rows = listing(connection, minutes, everything=args.all)
                 print("\n".join(row.line() for row in rows) or "no open proposals")
                 return 0
             done, message = decide(connection, args.number, args.verdict, args.reason,
-                                   getpass.getuser(), minutes)
+                                   getpass.getuser(), minutes,
+                                   four_eyes=four_eyes_on(setting=wanted, env=where))
     except MissingSetting as exc:
         print(f"set {exc.args[0]} in .env (see .env.example)", file=sys.stderr)
         return 2
