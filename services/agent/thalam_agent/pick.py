@@ -10,7 +10,7 @@ from typing import TypedDict
 from pydantic import ValidationError
 from thalam_shared.graph import parse_version
 
-from thalam_agent.menu import MENU, NEEDS_RELEASE, TAKES_COMPONENT, Lookup, Pick, schema
+from thalam_agent.menu import MENU, NEEDS_RELEASE, PROPOSALS, TAKES_COMPONENT, Lookup, Pick, schema
 from thalam_agent.model import Model
 
 MAX_QUESTION = 500
@@ -45,7 +45,7 @@ def versions_in(text: str) -> list[str]:
     return [parse_version(found) for found in _VERSION.findall(text)]
 
 
-def _spelled_out(question: str, components: Sequence[str]) -> Pick:
+def _spelled_out(question: str, components: Sequence[str], lookup: Lookup) -> Pick:
     """A proposal acts on one release, so the person must have written which: the component by
     name and the version as digits, in this very question. The model's guess and the thread's
     memory are not enough here (they are, for a read-only lookup), and anything else is blanked so
@@ -53,7 +53,7 @@ def _spelled_out(question: str, components: Sequence[str]) -> Pick:
     named = [c for c in components
              if re.search(rf"(?<![a-z0-9-]){re.escape(c)}(?![a-z0-9-])", question, re.IGNORECASE)]
     typed = versions_in(question)
-    return Pick(lookup=Lookup.PROPOSE_RELEASE,
+    return Pick(lookup=lookup,
                 component=named[0] if len(named) == 1 else "",
                 version=typed[0] if len(typed) == 1 else "")
 
@@ -70,8 +70,8 @@ def _check(raw: str, question: str, history: Sequence[Turn],
     if lookup not in TAKES_COMPONENT:
         return Pick(lookup=lookup)
     component, version = wanted.component, ""
-    if lookup is Lookup.PROPOSE_RELEASE:
-        return _spelled_out(question, components)
+    if lookup in PROPOSALS:
+        return _spelled_out(question, components, lookup)
     if not component and lookup is not Lookup.RELEASES:
         component = next((t["component"] for t in reversed(history) if t["component"]), "")
     if lookup in NEEDS_RELEASE:

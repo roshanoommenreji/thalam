@@ -10,10 +10,11 @@ them as code and never as a mention or a link.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any
 
-from thalam_shared.outcomes import OUTCOME_WORDS
-from thalam_shared.proposals import ReleaseRecords
+from thalam_shared.outcomes import words_for
+from thalam_shared.proposals import KIND, KIND_GO, KIND_NO_GO, ReleaseRecords
 
 Blocks = list[dict[str, Any]]
 
@@ -37,8 +38,33 @@ def _section(text: str) -> dict[str, Any]:
     return {"type": "section", "text": {"type": "mrkdwn", "text": text}}
 
 
+@dataclass(frozen=True)
+class GoCard:
+    """What a go / no-go card adds: the run it rests on, as numbers the database holds."""
+
+    kind: str  # release_go | release_no_go
+    run_id: int
+    run_age_minutes: int  # how old the run was when the proposal was filed
+    blocking_failures: int  # blocking checks that did not pass in that run
+
+    def __post_init__(self) -> None:
+        if self.kind not in (KIND_GO, KIND_NO_GO):
+            raise ValueError("not a go / no-go kind")
+        if self.run_id < 1 or self.run_age_minutes < 0 or self.blocking_failures < 0:
+            raise ValueError("a run is a positive number, an age and a count are not negative")
+
+    @property
+    def sentence(self) -> str:
+        call = "go" if self.kind == KIND_GO else "no-go"
+        failing = (f"{self.blocking_failures} blocking check"
+                   f"{'s' if self.blocking_failures != 1 else ''} not passing")
+        return (f"a *{call}* decision, resting on readiness run `{self.run_id}` "
+                f"({self.run_age_minutes} min old when filed, {failing}). Approving only records "
+                "it: nothing is released or changed")
+
+
 def open_card(number: int, component: str, version: str, policy: str, filed_by: str,
-              age_minutes: int) -> tuple[Blocks, str]:
+              age_minutes: int, go: GoCard | None = None) -> tuple[Blocks, str]:
     """The card with Approve and Deny. Returns (blocks, plain-text fallback)."""
     release = _valid(number, component, version)
     if policy != "ask":
@@ -47,8 +73,9 @@ def open_card(number: int, component: str, version: str, policy: str, filed_by: 
         raise ValueError("an age is not negative")
     who = _who(filed_by)
     label = f"{release.component} {release.version}"
-    text = (f"*Approval needed* · proposal {number}\n`{label}`: a Jira version and a ServiceNow "
-            f"change\nPolicy: `{policy}` · filed by `{who}` · {age_minutes} min ago")
+    what = go.sentence if go else "a Jira version and a ServiceNow change"
+    text = (f"*Approval needed* · proposal {number}\n`{label}`: {what}\n"
+            f"Policy: `{policy}` · filed by `{who}` · {age_minutes} min ago")
     buttons = [
         {"type": "button", "action_id": APPROVE, "style": "primary", "value": str(number),
          "text": {"type": "plain_text", "text": "Approve"}},
@@ -61,7 +88,7 @@ def open_card(number: int, component: str, version: str, policy: str, filed_by: 
 
 
 def decided_card(number: int, component: str, version: str, verdict: str,
-                 who: str) -> tuple[Blocks, str]:
+                 who: str, kind: str = KIND) -> tuple[Blocks, str]:
     """The card after a click: buttons gone, who decided and what."""
     release = _valid(number, component, version)
     if verdict not in ("approve", "deny"):
@@ -70,17 +97,20 @@ def decided_card(number: int, component: str, version: str, verdict: str,
     label = f"{release.component} {release.version}"
     text = f"*Proposal {number}* `{label}`: {word} by `{_who(who)}`. Waiting for the executor."
     if verdict == "deny":
-        text = f"*Proposal {number}* `{label}`: denied by `{_who(who)}`. Nothing will be created."
+        nothing = "recorded" if kind in (KIND_GO, KIND_NO_GO) else "created"
+        text = f"*Proposal {number}* `{label}`: denied by `{_who(who)}`. Nothing will be {nothing}."
     return [_section(text)], f"Proposal {number} {label}: {word} by {who}"
 
 
-def final_card(number: int, component: str, version: str, result: str) -> tuple[Blocks, str]:
+def final_card(number: int, component: str, version: str, result: str,
+               kind: str = KIND) -> tuple[Blocks, str]:
     """The card once the outcome is recorded (or it expired): buttons gone, the outcome in words."""
     release = _valid(number, component, version)
-    if result not in OUTCOME_WORDS:
+    table = words_for(kind)
+    if result not in table:
         raise ValueError("unknown outcome")
     label = f"{release.component} {release.version}"
-    words = OUTCOME_WORDS[result]
+    words = table[result]
     return ([_section(f"*Proposal {number}* `{label}`: {words}.")],
             f"Proposal {number} {label}: {words}.")
 

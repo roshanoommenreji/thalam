@@ -60,7 +60,8 @@ class Clicker:
             return
         self._say(channel, slack_id, result.message)
         if found is not None and login is not None:
-            blocks, text = card.decided_card(number, found[0], found[1], verdict, login)
+            blocks, text = card.decided_card(number, found[0], found[1], verdict, login,
+                                                found[4])
             try:
                 self._slack.update(found[2], found[3], blocks, text)
             except SlackError:

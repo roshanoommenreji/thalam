@@ -5,10 +5,15 @@
 #
 # input shape:
 #   {
-#     "step":    "jira.create_version" | "servicenow.create_change" | "servicenow.close_change",
+#     "step":    "jira.create_version" | "servicenow.create_change" | "servicenow.close_change"
+#                | "go.record",
 #     "release": {"state": "<lifecycle state>", "in_freeze": true | false},
 #     "outcome": "successful" | ...        (close_change only)
 #     "post_release_check": true | false   (close_change only)
+#     "check":   {"call": "go" | "no-go", "verdict": "go" | "no-go", "fresh": true | false}
+#                                          (go.record only: what is being recorded, what the
+#                                           readiness run said, and whether it was young enough
+#                                           when the proposal was filed; SPEC-009)
 #   }
 # output: data.thalam.policy.decision, {"class": "ask" | "never", "reason": "<word>"}
 #
@@ -22,7 +27,10 @@ package thalam.policy
 
 import rego.v1
 
-known_steps := {"jira.create_version", "servicenow.create_change", "servicenow.close_change"}
+known_steps := {
+	"jira.create_version", "servicenow.create_change", "servicenow.close_change",
+	"go.record",
+}
 
 # The nine lifecycle states (thalam_shared/lifecycle.py): three are final, six are open.
 final_states := {"released", "rolled_back", "cancelled"}
@@ -38,18 +46,51 @@ state_known if input.release.state in (final_states | open_states)
 
 freeze_known if is_boolean(input.release.in_freeze)
 
+# `go.record` also needs a readable `check`; every other step ignores it. Defined only when the
+# fields are present and well formed, like the others, so a missing one makes the input unreadable.
+check_known if {
+	input.check.call in {"go", "no-go"}
+	input.check.verdict in {"go", "no-go"}
+	is_boolean(input.check.fresh)
+}
+
+check_ok if input.step != "go.record"
+
+check_ok if {
+	input.step == "go.record"
+	check_known
+}
+
 readable if {
 	step_known
 	state_known
 	freeze_known
+	check_ok
+}
+
+# A "no-go" only records that a release is not ready, which harms nothing, so a freeze or a final
+# state does not stop it. A "go" gets no such exemption.
+no_go if {
+	input.step == "go.record"
+	input.check.call == "no-go"
 }
 
 # The first rule that holds names the reason, so a refusal always says one thing.
 never_reason := "unknown" if {
 	not readable
+} else := "check_blocking" if {
+	input.step == "go.record"
+	input.check.call == "go"
+	input.check.verdict != "go"
+} else := "check_stale" if {
+	input.step == "go.record"
+	input.check.call == "go"
+	input.check.fresh == false
 } else := "freeze" if {
+	not no_go
 	input.release.in_freeze == true
 } else := "state_final" if {
+	not no_go
 	input.release.state in final_states
 } else := "no_post_release_check" if {
 	input.step == "servicenow.close_change"

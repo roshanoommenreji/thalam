@@ -1,0 +1,58 @@
+# Seeded readiness evidence for the fixture company (SPEC-009, question 1).
+#
+# What CI, a security scanner, an image registry and a rollback plan would say about each release in
+# flight. It is SEEDED: no real pipeline stands behind it, and every readiness report says so
+# ("evidence: seeded"). A real adapter replaces this file without changing a check.
+#
+# Per release, each kind is optional; a kind left out is "no evidence", which the gate reads as
+# unknown, never as a pass. Values are fixed words (ci: passed|failed, scan: the number of critical
+# findings, image: signed|unsigned, sbom and rollback: present|missing); `ref` is a short key such as
+# a run id, never prose.
+releases:
+  # Good on every kind: the release the live proof takes to a go.
+  payments-gw 3.2.1:
+    ci: {value: passed, ref: run-4101}
+    scan: {value: "0", ref: scan-4101}
+    image: {value: signed, ref: img-3201}
+    sbom: {value: present, ref: sbom-3201}
+    rollback: {value: present, ref: plan-3201}
+  payments-gw 3.3.0:
+    ci: {value: passed, ref: run-4102}
+    scan: {value: "0", ref: scan-4102}
+    image: {value: signed, ref: img-3300}
+    sbom: {value: present, ref: sbom-3300}
+    rollback: {value: present, ref: plan-3300}
+  payments-gw 3.4.0:  # clean evidence, but its window is in the year-end freeze
+    ci: {value: passed, ref: run-4103}
+    scan: {value: "0", ref: scan-4103}
+    image: {value: signed, ref: img-3400}
+    sbom: {value: present, ref: sbom-3400}
+    rollback: {value: present, ref: plan-3400}
+  ledger-svc 4.3.0:
+    ci: {value: passed, ref: run-5301}
+    scan: {value: "0", ref: scan-5301}
+    image: {value: signed, ref: img-4300}
+    sbom: {value: present, ref: sbom-4300}
+    rollback: {value: present, ref: plan-4300}
+  # Red CI: a blocking failure.
+  cart-api 2.3.0:
+    ci: {value: failed, ref: run-6201}
+    scan: {value: "0", ref: scan-6201}
+    image: {value: signed, ref: img-2300}
+    sbom: {value: present, ref: sbom-2300}
+    rollback: {value: present, ref: plan-2300}
+  # Bad on every kind: a critical finding (blocking), and three advisory gaps.
+  checkout-svc 3.0.0:
+    ci: {value: passed, ref: run-7301}
+    scan: {value: "2", ref: scan-7301}
+    image: {value: unsigned, ref: img-3000}
+    sbom: {value: missing, ref: sbom-3000}
+    rollback: {value: missing, ref: plan-3000}
+  # Advisory gaps only: a go is still possible, and the report says what is missing.
+  pricing-svc 1.8.0:
+    ci: {value: passed, ref: run-8101}
+    scan: {value: "0", ref: scan-8101}
+    image: {value: signed, ref: img-1800}
+    sbom: {value: missing, ref: sbom-1800}
+    rollback: {value: missing, ref: plan-1800}
+  # web-shop 5.1.0 has no evidence on purpose: every evidence check is unknown for it.

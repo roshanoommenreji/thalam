@@ -1,7 +1,7 @@
 # K2: database roles and grants
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); `thalam_agent` added by ACR-004
-> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5), and given the approver's Slack grants and the agent's `outcome` read by ACR-009 (ARCH-2.6). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
+> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5), given the approver's Slack grants and the agent's `outcome` read by ACR-009 (ARCH-2.6), and given a sixth role, `thalam_checker`, with read grants on the runs for the agent, approver and executor, by ACR-010 (ARCH-2.7). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
 > `scripts/ops/db_roles.py` (`make db-roles`, and CI's "database roles" step) after every
 > `make migrate`. Confidence: high (read from the script and the grant tests; the grants were also
 > exercised live by `make chat`, Lab 02). This is the pilot's rule 3 ("the agent never gets write
@@ -15,6 +15,7 @@
 | `thalam_agent` | yes | see below |
 | `thalam_approver` | yes | see below |
 | `thalam_executor` | yes | see below |
+| `thalam_checker` | yes | see below |
 
 `thalam_loader`, exactly:
 - `component`: `SELECT`, `INSERT`, and `UPDATE (owner, type, lifecycle, description, retired_at)`. No
@@ -64,13 +65,30 @@ the Slack approver, `make approver`, SPEC-008):
   cannot approve its own work, and it cannot write the graph.
 - It holds no Jira or ServiceNow credential through Postgres; those are settings (K3).
 
-No role can `UPDATE`, `DELETE` or `TRUNCATE` any of the four proposal tables or `approval_notice`.
+`thalam_checker`, exactly (the readiness gate, `make check`, SPEC-009-R2):
+- `SELECT` on `component`, `dependency`, `release`, `release_need`, `release_event`, `release_item`,
+  `calendar_window` and `release_evidence`: it reads the graph, the calendar and the seeded evidence.
+- `SELECT` and `INSERT` on `check_run` and `check_result`: it appends its own runs and nothing else.
+- It cannot read a proposal, a decision, an execution, an outcome or the audit trail, and it holds no
+  write credential for Jira or ServiceNow (it reads them with the agent's read-only settings, K3).
+
+Added to existing roles by ACR-010 (all read-only on the runs, none can write one):
+- `thalam_agent`: `SELECT` on `check_run` and `check_result`. The chat answers readiness questions from
+  the stored runs and can start none.
+- `thalam_approver`: `SELECT` on `check_run` and `check_result`. A go card cites the run, its age and its
+  blocking failures.
+- `thalam_executor`: `SELECT` on `check_run`. It asks the policy again with the run's verdict and age.
+- `thalam_loader`: `SELECT` and `INSERT` on `release_evidence` (the seeder), and no sequence grant on
+  `check_run_id_seq`, `check_result_id_seq` or `release_evidence_id_seq`.
+
+No role can `UPDATE`, `DELETE` or `TRUNCATE` any of the four proposal tables, `approval_notice`,
+`check_run`, `check_result` or `release_evidence`.
 ## Rules that hold
 
-1. None of the five roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
+1. None of the six roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
    `REPLICATION`, and none is a member of any role; the script raises if that is ever so.
-2. `PUBLIC` loses `CONNECT` and `TEMPORARY` on the database; only the five roles (and the owner) get `CONNECT`.
-3. Passwords come from `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD`, `THALAM_AGENT_PASSWORD`, `THALAM_APPROVER_PASSWORD` and `THALAM_EXECUTOR_PASSWORD` (K3). The plaintext never
+2. `PUBLIC` loses `CONNECT` and `TEMPORARY` on the database; only the six roles (and the owner) get `CONNECT`.
+3. Passwords come from `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD`, `THALAM_AGENT_PASSWORD`, `THALAM_APPROVER_PASSWORD`, `THALAM_EXECUTOR_PASSWORD` and `THALAM_CHECKER_PASSWORD` (K3). The plaintext never
    leaves `db_roles.py`: a SCRAM-SHA-256 verifier is computed client-side and passed as a
    transaction-local setting. No statement text or password reaches an error or the server log.
 4. The script is safe to repeat and takes an advisory lock (`hashtext('thalam.db_roles')`).

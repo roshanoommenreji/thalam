@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import ClassVar
 
 from thalam_shared.env import MissingSetting, setting
 
@@ -21,8 +22,10 @@ COMPONENT = re.compile(r"[a-z0-9-]{1,40}")
 VERSION = re.compile(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}")
 
 KIND = "release_records"
+KIND_GO, KIND_NO_GO = "release_go", "release_no_go"
 STEP_JIRA = "jira.create_version"
 STEP_SNOW = "servicenow.create_change"
+STEP_GO = "go.record"  # SPEC-009: records a go or no-go; writes nothing outside Postgres
 STEPS = (STEP_JIRA, STEP_SNOW)  # in this order; each is idempotent on its own
 
 
@@ -38,6 +41,9 @@ class ReleaseRecords:
             raise ValueError("a component is 1 to 40 of a-z, 0-9 and -")
         if not VERSION.fullmatch(self.version):
             raise ValueError("a version is three numbers joined by dots")
+
+    kind: ClassVar[str] = KIND
+    check_run_id: ClassVar[int | None] = None  # release records rest on no readiness run
 
     @property
     def idempotency_key(self) -> str:
@@ -61,6 +67,66 @@ class ReleaseRecords:
     def change_justification(self) -> str:
         return (f"Release {self.version} of {self.component}, filed by Thalam after a person "
                 "approved it. Scope, tests and rollback are tracked in the Jira version.")
+
+
+@dataclass(frozen=True)
+class GoNoGo:
+    """A person-approved record that a release is, or is not, ready (SPEC-009-R9).
+
+    It cites one readiness run. The agent chooses neither the call nor the run: both come from the
+    latest stored run (a clean run makes a go, anything else a no-go), so a model cannot ask for a
+    "go" the gate did not give."""
+
+    component: str
+    version: str
+    call: str  # "go" | "no-go"
+    check_run_id: int
+
+    def __post_init__(self) -> None:
+        if not COMPONENT.fullmatch(self.component):
+            raise ValueError("a component is 1 to 40 of a-z, 0-9 and -")
+        if not VERSION.fullmatch(self.version):
+            raise ValueError("a version is three numbers joined by dots")
+        if self.call not in ("go", "no-go"):
+            raise ValueError("a call is go or no-go")
+        if self.check_run_id < 1:
+            raise ValueError("a readiness run is a positive number")
+
+    @property
+    def kind(self) -> str:
+        return KIND_GO if self.call == "go" else KIND_NO_GO
+
+    @property
+    def idempotency_key(self) -> str:
+        # Per run, not per release: a go refused on a failing run must not block the go that a
+        # fixed release earns on its next run. The same run asked twice is still one proposal.
+        return f"{self.kind}:{self.component}@{self.version}:run{self.check_run_id}"
+
+    @property
+    def label(self) -> str:
+        return f"{self.component} {self.version}"
+
+
+DEFAULT_MAX_AGE_MINUTES = 60
+MAX_MAX_AGE_MINUTES = 1440
+
+
+def readiness_max_age_minutes(read: Callable[[str], str] = setting) -> int:
+    """How old a readiness run may be and still back a go, from READINESS_MAX_AGE_MINUTES
+    (default 60, 5 to 1440). A value outside the range is refused, never silently widened."""
+    try:
+        raw = read("READINESS_MAX_AGE_MINUTES")
+    except MissingSetting:
+        return DEFAULT_MAX_AGE_MINUTES
+    if not raw.strip():
+        return DEFAULT_MAX_AGE_MINUTES
+    try:
+        minutes = int(raw)
+    except ValueError:
+        raise ValueError("READINESS_MAX_AGE_MINUTES must be a whole number of minutes") from None
+    if not 5 <= minutes <= MAX_MAX_AGE_MINUTES:
+        raise ValueError(f"READINESS_MAX_AGE_MINUTES must be from 5 to {MAX_MAX_AGE_MINUTES}")
+    return minutes
 
 
 DEFAULT_EXPIRY_MINUTES = 240  # Kaval ADR-0048: a proposal not decided in 4 hours is stale

@@ -32,3 +32,8 @@
 - {q: "File a release proposal for payments-gw 3.3.0.", lookup: propose_release, component: payments-gw, version: 3.3.0}
 - {q: "Please raise the Jira version and ServiceNow change for ledger-svc 4.3 so someone can approve them.", lookup: propose_release, component: ledger-svc, version: 4.3.0}
 - {q: "Propose the release of payments-gw 3.4.0.", lookup: propose_release, component: payments-gw, version: 3.4.0}
+# Added by SPEC-009-R13: three readiness questions. All are the read-only lookup; the chat never
+# runs the gate, so "is it stale?" is also a readiness read.
+- {q: "Is payments-gw 3.2.1 ready to release?", lookup: readiness, component: payments-gw, version: 3.2.1}
+- {q: "Which readiness checks are failing for checkout-svc 3.0?", lookup: readiness, component: checkout-svc, version: 3.0.0}
+- {q: "Is the readiness run for ledger-svc 4.3 stale?", lookup: readiness, component: ledger-svc, version: 4.3.0}

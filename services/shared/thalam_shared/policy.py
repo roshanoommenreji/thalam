@@ -16,6 +16,7 @@ import json
 import shutil
 import subprocess
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -35,7 +36,7 @@ class Verdict(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
     klass: Literal["ask", "never"] = Field(alias="class")
     reason: Literal["", "unknown", "freeze", "state_final", "no_post_release_check",
-                    "unavailable"]
+                    "check_blocking", "check_stale", "unavailable"]
 
     @property
     def allowed_to_ask(self) -> bool:
@@ -66,11 +67,24 @@ def _run_opa(document: str) -> str:
     return done.stdout
 
 
+@dataclass(frozen=True)
+class CheckInput:
+    """What a `go.record` step cites (SPEC-009-R9): what is being recorded, what the readiness
+    run said, and whether the run was young enough when the proposal was filed."""
+
+    call: str  # "go" | "no-go"
+    verdict: str  # the run's own verdict
+    fresh: bool
+
+
 def classify(step: str, state: str, in_freeze: bool, *, outcome: str | None = None,
-             post_release_check: bool | None = None, run: Run = _run_opa) -> Verdict:
+             post_release_check: bool | None = None, check: CheckInput | None = None,
+             run: Run = _run_opa) -> Verdict:
     """The class of one step for one release, as the graph shows it now."""
     document: dict[str, object] = {"step": step,
                                    "release": {"state": state, "in_freeze": in_freeze}}
+    if check is not None:
+        document["check"] = {"call": check.call, "verdict": check.verdict, "fresh": check.fresh}
     if outcome is not None:
         document["outcome"] = outcome
     if post_release_check is not None:

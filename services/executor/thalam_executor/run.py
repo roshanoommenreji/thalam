@@ -16,8 +16,9 @@ from contextlib import AbstractContextManager
 from sqlalchemy import Connection
 from thalam_shared import policy
 from thalam_shared.graph import Graph, UnknownName, in_freeze, release
+from thalam_shared.policy import CheckInput
 from thalam_shared.policy import Verdict as PolicyVerdict
-from thalam_shared.proposals import STEPS, ReleaseRecords
+from thalam_shared.proposals import KIND_GO, KIND_NO_GO, STEP_GO, STEPS, ReleaseRecords
 
 from thalam_executor import gate, store
 from thalam_executor.steps import StepFailed, Writer
@@ -30,7 +31,8 @@ MODES = (DRY_RUN, LIVE)
 
 
 def run_once(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Writer] | None,
-             mode: str, minutes: int, classify: Classify = policy.classify) -> list[str]:
+             mode: str, minutes: int, classify: Classify = policy.classify,
+             max_age: int = 60) -> list[str]:
     """Process every proposal that needs it. Returns plain report lines."""
     if mode not in MODES:
         raise ValueError(f"EXECUTOR_MODE must be {DRY_RUN} or {LIVE}")
@@ -38,7 +40,7 @@ def run_once(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Writer] 
         raise ValueError("live mode needs the writers")
     report: list[str] = []
     with begin() as connection:
-        found = store.candidates(connection, minutes)
+        found = store.candidates(connection, minutes, max_age)
     for candidate in found:
         verdict = gate.judge(candidate)
         label = f"proposal {candidate.number} ({candidate.component} {candidate.version})"
@@ -62,6 +64,8 @@ def _act(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Writer] | No
             state, frozen = found.state, in_freeze(graph, found)
         except UnknownName:
             state, frozen = "unknown", False  # the policy turns this into never/unknown
+    if c.kind in (KIND_GO, KIND_NO_GO):
+        return _record_go(begin, mode, c, state, frozen, classify)
     taken: list[str] = []
     finished = [s for s in STEPS if c.done(s)]  # real work only: a would_do is not work
     for step in STEPS:
@@ -95,3 +99,32 @@ def _act(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Writer] | No
             store.record_outcome(connection, c.number, "done")
         taken.append("done")
     return "; ".join(taken) or "nothing to do"
+
+
+def _record_go(begin: Begin, mode: str, c: store.Candidate, state: str, frozen: bool,
+               classify: Classify) -> str:
+    """A go or no-go has one step, and it writes nothing outside Postgres: the approved decision
+    is the record (SPEC-009-R12). The policy is asked again first, against the graph as it is now
+    and the readiness run the proposal cites, so a freeze that began after the approval refuses a
+    go but never a no-go. No writer is looked up, so there is nothing here that could call out."""
+    call = "go" if c.kind == KIND_GO else "no-go"
+    said = classify(STEP_GO, state, frozen, check=CheckInput(call, c.check_verdict, c.fresh))
+    if said.klass != "ask":
+        with begin() as connection:
+            store.record_outcome(connection, c.number, "refused")
+        return f"refused by policy before {STEP_GO}: {said.reason}"
+    if mode == DRY_RUN:
+        if c.has(STEP_GO, "would_do"):
+            return "nothing to do"
+        with begin() as connection:
+            store.record_execution(connection, c.number, STEP_GO, "would_do", "dry-run")
+        return f"would do {STEP_GO}"
+    taken: list[str] = []
+    if not c.done(STEP_GO):
+        with begin() as connection:
+            store.record_execution(connection, c.number, STEP_GO, "done", "go recorded")
+        taken.append(f"{STEP_GO} done")
+    with begin() as connection:
+        store.record_outcome(connection, c.number, "done")
+    taken.append("done")
+    return "; ".join(taken)

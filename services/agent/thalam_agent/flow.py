@@ -13,6 +13,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
 from thalam_shared.graph import Graph
 from thalam_shared.outcomes import OUTCOME_WORDS, notice
+from thalam_shared.proposals import KIND, KIND_GO
 
 from thalam_agent import tracing
 from thalam_agent.jira import JiraSource
@@ -23,6 +24,7 @@ from thalam_agent.model import Model
 from thalam_agent.phrase import phrase
 from thalam_agent.pick import Turn, pick
 from thalam_agent.proposals import ProposalSink
+from thalam_agent.readiness import ReadinessSource
 from thalam_agent.servicenow import ChangeSource
 
 HISTORY = 5
@@ -51,6 +53,7 @@ class Deps:
     snow: ChangeSource | None = None  # None: ServiceNow is not configured (SPEC-006)
     kb: KnowledgeSource | None = None  # None: Foundry IQ is not configured (SPEC-006)
     proposals: ProposalSink | None = None  # None: proposing is not configured (SPEC-007)
+    readiness: ReadinessSource | None = None  # None: the readiness lookups are off (SPEC-009)
 
 
 def facts_from(data: dict[str, Any]) -> Facts:
@@ -72,7 +75,8 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
         with tracing.span("run") as current:
             facts = run(Pick.model_validate(state["pick"]), deps.read_graph(), state["question"],
                         deps.today, deps.release_keys, deps.jira, deps.snow, deps.kb,
-                        deps.proposals, (state.get("user", ""), state.get("thread", "")))
+                        deps.proposals, (state.get("user", ""), state.get("thread", "")),
+                        readiness=deps.readiness)
             current.set_attribute("thalam.lookup", wanted["lookup"])
             current.set_attribute("thalam.lines", len(facts.lines))
         # The history is kept here, not after wording: a model that goes down while wording
@@ -101,7 +105,8 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
         if not isinstance(result, str) or result not in OUTCOME_WORDS:
             raise ValueError("unknown outcome")
         wanted = state["pick"]
-        return {"notice": notice(result, wanted["component"], wanted["version"], number)}
+        kind = KIND_GO if wanted["lookup"] == "propose_go_no_go" else KIND
+        return {"notice": notice(result, wanted["component"], wanted["version"], number, kind)}
 
     def after_word(state: ChatState) -> str:
         return "wait" if int(state["facts"].get("proposal", 0)) > 0 else END
