@@ -8,13 +8,13 @@ from collections.abc import Callable
 import pytest
 from noter_cases import Jira, item, pr, release
 from sqlalchemy.orm import Session
-from thalam_noter import facts as facts_module
 from thalam_noter.facts import UnknownRelease, build_facts
+from thalam_noter.model import FactSet
 
 Switch = Callable[[str | None], Session]
 
 
-def _built(db: Session, jira: Jira | None = None) -> facts_module.FactSet:
+def _built(db: Session, jira: Jira | None = None) -> FactSet:
     return build_facts(db.connection(), jira, "payments-gw", "3.2.1")
 
 

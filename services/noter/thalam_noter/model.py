@@ -1,8 +1,9 @@
 """What a note is made of (SPEC-010-R1).
 
 A fact is one Jira issue in a release or one merged pull request. Its id is the only thing a
-note line may cite: `jira:FIN-411` or `pr:payments-gw#212`. Titles are written by people, so they are
-flattened and capped here and only ever reach the model inside a data block (CLAUDE.md rule 4).
+note line may cite: `jira:FIN-411` or `pr:payments-gw#212`. Titles are written by people, so
+they are flattened and capped here and only ever reach the model inside a data block
+(CLAUDE.md rule 4).
 """
 
 from __future__ import annotations
