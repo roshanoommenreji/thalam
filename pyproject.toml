@@ -20,6 +20,7 @@ dependencies = [
     "uvicorn>=0.56",
     "httpx>=0.29",
     "pyjwt[crypto]>=2.15",
+    "slack-sdk>=3.52.0",
 ]
 
 [project.optional-dependencies]
