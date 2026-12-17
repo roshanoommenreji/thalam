@@ -1,6 +1,6 @@
 # SPEC-008 — Phase 3, slice 2: Slack approval, reminders and a chat that resumes
 
-- **Status:** Approved
+- **Status:** Built (live proof partly done: see Lab 07)
 - **Roadmap phase / Jira:** Phase 3 · THL-4 (the Phase 3 epic)
 - **Approved by / date:** Roshan, 2026-12-17, as written, including the defaults in questions 6 to 13 and
   the contracts change ACR-009
@@ -201,5 +201,9 @@ What the build taught us, so the spec matches the code (CLAUDE.md, "keep the act
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Live (2026-12-17, Lab 07): approve, execute and card edit; deny; restart without repeats; short timings.
+Tests: 1,828 passed; evals: screen 3, chat 20 (28 min, close to the 30-minute CI limit).
+Caught by building, not by the spec: a new question cancels a paused thread; the web filer could approve
+their own proposal under another identity. Hours, pages reviewed and tokens: not recorded this session.
+Not yet seen live: a click from someone off the allow-list, four-eyes refusing the filer, the web chat
+resuming. Each is covered by tests.
