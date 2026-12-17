@@ -126,7 +126,10 @@ jobs:
   evals:
     name: evals
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 30 -> 50 (SPEC-009-R13): three golden questions, one injection case and two more lookups in the
+    # pick menu took the laptop run from 25-28 min to 44 min (24 cases passed). A run that is killed
+    # at the limit proves nothing, so the limit moves, not the bars.
+    timeout-minutes: 50
     services:
       ollama:
         image: ollama/ollama:0.23.3@sha256:9b519ed11930ba9a3c6123f8546b8f553e247ea6ce58739a4878f913996e7a67 # the version the laptop runs (SPEC-003-R14)

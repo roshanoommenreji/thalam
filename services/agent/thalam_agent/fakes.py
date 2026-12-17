@@ -90,3 +90,15 @@ def ask_open(app: CompiledStateGraph[Any, Any, Any, Any], question: str,
     """`chat.ask` with the open screen, for tests that are not about the screen."""
     kwargs.setdefault("screen", open_screen())
     return chat.ask(app, question, **kwargs)
+
+
+class StaticReadiness:
+    """A readiness source with one stored run for every release, for evals and tests."""
+
+    max_age_minutes = 60
+
+    def __init__(self, latest: Any) -> None:
+        self._latest = latest
+
+    def latest(self, component: str, version: str) -> Any:
+        return self._latest
