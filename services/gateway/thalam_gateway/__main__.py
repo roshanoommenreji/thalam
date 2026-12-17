@@ -15,16 +15,19 @@ from thalam_agent.__main__ import build_models
 from thalam_agent.flow import Deps, build
 from thalam_agent.jira import LiveJira
 from thalam_agent.model import ModelUnavailable, OllamaModel
+from thalam_agent.proposals import PostgresProposals
 from thalam_agent.screen import ClosedScreen
 from thalam_agent.screen.load import load_screen
 from thalam_agent.sources import knowledge_from, servicenow_from
 from thalam_shared.env import MissingSetting, setting
+from thalam_shared.proposals import expiry_minutes
 
+from thalam_gateway import resumer
 from thalam_gateway.app import create_app
 from thalam_gateway.oidc import Oidc
 from thalam_gateway.sessions import Sessions
 from thalam_gateway.settings import from_env
-from thalam_gateway.turn import make_run_turn
+from thalam_gateway.turn import make_read_notice, make_run_turn
 
 WEB_DIR = Path(__file__).resolve().parents[3] / "web" / "dist"
 PORT = 8000
@@ -50,12 +53,19 @@ def main() -> int:
         with store.checkpointer() as saver, httpx.Client(timeout=10) as http:
             deps = Deps(phrase_model, store.read_graph, store.release_keys, jira, date.today(),
                         pick_model=pick_model, snow=servicenow_from(setting),
-                        kb=knowledge_from(setting))
-            run = make_run_turn(build(deps, saver), screen, store.write_audit, local.name, Lock())
-            app = create_app(settings, Oidc(settings, http, sessions), sessions, run, WEB_DIR)
+                        kb=knowledge_from(setting),
+                        proposals=PostgresProposals(expiry_minutes()))
+            graph, lock = build(deps, saver), Lock()  # one lock: the checkpointer is one connection
+            run = make_run_turn(graph, screen, store.write_audit, local.name, lock)
+            app = create_app(settings, Oidc(settings, http, sessions), sessions, run, WEB_DIR,
+                             read_notice=make_read_notice(graph, lock))
             if not WEB_DIR.is_dir():
                 print("no web/dist yet: run `make web-build` for the page", file=sys.stderr)
-            uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+            wake = resumer.start(graph, lock)
+            try:
+                uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+            finally:
+                wake.stop()
         return 0
     except MissingSetting as exc:
         print(f"set {exc.args[0]} in .env (see .env.example)", file=sys.stderr)

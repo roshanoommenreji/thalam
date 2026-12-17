@@ -63,7 +63,10 @@ const parts = (say: Say) =>
     .filter((text) => text)
     .map((text) => ({ type: "text" as const, text }));
 
-export function thalamAdapter(csrf: () => string): ChatModelAdapter {
+export function thalamAdapter(
+  csrf: () => string,
+  onWaiting: (proposal: number) => void = () => {},
+): ChatModelAdapter {
   return {
     async *run({ messages, abortSignal }) {
       const last = [...messages].reverse().find((m) => m.role === "user");
@@ -97,7 +100,10 @@ export function thalamAdapter(csrf: () => string): ChatModelAdapter {
         else if (kind === "facts") say.facts = formatFacts(data);
         else if (kind === "summary") say.tail = `Model summary: ${String(data.text ?? "")}`;
         else if (kind === "note" || kind === "error") say.tail = String(data.text ?? "");
-        else if (kind !== "done") continue;
+        else if (kind === "waiting") {
+          onWaiting(Number(data.proposal ?? 0)); // the chat is paused on this proposal
+          continue;
+        } else if (kind !== "done") continue;
         // Every yield replaces the whole message so far (assistant-ui's contract).
         yield { content: parts(say) };
       }

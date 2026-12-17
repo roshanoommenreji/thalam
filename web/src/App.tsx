@@ -7,6 +7,7 @@ import {
 } from "@assistant-ui/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Answer } from "./Answer";
+import { Waiting } from "./Waiting";
 import { thalamAdapter } from "./adapter";
 
 type Me = { user: string; name: string; csrf: string };
@@ -27,7 +28,10 @@ function Message() {
 
 function Chat({ me }: { me: Me }) {
   const csrf = useRef(me.csrf);
-  const runtime = useLocalRuntime(useMemo(() => thalamAdapter(() => csrf.current), []));
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const runtime = useLocalRuntime(
+    useMemo(() => thalamAdapter(() => csrf.current, setWaiting), []),
+  );
   const signOut = async () => {
     await fetch("/logout", {
       method: "POST",
@@ -53,6 +57,7 @@ function Chat({ me }: { me: Me }) {
           </ThreadPrimitive.Empty>
           <ThreadPrimitive.Messages>{() => <Message />}</ThreadPrimitive.Messages>
         </ThreadPrimitive.Viewport>
+        {waiting ? <Waiting proposal={waiting} /> : null}
         <ComposerPrimitive.Root className="composer">
           <ComposerPrimitive.Input placeholder="Ask a release question" rows={1} autoFocus />
           <ComposerPrimitive.Send>Send</ComposerPrimitive.Send>

@@ -15,3 +15,5 @@ header span { margin-left: auto; opacity: 0.7; }
 .composer textarea { flex: 1; resize: none; padding: 0.5rem; font: inherit; }
 .loading { padding: 2rem; }
 .waiting { opacity: 0.6; font-style: italic; }
+
+.banner { margin: 0.5rem 1rem; padding: 0.5rem 0.75rem; border-left: 3px solid #888; background: rgba(128, 128, 128, 0.12); }
