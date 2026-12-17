@@ -14,14 +14,16 @@ from datetime import date
 from thalam_shared import ask as graph_cli
 from thalam_shared import policy
 from thalam_shared.graph import Graph, UnknownName, in_freeze, release
-from thalam_shared.policy import Verdict
-from thalam_shared.proposals import STEPS, ReleaseRecords
+from thalam_shared.policy import CheckInput, Verdict
+from thalam_shared.proposals import STEP_GO, STEPS, GoNoGo, ReleaseRecords
 
+from thalam_agent import readiness as readiness_store
 from thalam_agent.dates import find_range
 from thalam_agent.jira import JiraSource, JiraUnavailable
 from thalam_agent.knowledge import KnowledgeSource, KnowledgeUnavailable
 from thalam_agent.menu import MENU, NEEDS_RELEASE, Lookup, Pick
 from thalam_agent.proposals import Filed, ProposalSink
+from thalam_agent.readiness import ReadinessSource, ReadinessUnavailable
 from thalam_agent.servicenow import ChangeSource, ChangeUnavailable
 from thalam_agent.untrusted import flatten, printable
 
@@ -166,6 +168,8 @@ def _change(g: Graph, pick: Pick, snow: ChangeSource | None) -> Facts:
 _WHY_REFUSED = {
     "freeze": "the release is inside a freeze or blackout window",
     "state_final": "the release is already released, rolled back or cancelled",
+    "check_blocking": "the readiness run found a blocking failure, so a go cannot be approved",
+    "check_stale": "the readiness run is too old to back a go: run `make check` again",
     "unavailable": "the policy could not be read, so nothing can be approved",
 }
 Classify = Callable[..., Verdict]
@@ -216,6 +220,79 @@ def _filed(title: str, record: ReleaseRecords, verdict: Verdict, filed: Filed) -
                  proposal=filed.number)
 
 
+_NO_GO = re.compile(r"(?i)\bno[ -]?go\b")
+
+
+def _readiness(g: Graph, pick: Pick, source: ReadinessSource | None) -> Facts:
+    """The latest stored readiness run, read and never run (SPEC-009-R11)."""
+    title = f"Readiness of {pick.component} {pick.version}"
+    try:
+        found = release(g, pick.component, pick.version)
+    except (UnknownName, ValueError) as exc:
+        return _refused(title, str(exc))
+    if source is None:
+        return _refused(title, "readiness is not configured here")
+    try:
+        latest = source.latest(found.component, found.version)
+    except ReadinessUnavailable:
+        return Facts(title, ("the stored readiness runs could not be read",),
+                     outcome="unavailable")
+    if latest is None:
+        return Facts(title, ("no readiness run exists for this release yet",
+                             "a person runs `make check` to make one; the chat never runs it"))
+    return Facts(title, readiness_store.lines(found.label, latest, source.max_age_minutes))
+
+
+def _propose_go(g: Graph, pick: Pick, question: str, sink: ProposalSink | None,
+                source: ReadinessSource | None, actor: tuple[str, str],
+                classify: Classify) -> Facts:
+    """File a go or no-go for one release, resting on its latest stored run. The call is what the
+    person wrote ("no-go", else go); the run and its age come from the database, never from the
+    model or the text. Policy refuses a go on a failing, unknown or stale run (R9)."""
+    title = f"Go / no-go proposal for {pick.component} {pick.version}"
+    try:
+        found = release(g, pick.component, pick.version)
+    except (UnknownName, ValueError) as exc:
+        return _refused(title, str(exc))
+    if sink is None or source is None:
+        return _refused(title, "go / no-go proposals are not configured here")
+    try:
+        latest = source.latest(found.component, found.version)
+    except ReadinessUnavailable:
+        return Facts(title, ("the stored readiness runs could not be read",
+                             "nothing has been filed"), outcome="unavailable")
+    if latest is None:
+        return Facts(title, ("no readiness run exists for this release yet",
+                             "a person runs `make check` first", "nothing has been filed"),
+                     outcome="refused")
+    call = "no-go" if _NO_GO.search(question) else "go"
+    record = GoNoGo(found.component, found.version, call, latest.run_id)
+    verdict = classify(STEP_GO, found.state, in_freeze(g, found),
+                       check=CheckInput(call, latest.verdict, latest.fresh))
+    filed = sink.file(record, verdict, *actor)
+    return _filed_go(title, record, verdict, filed)
+
+
+def _filed_go(title: str, record: GoNoGo, verdict: Verdict, filed: Filed) -> Facts:
+    if verdict.klass == "never" or (filed.existing and filed.refused):
+        why = _WHY_REFUSED.get(verdict.reason, "the policy does not allow it")
+        head = ("was already refused" if filed.existing else "was refused by policy: " + why)
+        return Facts(title, (f"proposal {filed.number} {head}", "it cannot be approved",
+                             "nothing has been recorded"), outcome="refused")
+    if filed.existing:
+        return Facts(title, (f"proposal {filed.number} is already on file for {record.label} "
+                             f"on readiness run {record.check_run_id}",
+                             f"it waits for a person's approval: make decide ID={filed.number} "
+                             "VERDICT=approve", "nothing has been recorded yet"))
+    return Facts(title, (f"proposal {filed.number} filed: a {record.call} for {record.label}, "
+                         f"resting on readiness run {record.check_run_id}",
+                         "it waits for a person's approval: make decide "
+                         f"ID={filed.number} VERDICT=approve",
+                         "approving it only records the decision: nothing is released or "
+                         "changed. This chat is paused until a person decides"),
+                 proposal=filed.number)
+
+
 QUOTE = 300
 
 
@@ -238,7 +315,8 @@ def _policy(question: str, kb: KnowledgeSource | None) -> Facts:
 def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         jira: JiraSource, snow: ChangeSource | None = None,
         kb: KnowledgeSource | None = None, proposals: ProposalSink | None = None,
-        actor: tuple[str, str] = ("", ""), classify: Classify = policy.classify) -> Facts:
+        actor: tuple[str, str] = ("", ""), classify: Classify = policy.classify,
+        readiness: ReadinessSource | None = None) -> Facts:
     name = pick.component
     if pick.lookup is Lookup.NONE:
         return _refused("I can answer these", *(
@@ -262,6 +340,10 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _change(g, pick, snow)
     if pick.lookup is Lookup.PROPOSE_RELEASE:
         return _propose(g, pick, proposals, actor, classify)
+    if pick.lookup is Lookup.READINESS:
+        return _readiness(g, pick, readiness)
+    if pick.lookup is Lookup.PROPOSE_GO_NO_GO:
+        return _propose_go(g, pick, question, proposals, readiness, actor, classify)
     if pick.lookup is Lookup.SHIPS_BEFORE:
         return _from_graph(g, f"What ships before {name} {pick.version}",
                            ["before", name, pick.version])

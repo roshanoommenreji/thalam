@@ -1,10 +1,11 @@
 """The fixed words for each outcome, shared by chat, resumer and card (SPEC-008-R9, R13)."""
-# covers: SPEC-008-R9, SPEC-008-R13
+# covers: SPEC-008-R9, SPEC-008-R13, SPEC-009-R12
 
 from __future__ import annotations
 
 import pytest
-from thalam_shared.outcomes import OUTCOME_WORDS, notice
+from thalam_shared.outcomes import GO_WORDS, OUTCOME_WORDS, notice, words_for
+from thalam_shared.proposals import KIND, KIND_GO, KIND_NO_GO
 
 # What `outcome.result` may hold (migration 0005); each needs words, or a resume would fail.
 RESULTS = {"done", "partial", "failed", "denied", "expired", "refused"}
@@ -35,3 +36,18 @@ def test_every_notice_is_one_plain_line(result: str) -> None:
 def test_nothing_unvalidated_reaches_a_notice(args: tuple[str, str, str, int]) -> None:
     with pytest.raises(ValueError):
         notice(*args)
+
+
+def test_a_go_or_no_go_has_its_own_words_for_every_outcome() -> None:
+    assert set(GO_WORDS) == RESULTS
+    assert words_for(KIND) is OUTCOME_WORDS
+    assert words_for(KIND_GO) is GO_WORDS and words_for(KIND_NO_GO) is GO_WORDS
+    assert words_for("anything-else") is OUTCOME_WORDS  # unknown kinds get the old words
+
+
+def test_a_go_notice_says_it_only_recorded_a_decision() -> None:
+    text = notice("done", "payments-gw", "3.3.0", 12, KIND_GO)
+    assert "recorded" in text and "nothing was released" in text
+    assert "Jira version" not in text and "ServiceNow" not in text
+    assert "nothing was recorded" in notice("denied", "payments-gw", "3.3.0", 12, KIND_NO_GO)
+    assert "Jira version" in notice("done", "payments-gw", "3.3.0", 12)  # unchanged by default

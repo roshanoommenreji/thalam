@@ -20,6 +20,8 @@ class Lookup(StrEnum):
     CHANGE = "change"
     POLICY = "policy"
     PROPOSE_RELEASE = "propose_release"
+    READINESS = "readiness"
+    PROPOSE_GO_NO_GO = "propose_go_no_go"
     NONE = "none"
 
 
@@ -35,10 +37,16 @@ MENU = {
     Lookup.POLICY: "what the written release policies, runbooks and CAB rules say",
     Lookup.PROPOSE_RELEASE: ("file a proposal to create one release's Jira version and ServiceNow "
                              "change, for a person to approve; it creates nothing itself"),
+    Lookup.READINESS: ("the stored readiness report of one release: which checks pass or fail and "
+                       "how old the run is; it runs nothing"),
+    Lookup.PROPOSE_GO_NO_GO: ("file a go or no-go proposal for one release from its latest "
+                              "readiness run, for a person to approve; it releases nothing"),
     Lookup.NONE: "anything else",
 }
 NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE,
-                           Lookup.PROPOSE_RELEASE})
+                           Lookup.PROPOSE_RELEASE, Lookup.READINESS, Lookup.PROPOSE_GO_NO_GO})
+# These act on one release, so the person must have written which one in this very question.
+PROPOSALS = frozenset({Lookup.PROPOSE_RELEASE, Lookup.PROPOSE_GO_NO_GO})
 TAKES_COMPONENT = NEEDS_RELEASE | {Lookup.UPSTREAM, Lookup.DOWNSTREAM, Lookup.RELEASES}
 
 

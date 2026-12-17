@@ -1,4 +1,4 @@
-# covers: SPEC-006-R2, SPEC-006-R6, SPEC-007-R11, SPEC-008-R8, SPEC-008-R11
+# covers: SPEC-006-R2, SPEC-006-R6, SPEC-007-R11, SPEC-008-R8, SPEC-008-R11, SPEC-009-R11
 """The agent's code never mentions the seed user, the search admin key or a write call."""
 from __future__ import annotations
 
@@ -11,7 +11,10 @@ FORBIDDEN = ("SERVICENOW_SEED", "SERVICENOW_WRITE", "SEARCH_ADMIN_KEY",
              "thalam_approver", "THALAM_APPROVER", "thalam_executor",
              # SPEC-008-R8, R11: the Slack tokens belong to the approver alone, and the gateway
              # (which now files proposals) is scanned for them and for the executor's keys too
-             "SLACK_", "SERVICENOW_WRITE_USER", "SERVICENOW_WRITE_PASSWORD", "JIRA_WRITE_TOKEN")
+             "SLACK_", "SERVICENOW_WRITE_USER", "SERVICENOW_WRITE_PASSWORD", "JIRA_WRITE_TOKEN",
+             # SPEC-009-R11: the gate's role, its package and its two tables' write side
+             "thalam_checker", "THALAM_CHECKER", "models.CheckRun", "models.CheckResult",
+             "INSERT INTO check_", "insert(models.Check", "models.ReleaseEvidence")
 
 
 def _sources() -> list[Path]:
@@ -57,3 +60,12 @@ def test_the_agent_inserts_only_into_the_proposal_table() -> None:
             for name in ("models.Decision", "models.Execution", "models.Outcome")
             if name in path.read_text(encoding="utf-8")]
     assert hits == []
+
+
+def test_the_agent_reads_the_two_check_tables_and_writes_neither() -> None:
+    """SPEC-009-R11: `readiness.py` selects from check_run and check_result and does no more."""
+    text = (ROOT / "services" / "agent" / "thalam_agent" / "readiness.py").read_text(
+        encoding="utf-8")
+    assert "FROM check_run" in text and "FROM check_result" in text
+    for word in ("INSERT", "UPDATE", "DELETE", "TRUNCATE"):
+        assert word not in text, word
