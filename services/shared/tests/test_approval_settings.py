@@ -99,3 +99,18 @@ def test_the_reasons_are_fixed_words() -> None:
     assert reason_for("deny", same_person_four_eyes_off=True) == (
         f"{REASON_DENIED}; {FOUR_EYES_OFF}")
     assert FOUR_EYES_OFF == "four-eyes off"
+
+
+# covers: SPEC-008-R3, SPEC-008-R4
+def test_one_person_may_have_several_identities() -> None:
+    parsed = Approvers.parse("U0AAA=alice+11111111-aaaa-bbbb-cccc-ddddeeeeffff,U0BBB=bob")
+    assert parsed.login_for("U0AAA") == "alice"  # the first one is who a decision is recorded as
+    assert parsed.other_identities("U0AAA") == {"11111111-aaaa-bbbb-cccc-ddddeeeeffff"}
+    assert parsed.other_identities("U0BBB") == frozenset()
+    assert parsed.other_identities("U0ZZZ") == frozenset()
+
+
+@pytest.mark.parametrize("raw", ["U0AAA=alice+", "U0AAA=+alice", "U0AAA=alice+bad name",
+                                 "U0AAA=alice++x", "U0AAA=alice+x:y"])
+def test_a_bad_extra_identity_spoils_the_whole_list(raw: str) -> None:
+    assert Approvers.parse(raw).empty and Approvers.parse(raw).problem

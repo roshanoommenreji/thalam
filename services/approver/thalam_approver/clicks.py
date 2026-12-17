@@ -47,7 +47,8 @@ class Clicker:
                 result = None
             else:
                 result = attempt(connection, number, verdict, _REASON[verdict], login,
-                                 self._minutes, four_eyes=self._four_eyes)
+                                 self._minutes, four_eyes=self._four_eyes,
+                                 same_as=self._approvers.other_identities(slack_id))
                 if result.status == "four_eyes":
                     store.record_refusal(connection, slack_id, number, verdict, "four-eyes")
         if result is None:

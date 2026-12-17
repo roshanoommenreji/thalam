@@ -148,3 +148,17 @@ def test_a_malformed_slack_user_id_is_not_written_to_the_audit_trail(desk: World
     number = carded(desk)
     click(desk, "U1<!channel>", number)
     assert audits(desk) == []
+
+
+def test_the_web_filer_cannot_approve_their_own_proposal_under_another_identity(
+        desk: World) -> None:
+    oid = "11111111-aaaa-bbbb-cccc-ddddeeeeffff"
+    number = carded(desk, filed_by=oid)  # the web chat files under the Entra object id
+    both = Approvers.parse(f"{ALICE}=alice+{oid},{BOB}=bob")
+    Clicker(desk.begin, desk.slack, both, 240, channel=CHANNEL).handle(
+        ALICE, "thalam_approve", str(number))
+    assert decisions(desk, number) == []
+    assert audits(desk) == [(ALICE, f"approve proposal {number}", "four-eyes")]
+    Clicker(desk.begin, desk.slack, both, 240, channel=CHANNEL).handle(
+        BOB, "thalam_approve", str(number))
+    assert decisions(desk, number) == [("approve", "bob")]

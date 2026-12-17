@@ -87,7 +87,7 @@ def test_filing_a_new_proposal_pauses_the_thread(monkeypatch: pytest.MonkeyPatch
 def test_a_resume_adds_the_fixed_notice_and_nothing_else(monkeypatch: pytest.MonkeyPatch) -> None:
     app, _, _ = make(monkeypatch)
     say(app)
-    before = app.get_state(config()).values
+    before = {k: v for k, v in app.get_state(config()).values.items() if k != "notice"}
     app.invoke(Command(resume="done"), config())
     state = app.get_state(config())
     assert state.next == ()
@@ -124,7 +124,7 @@ def test_a_resume_with_anything_else_raises_and_the_thread_stays_paused(
     with pytest.raises(ValueError):
         app.invoke(Command(resume=bad), config())
     state = app.get_state(config())
-    assert state.next == ("wait",) and "notice" not in state.values
+    assert state.next == ("wait",) and state.values.get("notice", "") == ""
 
 
 def test_an_existing_proposal_does_not_pause(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -147,3 +147,25 @@ def test_an_ordinary_question_does_not_pause(monkeypatch: pytest.MonkeyPatch) ->
         {"lookup": "none", "component": "", "version": ""}))
     say(app, "write me a poem")
     assert app.get_state(config()).next == ()
+
+
+def test_a_paused_thread_refuses_a_new_question_and_stays_paused(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    app, sink, model = make(monkeypatch)
+    say(app)
+    calls = len(model.calls)
+    reply, events = say(app, "what is going out on Thursday?")
+    assert len(model.calls) == calls  # no pick, no lookup, no tool
+    assert reply.facts.outcome == "refused" and "waiting for proposal 1" in reply.facts.title
+    assert app.get_state(config()).next == ("wait",)
+    app.invoke(Command(resume="done"), config())  # the outcome still reaches the chat afterwards
+    assert app.get_state(config()).values["notice"] == notice("done", "payments-gw", "3.3.0", 1)
+    assert len(sink.filed) == 1
+
+
+def test_a_question_after_the_resume_starts_clean(monkeypatch: pytest.MonkeyPatch) -> None:
+    app, _, _ = make(monkeypatch, pick=json.dumps(
+        {"lookup": "none", "component": "", "version": ""}))
+    app.update_state(config(), {"notice": "Proposal 1 for payments-gw 3.3.0: old."})
+    say(app, "write me a poem")
+    assert app.get_state(config()).values.get("notice", "") == ""

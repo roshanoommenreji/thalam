@@ -87,13 +87,16 @@ class Attempt:
 
 
 def attempt(connection: Connection, number: int, verdict: str, reason: str, user: str,
-            minutes: int, *, four_eyes: bool = True) -> Attempt:
+            minutes: int, *, four_eyes: bool = True,
+            same_as: frozenset[str] = frozenset()) -> Attempt:
     """Decide a proposal if it may be decided, and say what happened. A proposal that is refused,
     expired or already decided is not decided again, and a second decision is refused by the
     database's unique key, not appended.
 
     `user` is the identity string `proposal.filed_by` uses for a person. With `four_eyes` on, the
-    person named there cannot decide it; with it off they can, and the stored reason says so."""
+    person named there cannot decide it; with it off they can, and the stored reason says so.
+    `same_as` holds the other identity strings of that same person, so the chat's account id and
+    the terminal's login count as one."""
     if verdict not in ("approve", "deny"):
         return Attempt("bad", "the verdict is approve or deny")
     row = connection.execute(text(f"{SELECT} WHERE p.id = :id"),
@@ -105,7 +108,7 @@ def attempt(connection: Connection, number: int, verdict: str, reason: str, user
     if found.state != "open":
         return Attempt("closed", f"proposal {number} is {found.state}, so it cannot be decided",
                        **seen)
-    same_person = user == found.filed_by
+    same_person = user == found.filed_by or found.filed_by in same_as
     if four_eyes and same_person:
         return Attempt("four_eyes", f"proposal {number} was filed by you: someone else must "
                        "decide it (four-eyes)", **seen)

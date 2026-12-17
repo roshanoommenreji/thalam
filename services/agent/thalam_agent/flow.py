@@ -64,7 +64,8 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
         with tracing.span("pick"):
             found = pick(deps.pick_model or deps.model, state["question"],
                          state.get("history", []), sorted(deps.read_graph().components))
-        return {"pick": found.model_dump(mode="json")}
+        # A new question starts clean: the last proposal's notice is not this turn's (SPEC-008-R9).
+        return {"pick": found.model_dump(mode="json"), "notice": ""}
 
     def run_step(state: ChatState) -> ChatState:
         wanted = state["pick"]
