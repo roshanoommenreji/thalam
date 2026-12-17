@@ -12,16 +12,18 @@ from dataclasses import dataclass
 from datetime import date
 
 from thalam_shared import ask as graph_cli
-from thalam_shared import policy
+from thalam_shared import digest, policy
 from thalam_shared.graph import Graph, UnknownName, in_freeze, release
 from thalam_shared.policy import CheckInput, Verdict
 from thalam_shared.proposals import STEP_GO, STEPS, GoNoGo, ReleaseRecords
 
+from thalam_agent import notes as notes_store
 from thalam_agent import readiness as readiness_store
 from thalam_agent.dates import find_range
 from thalam_agent.jira import JiraSource, JiraUnavailable
 from thalam_agent.knowledge import KnowledgeSource, KnowledgeUnavailable
 from thalam_agent.menu import MENU, NEEDS_RELEASE, Lookup, Pick
+from thalam_agent.notes import NotesSource, NotesUnavailable
 from thalam_agent.proposals import Filed, ProposalSink
 from thalam_agent.readiness import ReadinessSource, ReadinessUnavailable
 from thalam_agent.servicenow import ChangeSource, ChangeUnavailable
@@ -221,6 +223,44 @@ def _filed(title: str, record: ReleaseRecords, verdict: Verdict, filed: Filed) -
 
 
 _NO_GO = re.compile(r"(?i)\bno[ -]?go\b")
+_CUSTOMER = re.compile(r"(?i)\bcustomers?\b")
+_CAB = re.compile(r"(?i)\bcab\b")
+
+
+def _notes(g: Graph, pick: Pick, question: str, source: NotesSource | None) -> Facts:
+    """The latest stored notes draft, read and never made (SPEC-010-R14). Which audience is read
+    from the question: customer, CAB, else engineering."""
+    audience = "customer" if _CUSTOMER.search(question) else (
+        "cab" if _CAB.search(question) else "engineering")
+    title = f"Release notes of {pick.component} {pick.version} ({audience})"
+    try:
+        found = release(g, pick.component, pick.version)
+    except (UnknownName, ValueError) as exc:
+        return _refused(title, str(exc))
+    if source is None:
+        return _refused(title, "release notes are not configured here")
+    try:
+        latest = source.latest(found.component, found.version)
+    except NotesUnavailable:
+        return Facts(title, ("the stored notes drafts could not be read",), outcome="unavailable")
+    if latest is None:
+        return Facts(title, ("no notes draft exists for this release yet",
+                             "a person runs `make notes` to make one; the chat never makes one"))
+    head = notes_store.header(found.label, audience, latest, source.max_age_minutes)
+    quoted = tuple(f"{line.text} [{', '.join(line.cites)}]" for line in latest.lines[audience])
+    if not quoted:
+        return Facts(title, (*head, "this draft has no lines for this audience"))
+    return Facts(title, (*head, *quoted),
+                 tuple((", ".join(line.cites), line.text) for line in latest.lines[audience]),
+                 quoted=len(quoted))
+
+
+def _calendar(g: Graph, question: str, today: date) -> Facts:
+    """What is going out this week, or in the period the question names (SPEC-010-R14). The same
+    function `make calendar` prints, over the same graph, so the two cannot disagree."""
+    period = find_range(question, today)
+    start = period[0] if period else digest.monday(today)
+    return Facts("The release calendar", tuple(digest.week(g, start)))
 
 
 def _readiness(g: Graph, pick: Pick, source: ReadinessSource | None) -> Facts:
@@ -316,7 +356,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         jira: JiraSource, snow: ChangeSource | None = None,
         kb: KnowledgeSource | None = None, proposals: ProposalSink | None = None,
         actor: tuple[str, str] = ("", ""), classify: Classify = policy.classify,
-        readiness: ReadinessSource | None = None) -> Facts:
+        readiness: ReadinessSource | None = None,
+        notes: NotesSource | None = None) -> Facts:
     name = pick.component
     if pick.lookup is Lookup.NONE:
         return _refused("I can answer these", *(
@@ -329,6 +370,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _windows(g, today, find_range(question, today))
     if pick.lookup is Lookup.POLICY:
         return _policy(question, kb)
+    if pick.lookup is Lookup.CALENDAR:
+        return _calendar(g, question, today)
     if not name:
         return _refused("Which component?", ", ".join(sorted(g.components)))
     if pick.lookup in NEEDS_RELEASE and not pick.version:
@@ -342,6 +385,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _propose(g, pick, proposals, actor, classify)
     if pick.lookup is Lookup.READINESS:
         return _readiness(g, pick, readiness)
+    if pick.lookup is Lookup.NOTES:
+        return _notes(g, pick, question, notes)
     if pick.lookup is Lookup.PROPOSE_GO_NO_GO:
         return _propose_go(g, pick, question, proposals, readiness, actor, classify)
     if pick.lookup is Lookup.SHIPS_BEFORE:

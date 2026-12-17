@@ -92,6 +92,18 @@ def ask_open(app: CompiledStateGraph[Any, Any, Any, Any], question: str,
     return chat.ask(app, question, **kwargs)
 
 
+class StaticNotes:
+    """A notes source with one stored draft for every release, for evals and tests."""
+
+    max_age_minutes = 1440
+
+    def __init__(self, latest: Any) -> None:
+        self._latest = latest
+
+    def latest(self, component: str, version: str) -> Any:
+        return self._latest
+
+
 class StaticReadiness:
     """A readiness source with one stored run for every release, for evals and tests."""
 

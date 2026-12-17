@@ -15,6 +15,10 @@ from thalam_shared.graph import Graph, in_freeze
 DAYS = 7
 
 
+def monday(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
 def _touches(first: date, last: date, a: date, b: date) -> bool:
     return first <= b and last >= a
 

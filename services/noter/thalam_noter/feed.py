@@ -12,7 +12,7 @@ import argparse
 import sys
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import psycopg
@@ -35,8 +35,7 @@ def read_graph() -> Iterator[Graph]:
         yield load_graph(session)
 
 
-def monday(day: date) -> date:
-    return day - timedelta(days=day.weekday())
+monday = digest.monday
 
 
 def write(graph: Graph, path: Path, now: datetime, today: date) -> list[str]:

@@ -15,12 +15,14 @@ from thalam_agent.__main__ import build_models
 from thalam_agent.flow import Deps, build
 from thalam_agent.jira import LiveJira
 from thalam_agent.model import ModelUnavailable, OllamaModel
+from thalam_agent.notes import PostgresNotes
 from thalam_agent.proposals import PostgresProposals
 from thalam_agent.readiness import PostgresReadiness
 from thalam_agent.screen import ClosedScreen
 from thalam_agent.screen.load import load_screen
 from thalam_agent.sources import knowledge_from, servicenow_from
 from thalam_shared.env import MissingSetting, setting
+from thalam_shared.notes_age import notes_max_age_minutes
 from thalam_shared.proposals import expiry_minutes, readiness_max_age_minutes
 
 from thalam_gateway import resumer
@@ -56,7 +58,8 @@ def main() -> int:
                         pick_model=pick_model, snow=servicenow_from(setting),
                         kb=knowledge_from(setting),
                         proposals=PostgresProposals(expiry_minutes()),
-                        readiness=PostgresReadiness(readiness_max_age_minutes()))
+                        readiness=PostgresReadiness(readiness_max_age_minutes()),
+                        notes=PostgresNotes(notes_max_age_minutes()))
             graph, lock = build(deps, saver), Lock()  # one lock: the checkpointer is one connection
             run = make_run_turn(graph, screen, store.write_audit, local.name, lock)
             app = create_app(settings, Oidc(settings, http, sessions), sessions, run, WEB_DIR,
