@@ -157,11 +157,12 @@ sandboxes; a denied proposal changes nothing.
 
 ## Phase 6 — Post-release verification · `[ ]`
 
-- [ ] Watch golden signals vs the pre-release baseline for a set window
-- [ ] Healthy → propose "release Jira version, close change successful"; degraded → propose
-      rollback and "close change with issues"
+- [x] Watch golden signals vs the pre-release baseline for a set window (SPEC-011; live proof
+      2026-12-18, Lab 10)
+- [x] Healthy → propose "release Jira version, close change successful"; degraded → propose
+      rollback and "close change with issues" (SPEC-011; rollback is recorded, never carried out)
 - [ ] DORA's key metrics per team (deployment frequency, lead time, change failure rate, time to
-      restore)
+      restore) (SPEC-012, not written yet)
 
 ## Phase 7 — Kubernetes and Azure · `[ ]`
 
