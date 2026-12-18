@@ -192,6 +192,18 @@ foundry-down: ## Park it: delete every deployment on the Foundry account (SPEC-0
 foundry-status: ## Up or parked
 	uv run python scripts/ops/foundry_park.py status
 
+.PHONY: vault-push
+vault-push: ## Copy the VM's settings from .env to Key Vault; sends secrets to Azure (SPEC-012-R8)
+	uv run python scripts/ops/vault_push.py
+
+.PHONY: staging-up
+staging-up: ## CREATES the billed staging VM, only if every guardrail holds (SPEC-012-R3)
+	uv run python scripts/ops/staging.py up
+
+.PHONY: staging-down
+staging-down: ## Delete the staging VM and everything it brought; guardrails stay (SPEC-012-R3)
+	uv run python scripts/ops/staging.py down
+
 .PHONY: azure-sweep
 azure-sweep: ## Read-only exit gate: fails on anything billable left behind (SPEC-001-R17)
 	uv run python scripts/ops/azure_sweep.py $(ARGS)

@@ -21,3 +21,14 @@ variable "alert_email" {
     error_message = "alert_email must be an e-mail address."
   }
 }
+
+variable "key_vault_name" {
+  description = "The Key Vault's name, which is also its address (SPEC-012)."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[a-zA-Z][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]$", var.key_vault_name))
+    error_message = "key_vault_name must be 3 to 24 letters, digits and hyphens, starting with a letter."
+  }
+}

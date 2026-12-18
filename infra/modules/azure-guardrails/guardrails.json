@@ -35,13 +35,19 @@
     "timezone": "Asia/Kolkata",
     "webhook_valid_days": 365
   },
+  "hosting": {
+    "vm_name": "thalam-staging",
+    "vm_size": "Standard_D4ps_v6",
+    "os_disk_gb": 64,
+    "max_hours": 6,
+    "inr_per_hour": 14
+  },
   "policy": {
     "assignment": "thalam-guardrails",
     "allowed_locations": ["eastus2", "centralindia", "global"],
     "allowed_account_kinds": ["AIServices"],
     "allowed_search_skus": ["free"],
     "not_allowed_types": [
-      "Microsoft.Compute/virtualMachines",
       "Microsoft.Compute/virtualMachineScaleSets",
       "Microsoft.ContainerService/managedClusters",
       "Microsoft.Network/natGateways",
@@ -62,7 +68,16 @@
       "Microsoft.Automation/automationAccounts/runbooks",
       "Microsoft.Automation/automationAccounts/runtimeEnvironments",
       "Microsoft.Search/searchServices",
-      "microsoft.insights/actionGroups"
+      "microsoft.insights/actionGroups",
+      "Microsoft.KeyVault/vaults",
+      "Microsoft.Network/virtualNetworks",
+      "Microsoft.Network/networkSecurityGroups"
+    ],
+    "staging_types": [
+      "Microsoft.Compute/virtualMachines",
+      "Microsoft.Compute/disks",
+      "Microsoft.Network/publicIPAddresses",
+      "Microsoft.Network/networkInterfaces"
     ]
   }
 }

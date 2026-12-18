@@ -2,6 +2,7 @@
 
     make azure-sweep              # expects the deployment parked
     make azure-sweep ARGS=--expect-up
+    make azure-sweep ARGS=--expect-staging   # during a session with the VM up (SPEC-012-R6)
 
 It fails when:
   * a model deployment exists while it should be parked (or, with --expect-up, one that is not the
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections import Counter
 from typing import Any
 
 import azure_cli
@@ -36,7 +38,8 @@ def _approved(d: dict[str, Any], model: dict[str, Any]) -> bool:
             and isinstance(capacity, int) and capacity <= model["capacity_cap"])
 
 
-def _resources(runner: Runner, numbers: dict[str, Any]) -> tuple[list[Result], list[str]]:
+def _resources(runner: Runner, numbers: dict[str, Any],
+               expect_staging: bool) -> tuple[list[Result], list[str]]:
     """Results for the group's contents, plus the names of its Foundry accounts (not printed)."""
     group = numbers["resource_group"]
     try:
@@ -46,6 +49,10 @@ def _resources(runner: Runner, numbers: dict[str, Any]) -> tuple[list[Result], l
         return [Result("group: Thalam's resource group exists", False, str(err))], []
     allowed = {t.lower() for t in numbers["sweep"]["allowed_types"]}
     types = {str(r.get("type")) for r in found}
+    if expect_staging:  # one of each, never two
+        session = {t.lower() for t in numbers["sweep"]["staging_types"]}
+        counts = Counter(str(r.get("type")).lower() for r in found)
+        allowed |= {t for t in session if counts[t] <= 1}
     strange = sorted(t for t in types if t.lower() not in allowed)
     results = [Result(f"group: {len(found)} resources, every type on the list", not strange,
                       "not on the list: " + ", ".join(strange) if strange else "")]
@@ -90,8 +97,9 @@ def _deployments(runner: Runner, numbers: dict[str, Any], accounts: list[str],
                   f"{len(found)} found, {len(bad)} not approved" if bad or len(found) != 1 else "")
 
 
-def sweep(runner: Runner, numbers: dict[str, Any], expect_up: bool) -> list[Result]:
-    group_results, accounts = _resources(runner, numbers)
+def sweep(runner: Runner, numbers: dict[str, Any], expect_up: bool,
+          expect_staging: bool = False) -> list[Result]:
+    group_results, accounts = _resources(runner, numbers, expect_staging)
     return [
         *group_results,
         _outside(runner, numbers),
@@ -104,8 +112,10 @@ def main(argv: list[str] | None = None, runner: Runner = azure_cli.real_az) -> i
     parser = argparse.ArgumentParser(description="Read-only Azure sweep (SPEC-001-R17).")
     parser.add_argument("--expect-up", action="store_true",
                         help="one approved deployment is expected (during a working session)")
+    parser.add_argument("--expect-staging", action="store_true",
+                        help="the staging VM and its disk, IP and NIC are expected")
     args = parser.parse_args(argv)
-    results = sweep(runner, azure_cli.load_numbers(), args.expect_up)
+    results = sweep(runner, azure_cli.load_numbers(), args.expect_up, args.expect_staging)
     for result in results:
         print(result.line())
     failed = [r for r in results if not r.ok]

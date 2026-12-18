@@ -113,6 +113,24 @@ def test_three_days_at_the_cap_fit_between_the_plan_and_the_ceiling() -> None:
     assert PER_UNIT_DAY * CAP * R["lag_days"] <= N["ceiling"] - N["plan"]
 
 
+HOSTING = N["hosting"]
+
+
+# covers: SPEC-012-R1
+@pytest.mark.parametrize("doc", ["ADR-0025", "docs/cost"])
+def test_hosting_numbers_are_quoted(doc: str) -> None:
+    path = DOCS["docs/cost"] if doc == "docs/cost" else (
+        ROOT / "docs" / "adr" / "0025-phase-7-one-vm-and-its-brake.md")
+    text = re.sub(r"\s+", " ", path.read_text(encoding="utf-8").replace("**", ""))
+    for quote in (HOSTING["vm_size"], f"₹{HOSTING['inr_per_hour']}", f"{HOSTING['max_hours']} h"):
+        assert quote in text, (doc, quote)
+
+
+def test_a_vm_the_brake_deletes_within_a_day_stays_under_the_first_alarm() -> None:
+    assert 24 * HOSTING["inr_per_hour"] < TOTAL["amount"] * TOTAL["alerts"][0] / 100
+    assert HOSTING["max_hours"] < 24
+
+
 def test_terraform_and_the_scripts_read_the_one_file() -> None:
     main_tf = (MODULE / "main.tf").read_text(encoding="utf-8")
     assert 'jsondecode(file("${path.module}/guardrails.json"))' in main_tf
@@ -135,7 +153,9 @@ def test_the_policy_assignment_gets_its_parameters_from_the_file() -> None:
     policy_tf = (MODULE / "policy.tf").read_text(encoding="utf-8")
     for ref in ("local.n.model.name", "local.n.model.sku", "local.n.model.capacity_cap",
                 "local.n.policy.allowed_locations", "local.n.policy.not_allowed_types",
-                "local.n.policy.allowed_account_kinds", "local.n.policy.allowed_search_skus"):
+                "local.n.policy.allowed_account_kinds", "local.n.policy.allowed_search_skus",
+                "local.n.hosting.vm_name", "local.n.hosting.vm_size",
+                "local.n.hosting.os_disk_gb", "local.n.region"):
         assert ref in policy_tf, ref
 
 

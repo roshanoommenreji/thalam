@@ -82,6 +82,43 @@ def test_a_thalam_resource_outside_the_group_fails(capsys: pytest.CaptureFixture
     assert "outside" in _out(capsys)
 
 
+STAGING = ["Microsoft.Compute/virtualMachines", "Microsoft.Compute/disks",
+           "Microsoft.Network/publicIPAddresses", "Microsoft.Network/networkInterfaces"]
+STANDING = ["Microsoft.KeyVault/vaults", "Microsoft.Network/virtualNetworks",
+            "Microsoft.Network/networkSecurityGroups"]
+
+
+def _with(*types: str) -> FakeAz:
+    fake = FakeAz()
+    assert fake.resources is not None
+    fake.resources += [{"type": t, "resourceGroup": "rg-thalam"} for t in types]
+    return fake
+
+
+# covers: SPEC-012-R6
+@pytest.mark.parametrize("kind", STAGING)
+def test_a_staging_resource_left_behind_fails(kind: str,
+                                              capsys: pytest.CaptureFixture[str]) -> None:
+    assert _sweep(_with(kind)) == 1
+    assert kind in _out(capsys)
+
+
+# covers: SPEC-012-R6
+def test_during_a_session_one_of_each_staging_resource_is_expected() -> None:
+    assert _sweep(_with(*STAGING), "--expect-staging") == 0
+
+
+# covers: SPEC-012-R6
+@pytest.mark.parametrize("kind", STAGING)
+def test_a_second_staging_resource_fails_even_during_a_session(kind: str) -> None:
+    assert _sweep(_with(*STAGING, kind), "--expect-staging") == 1
+
+
+# covers: SPEC-012-R6
+def test_the_free_standing_resources_always_pass() -> None:
+    assert _sweep(_with(*STANDING)) == 0
+
+
 def test_a_missing_group_fails(capsys: pytest.CaptureFixture[str]) -> None:
     fake = FakeAz()
     fake.resources = None

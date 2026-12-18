@@ -1,0 +1,19 @@
+# Everything is left out unless named here, so a secret or a state file cannot slip into the image.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!services
+!migrations
+!policy
+!scripts/ops
+!evals/company
+!infra/modules/azure-guardrails/guardrails.json
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/tsconfig.json
+!web/vite.config.ts
+!web/src
+**/__pycache__
+**/tests

@@ -70,6 +70,8 @@ Phase 2):
    - AI Search on the **Free** tier only;
    - **not allowed:** virtual machines and scale sets, AKS, NAT gateways, application gateways, Front
      Door and CDN profiles, managed PostgreSQL and SQL. Phase 7 lifts these only by an ADR.
+     *Amended 2026-12-18 by [ADR-0025](0025-phase-7-one-vm-and-its-brake.md): one named VM of one
+     size is allowed; everything else on this line stays denied.*
 
    The cap of 3 is where a three-day runaway, about ₹738, still fits inside the ₹750 between the
    planning target and the ceiling.

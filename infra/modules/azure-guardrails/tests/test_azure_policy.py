@@ -30,6 +30,13 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "Microsoft.CognitiveServices/accounts/deployments/sku.name": ("sku", "name"),
     "Microsoft.CognitiveServices/accounts/deployments/sku.capacity": ("sku", "capacity"),
     "Microsoft.Search/searchServices/sku.name": ("sku", "name"),
+    "name": ("name",),
+    "location": ("location",),
+    "Microsoft.Compute/virtualMachines/sku.name": ("properties", "hardwareProfile", "vmSize"),
+    "Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB": (
+        "properties", "storageProfile", "osDisk", "diskSizeGB"),
+    "Microsoft.Compute/virtualMachines/storageProfile.dataDisks[*]": (
+        "properties", "storageProfile", "dataDisks"),
 }
 MISSING = object()
 TOKEN = re.compile(r"\s*(?:(?P<name>[A-Za-z]+)\(|'(?P<text>[^']*)'|(?P<num>-?\d+)|(?P<punct>[,)]))")
@@ -47,6 +54,12 @@ PARAMS: dict[str, dict[str, Any]] = {
     },
     "accounts": {"allowedKinds": NUMBERS["policy"]["allowed_account_kinds"]},
     "search": {"allowedSkus": NUMBERS["policy"]["allowed_search_skus"]},
+    "vm": {
+        "vmName": NUMBERS["hosting"]["vm_name"],
+        "allowedSizes": [NUMBERS["hosting"]["vm_size"]],
+        "allowedLocations": [NUMBERS["region"]],
+        "maxOsDiskGb": NUMBERS["hosting"]["os_disk_gb"],
+    },
 }
 
 
@@ -120,12 +133,16 @@ def _holds(cond: dict[str, Any], resource: dict[str, Any], params: dict[str, Any
         return any(_holds(c, resource, params) for c in cond["anyOf"])
     if "not" in cond:
         return not _holds(cond["not"], resource, params)
-    if "field" in cond:
+    actual: Any
+    if "count" in cond:  # how many members an array alias has; none when it is missing
+        found = _field(resource, cond["count"]["field"])
+        actual = 0 if found is MISSING else len(found)
+    elif "field" in cond:
         actual = _field(resource, cond["field"])
     else:
         actual = _value(cond["value"], resource, params)
         actual = MISSING if actual is None else actual
-    (op,) = (k for k in cond if k not in {"field", "value"})
+    (op,) = (k for k in cond if k not in {"field", "value", "count"})
     want = _value(cond[op], resource, params)
     if op == "exists":  # Azure Policy compares strings without regard to case
         return (actual is not MISSING) == (str(want).lower() == "true")
@@ -164,8 +181,46 @@ def deployment(model: str = "claude-haiku-5-5", sku: str = "GlobalStandard",
     return body
 
 
-def test_the_three_rule_files_exist() -> None:
-    assert sorted(RULES) == ["accounts", "deployments", "search"]
+def test_the_rule_files_exist() -> None:
+    assert sorted(RULES) == ["accounts", "deployments", "search", "vm"]
+
+
+HOSTING: dict[str, Any] = NUMBERS["hosting"]
+
+
+def vm(**change: Any) -> dict[str, Any]:
+    """The staging VM's request body, with one thing changed."""
+    want: dict[str, Any] = {
+        "name": HOSTING["vm_name"], "size": HOSTING["vm_size"], "location": NUMBERS["region"],
+        "disk": HOSTING["os_disk_gb"], "data": [], **change,
+    }
+    storage: dict[str, Any] = {"osDisk": {}, "dataDisks": want["data"]}
+    if want["disk"] is not None:
+        storage["osDisk"]["diskSizeGB"] = want["disk"]
+    return {
+        "type": "Microsoft.Compute/virtualMachines", "name": want["name"],
+        "location": want["location"],
+        "properties": {"hardwareProfile": {"vmSize": want["size"]}, "storageProfile": storage},
+    }
+
+
+# covers: SPEC-012-R1
+def test_the_one_staging_vm_is_allowed() -> None:
+    assert not denied("vm", vm())
+
+
+# covers: SPEC-012-R1
+@pytest.mark.parametrize("change", [
+    {"name": "another"}, {"size": "Standard_D8ps_v6"}, {"size": "Standard_B4ps_v2"},
+    {"location": "centralindia"}, {"disk": 128}, {"disk": "128"}, {"disk": None},
+    {"data": [{"lun": 0, "diskSizeGB": 4}]},
+], ids=str)
+def test_any_other_vm_is_refused(change: dict[str, Any]) -> None:
+    assert denied("vm", vm(**change))
+
+
+def test_the_vm_rule_ignores_other_resource_types() -> None:
+    assert not denied("vm", {"type": "Microsoft.Network/publicIPAddresses", "name": "x"})
 
 
 @pytest.mark.parametrize("capacity", [1, 2, 3])
@@ -236,7 +291,7 @@ def test_ai_search_is_free_tier_only() -> None:
     assert denied("search", {**search, "sku": {"name": "standard"}})
 
 
-@pytest.mark.parametrize("rule", ["accounts", "deployments", "search"])
+@pytest.mark.parametrize("rule", ["accounts", "deployments", "search", "vm"])
 def test_every_parameter_is_declared_used_and_holds_no_number(rule: str) -> None:
     body = RULES[rule]
     declared = set(body["parameters"])
@@ -246,7 +301,8 @@ def test_every_parameter_is_declared_used_and_holds_no_number(rule: str) -> None
     assert body["mode"] == "All"
     # The numbers live in guardrails.json only (SPEC-001-R18): no digits inside the rule itself,
     # apart from coalesce's fallback of 0 for a missing capacity (refused by its own clause).
-    stripped = text.replace("Microsoft.CognitiveServices", "").replace("), 0)", "))")
+    stripped = (text.replace("Microsoft.CognitiveServices", "").replace("), 0)", "))")
+                .replace('"greater": 0', ""))  # "no data disk at all" is not one of the numbers
     assert not re.search(r"\d", stripped), text
 
 
@@ -255,6 +311,7 @@ def test_every_alias_the_rules_use_is_one_this_test_knows() -> None:
     for body in RULES.values():
         text = json.dumps(body["policyRule"])
         aliases = re.findall(r'"field": "([^"]+)"', text) + re.findall(r"field\('([^']+)'\)", text)
+        aliases = [a for a in aliases if a != "type"]
         assert aliases
         for alias in aliases:
             assert alias in ALIASES, alias

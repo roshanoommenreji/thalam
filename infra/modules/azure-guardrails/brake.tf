@@ -105,6 +105,36 @@ resource "azurerm_role_assignment" "brake" {
   principal_type     = "ServicePrincipal"
 }
 
+# The session's VM and what it leaves behind (ADR-0025, SPEC-012-R4). They are created and deleted
+# per session, so the role is on the group, not on a resource.
+resource "azurerm_role_definition" "session" {
+  name        = "Thalam session brake"
+  scope       = azurerm_resource_group.thalam.id
+  description = "Read and delete the session's VM, NIC, public IP and disk (ADR-0025)."
+
+  permissions {
+    actions = [
+      "Microsoft.Compute/virtualMachines/read",
+      "Microsoft.Compute/virtualMachines/delete",
+      "Microsoft.Network/networkInterfaces/read",
+      "Microsoft.Network/networkInterfaces/delete",
+      "Microsoft.Network/publicIPAddresses/read",
+      "Microsoft.Network/publicIPAddresses/delete",
+      "Microsoft.Compute/disks/read",
+      "Microsoft.Compute/disks/delete",
+    ]
+  }
+
+  assignable_scopes = [azurerm_resource_group.thalam.id]
+}
+
+resource "azurerm_role_assignment" "session" {
+  scope              = azurerm_resource_group.thalam.id
+  role_definition_id = azurerm_role_definition.session.role_definition_resource_id
+  principal_id       = azurerm_automation_account.brake.identity[0].principal_id
+  principal_type     = "ServicePrincipal"
+}
+
 resource "azurerm_monitor_action_group" "brake" {
   name                = local.n.brake.action_group
   resource_group_name = azurerm_resource_group.thalam.name

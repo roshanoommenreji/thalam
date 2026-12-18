@@ -27,7 +27,7 @@ chat: "how did payments-gw 3.2.1 do after release?" → reads the stored watch r
 
 ## Out of scope
 
-- **DORA metrics** (question 4): SPEC-012, built on the outcomes this slice records.
+- **DORA metrics** (question 4): a later spec, built on the outcomes this slice records.
 - **Rolling anything back.** Thalam recommends; a person does it (question 3).
 - A background scheduler, webhooks or alert-driven triggers. `make watch` is run by hand.
 - Real CD: `make deploy` is a stand-in, as the Phase 4 evidence was seeded.
@@ -104,7 +104,7 @@ Proof paths are filled in by the plan.
 
 ## Done when
 
-ROADMAP Phase 6's first two lines are ticked (the DORA line moves to SPEC-012), and Lab 10 shows both
+ROADMAP Phase 6's first two lines are ticked (DORA moves to a later spec, after Phase 7), and Lab 10 shows both
 paths live: deploy, watch, verdict, Slack approval, records closed in Jira and ServiceNow.
 
 ## Amended at build (2026-12-18)

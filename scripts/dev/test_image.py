@@ -1,0 +1,65 @@
+"""The one image for the gateway and the jobs (SPEC-012-R2): pinned, non-root, Arm, no secret in it.
+
+The build itself runs in CI on an Arm runner (.github/workflows/images.yml); this checks the files
+that decide what goes in.
+"""
+# covers: SPEC-012-R2
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCKERFILE = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+IGNORE = [line for line in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+          if line and not line.startswith("#")]
+WORKFLOW_TEXT = (ROOT / ".github/workflows/images.yml").read_text(encoding="utf-8")
+WORKFLOW = yaml.safe_load(WORKFLOW_TEXT)
+
+
+def test_every_base_image_is_pinned_by_digest() -> None:
+    bases = re.findall(r"^FROM\s+(\S+)", DOCKERFILE, re.M)
+    assert bases
+    for base in bases:
+        assert re.search(r"@sha256:[0-9a-f]{64}$", base), base
+
+
+def test_the_image_does_not_run_as_root() -> None:
+    users = re.findall(r"^USER\s+(\S+)", DOCKERFILE, re.M)
+    assert users and users[-1] not in {"root", "0"}
+
+
+def test_the_build_context_is_an_allow_list() -> None:
+    # Everything is left out unless named, so a new secret file cannot slip in (CLAUDE.md rule 6).
+    assert IGNORE[0] == "*"
+    allowed = [line[1:] for line in IGNORE if line.startswith("!")]
+    for path in allowed:
+        assert not path.startswith((".env", ".git", ".claude", ".models", ".tools", "docs"))
+        assert path != "infra" and "tfstate" not in path, path
+
+
+def test_no_copy_takes_the_whole_folder() -> None:
+    assert not re.search(r"^COPY\s+(--\S+\s+)*\.\s", DOCKERFILE, re.M)
+
+
+def test_the_screen_models_and_opa_are_in_the_image_and_offline() -> None:
+    for step in ("fetch_screen_models.py", "opa_install.py", "HF_HUB_OFFLINE=1",
+                 "TRANSFORMERS_OFFLINE=1", "--extra screen", "--frozen"):
+        assert step in DOCKERFILE, step
+
+
+def test_it_is_built_on_an_arm_runner_and_checked_before_it_is_pushed() -> None:
+    job = WORKFLOW["jobs"]["image"]
+    assert job["runs-on"] == "ubuntu-24.04-arm"
+    assert job["permissions"] == {"contents": "read", "packages": "write"}
+    assert WORKFLOW["permissions"] == {"contents": "read"}
+    assert WORKFLOW_TEXT.index("screen_check.py") < WORKFLOW_TEXT.index("docker push")
+    assert "github.event_name != 'pull_request'" in WORKFLOW_TEXT  # a pull request never pushes
+
+
+def test_every_action_is_pinned_by_commit() -> None:
+    for used in re.findall(r"uses:\s*(\S+)", WORKFLOW_TEXT):
+        assert re.search(r"@[0-9a-f]{40}$", used), used

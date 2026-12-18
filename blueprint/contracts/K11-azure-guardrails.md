@@ -29,6 +29,16 @@ numbers, and no code repeats them.
   a custom role and its assignment, and a monitor action group.
 - The deployment itself is **not** in Terraform: `make foundry-up` and `foundry-down` own it.
 
+## Phase 7 additions (ACR-013, ADR-0025)
+
+- `guardrails.json` gains `hosting` (VM name, size, OS disk, `max_hours`, price an hour) and
+  `sweep.staging_types`. `not_allowed_types` no longer holds virtual machines; `policy/vm.json`
+  allows exactly one. The policy still denies scale sets, AKS and the rest.
+- The module takes `key_vault_name` (sensitive) and holds the Key Vault and the
+  `Thalam self deallocate` role. A second root, `infra/envs/azure-staging`, holds the session's VM.
+- The brake also deletes the VM, NIC, public IP and disk, in that order, with its own role for
+  those four types. The sweep fails on any of them unless `--expect-staging`.
+
 ## Behaviour that must not change
 
 1. **Parked by default.** `foundry_park.py up` creates the deployment only when every guardrail

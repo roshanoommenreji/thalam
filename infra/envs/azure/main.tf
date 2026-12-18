@@ -41,10 +41,16 @@ variable "alert_email" {
   sensitive = true
 }
 
+variable "key_vault_name" {
+  type      = string
+  sensitive = true
+}
+
 module "guardrails" {
-  source       = "../../modules/azure-guardrails"
-  foundry_name = var.foundry_name
-  alert_email  = var.alert_email
+  source         = "../../modules/azure-guardrails"
+  foundry_name   = var.foundry_name
+  alert_email    = var.alert_email
+  key_vault_name = var.key_vault_name
 }
 
 # The knowledge layer (SPEC-006): one free Foundry IQ service in the same resource group.

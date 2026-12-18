@@ -1,0 +1,57 @@
+# Build the one image for linux/arm64 on GitHub's Arm runner, check it, and on main push it to
+# GitHub's registry (SPEC-012-R2). The runner is free for a public repository. Plain docker commands:
+# the only action is checkout, pinned by commit.
+
+name: images
+
+on:
+  pull_request:
+    paths: &image-paths
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/images.yml
+      - pyproject.toml
+      - uv.lock
+      - services/**
+      - migrations/**
+      - policy/**
+      - scripts/ops/**
+      - web/**
+  push:
+    branches: [main]
+    paths: *image-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    name: image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag "$IMAGE:$GITHUB_SHA" .
+      - run: docker run --rm --network none "$IMAGE:$GITHUB_SHA" python scripts/ops/screen_check.py
+      # A fork's pull request has no write token, and no pull request should publish.
+      - name: push
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
