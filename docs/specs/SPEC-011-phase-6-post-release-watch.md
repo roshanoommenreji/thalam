@@ -50,6 +50,12 @@ chat: "how did payments-gw 3.2.1 do after release?" → reads the stored watch r
      token expires **2026-12-21**.
   3. **Menu size.** One more chat lookup may shift the local model's picks; the golden set decides.
 
+**Sandbox spike, 2026-12-18 (plan Task 1).** Jira: the write bot can mark a version released (200);
+it cannot delete one (401). ServiceNow: the write user can create a change but not update it through
+the Table API (403 on every state change). Through the Change Management API the request is accepted
+and judged by the state model, which refuses any jump from New (400, `transition_available: false`).
+Still unproven: whether that API lets the write user close a change already in Review.
+
 ## Open questions (the AI asks, Roshan answers)
 
 | # | Question | Answer | Date |
