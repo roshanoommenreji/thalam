@@ -1132,7 +1132,7 @@ created_by = "Terraform: azurerm_resource_group_policy_assignment.guardrails"
 cost = "₹0"
 live = "check:policy"
 requirement = "SPEC-001-R15"
-definition = "A policy set assigned to {resource_group} and enforced. It refuses any model but {model}, any deployment type but {sku}, capacity above {cap}, any region but {region}, and VMs, AKS, NAT gateways, application gateways and managed databases."
+definition = "A policy set assigned to {resource_group} and enforced. It refuses any model but {model}, any deployment type but {sku}, capacity above {cap}, any region but {region}, any VM but the one named staging VM, and AKS, NAT gateways, application gateways and managed databases."
 inputs = ["Every create or update in the resource group"]
 outputs = ["Allowed, or RequestDisallowedByPolicy"]
 
@@ -1297,7 +1297,7 @@ created_by = "Terraform: azurerm_automation_runbook.brake (brake/brake_runbook.p
 cost = "₹0 (Automation's free minutes)"
 live = "type:Microsoft.Automation/automationAccounts/runbooks"
 requirement = "SPEC-001-R16"
-definition = "A standard-library Python runbook that deletes every deployment on the Foundry account. The account's resource ID is written in by Terraform at upload, so it is not in git."
+definition = "A standard-library Python runbook that deletes every deployment on the Foundry account, then the staging VM with its network card, address and disk. The account's resource ID is written in by Terraform at upload, so it is not in git."
 inputs = ["Webhook calls from the action group; the nightly schedule"]
 outputs = ["DELETE calls on the deployments"]
 
@@ -1348,6 +1348,40 @@ live = ""
 definition = "Every budget alert and the brake's notice. The address lives in .env and reaches Terraform as an environment variable only."
 inputs = ["Budget alerts, the action group's notice"]
 outputs = ["Roshan knows"]
+
+[[azure.node]]
+id = "vault"
+label = "Key Vault"
+sub = "the VM's settings"
+kind = "rg"
+phase = 7
+col = 0
+row = 4
+type = "Microsoft.KeyVault/vaults"
+name = "in .env"
+created_by = "Terraform: azurerm_key_vault.thalam"
+cost = "about ₹0 (per operation)"
+live = "type:Microsoft.KeyVault/vaults"
+definition = "Holds the database passwords, the Jira read token and the sign-in settings the VM needs. No write token. Filled by `make vault-push`."
+inputs = ["make vault-push"]
+outputs = ["Secrets, read by the VM's identity"]
+
+[[azure.node]]
+id = "staging-vm"
+label = "Staging VM"
+sub = "k3s, per session"
+kind = "rg"
+phase = 7
+col = 1.75
+row = 4
+type = "Microsoft.Compute/virtualMachines"
+name = "thalam-staging"
+created_by = "Terraform: infra/envs/azure-staging (make staging-up)"
+cost = "about ₹14 an hour with disk and IP"
+live = "type:Microsoft.Compute/virtualMachines"
+definition = "One Arm VM running k3s: Postgres, Ollama and the web chat. Created per session and deleted after; it deallocates itself after 6 hours, and the brake deletes it at night (ADR-0025). Reached by SSH from one address only."
+inputs = ["make staging-up, the image from GitHub"]
+outputs = ["The web chat, through an SSH tunnel"]
 
 [[azure.edge]]
 from = "laptop"
@@ -1460,6 +1494,31 @@ to = "deployment"
 label = "DELETE"
 kind = "write"
 at = 0.55
+
+[[azure.edge]]
+from = "laptop"
+to = "vault"
+label = "vault-push"
+kind = "write"
+
+[[azure.edge]]
+from = "laptop"
+to = "staging-vm"
+label = "up / down"
+kind = "write"
+
+[[azure.edge]]
+from = "staging-vm"
+to = "vault"
+label = "reads secrets"
+kind = "data"
+
+[[azure.edge]]
+from = "runbook"
+to = "staging-vm"
+label = "deletes"
+kind = "write"
+
 
 # ═══ DEVOPS: how a change gets from a laptop to main, and where it goes from Phase 7 ════════════
 

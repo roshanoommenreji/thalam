@@ -35,7 +35,7 @@ Sibling of [Kaval](https://github.com/roshanoommenreji/kaval), and built the sam
 
 ## How it is being built
 
-Phases 0 to 6 are done, and Phase 7 (Azure) has its first slice written but not yet run in Azure ([ROADMAP](ROADMAP.md)). On a
+Phases 0 to 6 are done, and Phase 7 (Azure) has booted once on Azure and is still being proved ([ROADMAP](ROADMAP.md)). On a
 laptop, against Jira and ServiceNow sandboxes, Thalam can today:
 
 - **answer questions** about releases in chat (`make chat`, or the web chat behind an Entra login);
@@ -47,10 +47,10 @@ laptop, against Jira and ServiceNow sandboxes, Thalam can today:
 - **watch a release after it ships** and, once a person approves, close its records, or recommend a
   rollback when its health got worse (`make watch`).
 
-The latest work, 2026-12-18: the post-release watch was proved live in all three cases, healthy,
-degraded and unknown ([Lab 10](docs/labs/10-post-release-watch.md)). Deployments and metrics come
-from a stand-in service, and CI and scan evidence is seeded. Nothing runs in the cloud as an
-application yet: that is Phase 7.
+The latest work, 2026-12-19: the web chat ran on one Arm VM in Azure, answered a signed-in question
+correctly with the local model, and was deleted again ([Lab 11](docs/labs/11-first-boot-on-azure.md)).
+It is up only while a session needs it. Deployments and metrics still come from a stand-in service,
+and CI and scan evidence is seeded.
 
 | Part | What it does | Can it change things? | State |
 |---|---|---|---|
@@ -77,9 +77,9 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) written and tested on the laptop, nothing deployed. Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
+| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) booted once on 2026-12-19 ([Lab 11](docs/labs/11-first-boot-on-azure.md)); the refused-size, overnight-brake and self-shutdown proofs are open. Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
-| **Running cost** | About ₹1 so far in model tokens; the rest runs on the laptop. The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
+| **Running cost** | About ₹1 so far in model tokens; the rest runs on the laptop, except the staging VM, about ₹14 an hour while it exists (about ₹10 so far, estimated). The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 
 ## Repository map
 
@@ -97,8 +97,8 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 | `policy/` | The one action policy and its Rego tests (`make policy-test`) |
 | `migrations/` | Alembic migrations 0001 to 0009 |
 | `evals/` | The fixture company, the chat evals and the input screen's evals (`make evals`) |
-| `deploy/` | Prometheus configuration for the local watch |
-| `infra/` | Terraform: the Azure cost guardrails |
+| `deploy/` | Prometheus configuration for the local watch, and the Helm chart for the staging VM |
+| `infra/` | Terraform: the Azure cost guardrails, the free search service and the per-session staging VM |
 | `scripts/` | `dev/`, `ops/`, `tracking/` |
 | `docs/` | ADRs, specs ([ADR-0010](docs/adr/0010-ai-dlc-spec-driven-workflow.md)), labs, runbooks, journal, architecture, cost |
 | `blueprint/` | The as-is architecture, frozen contracts, change records and work packages |

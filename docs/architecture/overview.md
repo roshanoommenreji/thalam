@@ -328,6 +328,15 @@ make watch  ──▶ signals before and after ──▶ healthy | degraded | un
 See [ADR-0024](../adr/0024-phase-6-post-release-watch.md) and
 [Lab 10](../labs/10-post-release-watch.md).
 
+## Built: Phase 7, slice 1, the web chat on one Azure VM
+
+`make staging-up` creates one Arm VM (`infra/envs/azure-staging`, its own Terraform state). cloud-init
+installs a pinned k3s, reads the settings from Key Vault with the VM's identity into one Secret per
+pod, and applies the chart in `deploy/chart`: Postgres, Ollama, a seed job and the web chat. No pod
+can reach the VM's identity endpoint. The only way in is SSH from one address, then a port-forward.
+The VM is deleted after the session; the guardrails and the vault stay. Booted once, 2026-12-19
+([Lab 11](../labs/11-first-boot-on-azure.md), [ADR-0025](../adr/0025-phase-7-one-vm-and-its-brake.md)).
+
 ## Components: the full design (Phases 2 to 8; Phases 2 to 6 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.

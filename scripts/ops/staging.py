@@ -88,7 +88,9 @@ def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -
     code, address = run(["terraform", CHDIR, "output", "-raw", "public_ip"], child, True)
     if code == 0:
         print("UP. In a few minutes, open the tunnel and then http://localhost:8000:\n"
-              f"  ssh -i {key} -L 8000:127.0.0.1:8000 thalam@{address.strip()} "
+              # -t: a dropped connection then ends the port-forward on the VM too, so the port
+              # is free for the next one.
+              f"  ssh -t -i {key} -L 8000:127.0.0.1:8000 thalam@{address.strip()} "
               "sudo k3s kubectl port-forward deploy/gateway 8000:8000")
     return code
 
