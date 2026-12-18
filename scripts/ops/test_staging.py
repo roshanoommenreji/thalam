@@ -80,6 +80,9 @@ def test_down_destroys_the_session_root_and_nothing_else(tmp_path: Path) -> None
     steps = run.terraform()
     assert [a[2] for a in steps] == ["init", "destroy"]
     assert {a[1] for a in steps} == {"-chdir=infra/envs/azure-staging"}
+    # The provider validates the key even on destroy, so a placeholder stops the teardown.
+    env = next(e for a, e in run.calls if a[2:3] == ["destroy"])
+    assert env["TF_VAR_ssh_public_key"] == "ssh-ed25519 xxxx"
 
 
 def test_only_the_listed_settings_are_copied_to_the_vault() -> None:

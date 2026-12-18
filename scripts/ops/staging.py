@@ -42,11 +42,15 @@ def _child(run: tf.Run, base: dict[str, str], values: dict[str, str]) -> dict[st
             **{f"TF_VAR_{k}": v for k, v in values.items()}}
 
 
+def _key(env: dict[str, str]) -> Path:
+    return Path(env.get("STAGING_SSH_KEY") or "~/.ssh/thalam_staging").expanduser()
+
+
 def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -> int:
     vault = env.get("KEY_VAULT_NAME", "")
     source = env.get("STAGING_SSH_FROM", "")
     digest = env.get("STAGING_IMAGE_DIGEST", "")
-    key = Path(env.get("STAGING_SSH_KEY") or "~/.ssh/thalam_staging").expanduser()
+    key = _key(env)
     public = Path(f"{key}.pub")
     problems = []
     if not azure_cli.RESOURCE_NAME.match(vault):
@@ -90,9 +94,14 @@ def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -
 
 
 def down(env: dict[str, str], run: tf.Run, base: dict[str, str]) -> int:
-    # Destroy reads the variables but uses none of them, so placeholders do.
+    # Destroy uses none of these, but the provider still validates them: the key must be a real one.
+    public = Path(f"{_key(env)}.pub")
+    if not public.is_file():
+        print(f"FAIL  no public key at {public}")
+        return 1
     child = _child(run, base, {"key_vault_name": env.get("KEY_VAULT_NAME", ""),
-                               "ssh_from": "192.0.2.1/32", "ssh_public_key": "unused",
+                               "ssh_from": "192.0.2.1/32",
+                               "ssh_public_key": public.read_text(encoding="utf-8").strip(),
                                "manifests": ""})
     if child is None:
         return 1
