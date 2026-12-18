@@ -1,0 +1,41 @@
+{
+  "displayName": "Thalam: the only virtual machine is the one staging VM",
+  "description": "Refuses a virtual machine unless it has the one name, an allowed size, an allowed region, an OS disk no larger than the limit and no data disk (ADR-0025, SPEC-012-R1). The disk size is converted to a number before the comparison, as in the deployments rule.",
+  "mode": "All",
+  "parameters": {
+    "vmName": {
+      "type": "String",
+      "metadata": {"displayName": "VM name", "description": "The one name a virtual machine may have."}
+    },
+    "allowedSizes": {
+      "type": "Array",
+      "metadata": {"displayName": "Allowed sizes", "description": "VM sizes, such as the staging size."}
+    },
+    "allowedLocations": {
+      "type": "Array",
+      "metadata": {"displayName": "Allowed regions", "description": "Regions the VM may be in."}
+    },
+    "maxOsDiskGb": {
+      "type": "Integer",
+      "metadata": {"displayName": "OS disk limit", "description": "The largest OS disk, in GB."}
+    }
+  },
+  "policyRule": {
+    "if": {
+      "allOf": [
+        {"field": "type", "equals": "Microsoft.Compute/virtualMachines"},
+        {
+          "anyOf": [
+            {"field": "name", "notEquals": "[parameters('vmName')]"},
+            {"field": "Microsoft.Compute/virtualMachines/sku.name", "notIn": "[parameters('allowedSizes')]"},
+            {"field": "location", "notIn": "[parameters('allowedLocations')]"},
+            {"field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB", "exists": "false"},
+            {"value": "[int(string(coalesce(field('Microsoft.Compute/virtualMachines/storageProfile.osDisk.diskSizeGB'), 0)))]", "greater": "[parameters('maxOsDiskGb')]"},
+            {"count": {"field": "Microsoft.Compute/virtualMachines/storageProfile.dataDisks[*]"}, "greater": 0}
+          ]
+        }
+      ]
+    },
+    "then": {"effect": "deny"}
+  }
+}

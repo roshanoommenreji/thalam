@@ -44,6 +44,11 @@ as input ($0.10 per million) **and** as output ($0.50 per million), all day:
 
 At Azure's default of 10 units, the same worst case is about ₹820 a day.
 
+**The staging VM** ([ADR-0025](../adr/0025-phase-7-one-vm-and-its-brake.md); built in SPEC-012, and
+the policy change holds only after `make guardrails-apply`). One `Standard_D4ps_v6`, about ₹14 an
+hour with its disk and IP, deleted after each session. It deallocates itself after 6 h, and the
+02:00 brake deletes it. The "no VMs" line above then means: no VM but this one.
+
 **What the guardrails cost:** about ₹0 a month.
 - Azure Policy, budgets and roles are free.
 - Action-group e-mail and webhooks are within their free grant (secure webhooks are ₹0 for the

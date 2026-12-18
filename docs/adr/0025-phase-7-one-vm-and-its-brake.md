@@ -9,8 +9,8 @@
 
 ADR-0014 denies virtual machines on Thalam's resource group, and said Phase 7 may lift that only by
 an ADR. Phase 7 starts now. Nothing suitable can run all month inside ₹1,500
-([ADR-0013](0013-cost-ceiling-1500-inr.md)). Prices in `eastus2` on 2026-12-18: `Standard_B4ps_v2`
-₹12.45 an hour, a 64 GB Standard SSD ₹446 a month, a public IPv4 ₹0.46 an hour.
+([ADR-0013](0013-cost-ceiling-1500-inr.md)). Prices in `eastus2` on 2026-12-18: `Standard_D4ps_v6`
+₹13.01 an hour (`B4ps_v2`, ₹12.45, has a quota of 0 vCPUs on this subscription), a 64 GB Standard SSD ₹446 a month, a public IPv4 ₹0.46 an hour.
 
 The local model writes every chat answer (SPEC-004), so it has to run beside the services, which
 needs about 16 GB. AKS was considered: its documentation asks for a system pool of at least two
@@ -18,7 +18,7 @@ needs about 16 GB. AKS was considered: its documentation asks for a system pool 
 
 ## Decision
 
-1. **k3s on one Arm VM**, `Standard_B4ps_v2`, created per session and deleted after it. State is not
+1. **k3s on one Arm VM**, `Standard_D4ps_v6`, created per session and deleted after it. State is not
    kept: the database is reseeded on each boot.
 2. **The policy allows exactly that VM.** Virtual machines leave the deny list, and a custom rule
    denies any VM unless it has the one name, the one size, East US 2, an OS disk of 64 GB or less and
@@ -38,9 +38,9 @@ needs about 16 GB. AKS was considered: its documentation asks for a system pool 
 
 | Failure | Cost until something stops it |
 |---|---|
-| Forgotten VM, self-deallocate works | 6 h × ₹13.50 = ₹81, then disk and IP until 02:00 |
-| Self-deallocate fails, brake works | at most 24 h, about ₹324 |
-| Both fail | about ₹9,900 a month; the budget e-mails at ₹1,050 are the last warning |
+| Forgotten VM, self-deallocate works | 6 h × ₹14 = ₹84, then disk and IP until 02:00 |
+| Self-deallocate fails, brake works | at most 24 h, about ₹336 |
+| Both fail | about ₹10,300 a month; the budget e-mails at ₹1,050 are the last warning |
 
 The third row passes the ceiling. It needs two independent failures and several ignored e-mails, and
 `make azure-sweep` at the end of every session is the check that finds it.

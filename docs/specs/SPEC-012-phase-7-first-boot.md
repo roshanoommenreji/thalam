@@ -24,13 +24,13 @@ Prices from the Azure retail price API, `eastus2`, 2026-12-18.
 
 | Item | Price |
 |---|---|
-| VM `Standard_B4ps_v2` (Arm, 4 vCPU, 16 GB) | ₹12.45 an hour |
+| VM `Standard_D4ps_v6` (Arm, 4 vCPU, 16 GB) | ₹13.01 an hour |
 | 64 GB Standard SSD (E6) | ₹446 a month, about ₹0.61 an hour while it exists |
 | Standard public IPv4 | ₹0.46 an hour while it exists |
 | Key Vault operations | ₹2.79 per 10,000 |
 
-About ₹13.50 an hour, ₹540 for 40 hours, ₹0 between sessions. A VM left up all month would cost about
-₹9,900, far past the ₹1,500 ceiling, so R4 to R6 matter more than any feature here. Images go to
+About ₹14 an hour, ₹565 for 40 hours, ₹0 between sessions. A VM left up all month would cost about
+₹10,300, far past the ₹1,500 ceiling, so R4 to R6 matter more than any feature here. Images go to
 GitHub's registry (no Azure Container Registry, which is ₹15.48 a day).
 
 ## Open questions (the AI asks, Roshan answers)
@@ -41,7 +41,7 @@ GitHub's registry (no Azure Container Registry, which is ₹15.48 a day).
 | 2 | Laptop k3d first, or straight to Azure? | Straight to Azure: the laptop's memory is already over-used | 2026-12-18 |
 | 3 | k3s on one VM, or AKS? | k3s on one VM (AKS's documented system pool is 2 × 4 vCPU, about ₹30 an hour) | 2026-12-18 |
 | 4 | Between sessions | Delete everything | 2026-12-18 |
-| 5 | Which VM, given the local model must run on it | 16 GB (`B4ps_v2`) | 2026-12-18 |
+| 5 | Which VM, given the local model must run on it | 16 GB. `D4ps_v6`: the first pick, `B4ps_v2`, has a quota of 0 vCPUs on this subscription | 2026-12-18 |
 | 6 | DORA | Moves after Phase 7 | 2026-12-18 |
 
 ## Design
@@ -61,7 +61,7 @@ sees `http://localhost:8000`.
 
 | ID | Requirement | Proved by (test or live check) |
 |---|---|---|
-| SPEC-012-R1 | An ADR amends ADR-0014 before any VM exists: policy allows one VM, `Standard_B4ps_v2`, by one name; every other VM, scale sets and AKS stay denied. Numbers live in `guardrails.json` | policy tests; `scripts/dev/test_budget_wiring.py`; live: a wrong size is refused |
+| SPEC-012-R1 | An ADR amends ADR-0014 before any VM exists: policy allows one VM, `Standard_D4ps_v6`, by one name; every other VM, scale sets and AKS stay denied. Numbers live in `guardrails.json` | policy tests; `scripts/dev/test_budget_wiring.py`; live: a wrong size is refused |
 | SPEC-012-R2 | Images for the gateway and jobs are `linux/arm64`, built on GitHub's Arm runners, pushed to GitHub's registry, and hold no secret | CI job; gitleaks on the build context |
 | SPEC-012-R3 | `make staging-up` creates the whole environment from nothing and can be run again safely; `make staging-down` deletes all of it | live, twice |
 | SPEC-012-R4 | The brake runbook also deletes the VM, disk and IP: nightly at 02:00 IST and at the budget lines. Its identity gets no more than that needs | runbook tests; live: a VM left up is gone next morning |

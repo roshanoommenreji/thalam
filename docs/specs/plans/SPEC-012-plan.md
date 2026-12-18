@@ -21,8 +21,8 @@ secrets to Key Vault (T7); `staging-up` (T8); any push or merge.
 ### T1 — Can Azure do this? (R1, read-only until the go)
 - [ ] `az provider show` for `Microsoft.Compute`, `Microsoft.Network`, `Microsoft.KeyVault`. Compute
       is `NotRegistered` today. **Go**, then `az provider register` for each.
-- [ ] `az vm list-usage --location eastus2`: at least 4 free vCPUs in the `Bpsv2` family and in total.
-      `az vm list-skus --location eastus2 --size Standard_B4ps_v2`: not restricted.
+- [x] Quota and size, 2026-12-18: `Bpsv2` is 0, so the size is `Standard_D4ps_v6` (`Dpsv6` 10 of 10
+      free, total 10). Restricted in zone 3 only, so the VM sets no zone 3.
 - [ ] `az provider show -n Microsoft.Compute --expand resourceTypes/aliases`: record the aliases for
       VM size, OS disk size and data disks. The policy rule uses only aliases seen here.
 - If quota or the size is refused, stop and tell Roshan.
@@ -31,7 +31,7 @@ secrets to Key Vault (T7); `staging-up` (T8); any push or merge.
 Files: `guardrails.json`, `policy/vm.json` (new), `policy.tf`, `tests/test_azure_policy.py`,
 `scripts/dev/test_budget_wiring.py`, `docs/cost/README.md`.
 - [ ] Add `hosting`: `vm_name` `thalam-staging`, `vm_size`, `os_disk_gb` 64, `max_hours` 6,
-      `inr_per_hour` 13.5. Take VMs off `not_allowed_types`; scale sets and AKS stay.
+      `inr_per_hour` 14. Take VMs off `not_allowed_types`; scale sets and AKS stay.
 - [ ] Failing tests: wrong name, wrong size, 128 GB disk, a data disk, `centralindia`, and a size sent
       as text are refused; the approved VM passes (the ADR-0014 capacity lesson).
 - [ ] `vm.json` and its policy reference; all parameters from the file.
@@ -94,6 +94,9 @@ Files: `infra/envs/azure-staging/`, `modules/staging-vm/` (`cloud-init.yaml`, te
 - [ ] Leave one VM up overnight on purpose (about ₹81 plus disk); next morning it is gone.
 - [ ] Lab 11, journal, cost page, architecture overview and toml, README, ROADMAP, spec "Measured",
       dashboard, vault, Jira.
+
+T1 also saw: aliases `virtualMachines/sku.name`, `storageProfile.osDisk.diskSizeGB` and
+`storageProfile.dataDisks[*]`; all three providers registered.
 
 ## Coverage
 

@@ -3,7 +3,7 @@
 
 locals {
   rules = {
-    for name in ["accounts", "deployments", "search"] :
+    for name in ["accounts", "deployments", "search", "vm"] :
     name => jsondecode(file("${path.module}/policy/${name}.json"))
   }
   builtin = "/providers/Microsoft.Authorization/policyDefinitions"
@@ -66,6 +66,17 @@ resource "azurerm_policy_set_definition" "guardrails" {
     policy_definition_id = azurerm_policy_definition.rule["search"].id
     parameter_values = jsonencode({
       allowedSkus = { value = local.n.policy.allowed_search_skus }
+    })
+  }
+
+  policy_definition_reference {
+    reference_id         = "vm"
+    policy_definition_id = azurerm_policy_definition.rule["vm"].id
+    parameter_values = jsonencode({
+      vmName           = { value = local.n.hosting.vm_name }
+      allowedSizes     = { value = [local.n.hosting.vm_size] }
+      allowedLocations = { value = [local.n.region] }
+      maxOsDiskGb      = { value = local.n.hosting.os_disk_gb }
     })
   }
 }
