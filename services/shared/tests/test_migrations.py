@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[3]
 TABLES = {"component", "dependency", "release", "release_need", "release_event", "release_item",
           "calendar_window", "audit_event", "model_call", "proposal", "decision", "execution",
           "outcome", "approval_notice", "check_run", "check_result", "release_evidence",
-          "release_notes", "release_note_line", "release_note_cite", "release_fact"}
+          "release_notes", "release_note_line", "release_note_cite", "release_fact",
+          "deployment", "watch_run", "watch_signal"}
 # `alembic check` and compare_metadata never compare CHECK constraints, so a migration whose CHECK
 # differs from its model passes both. This reads every CHECK's definition from Postgres instead.
 CHECKS = text(
@@ -30,7 +31,7 @@ CHECKS = text(
 )
 
 
-def test_the_twenty_one_tables_and_nothing_else(migrated_engine: Engine) -> None:
+def test_the_twenty_four_tables_and_nothing_else(migrated_engine: Engine) -> None:
     assert set(inspect(migrated_engine).get_table_names()) == TABLES | {"alembic_version"}
 
 

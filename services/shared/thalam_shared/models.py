@@ -23,6 +23,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    Double,
     ForeignKey,
     Identity,
     Index,
@@ -107,6 +108,7 @@ class ReleaseEvent(Base):
             " AND (window_end IS NULL OR window_end >= window_start)",
             name="window",
         ),
+        CheckConstraint("source IN ('files', 'runtime')", name="source"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     release_id: Mapped[int] = mapped_column(ForeignKey("release.id"))
@@ -115,6 +117,9 @@ class ReleaseEvent(Base):
     window_start: Mapped[date | None] = mapped_column(Date)
     window_end: Mapped[date | None] = mapped_column(Date)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # `files`: from the company folder, and `make load` compares it. `runtime`: a deploy or the
+    # executor wrote it (SPEC-011), so the loader leaves it alone.
+    source: Mapped[str] = mapped_column(Text, server_default="files")
 
     def as_event(self) -> Event:
         window = None
@@ -208,7 +213,8 @@ class Proposal(Base):
 
     __tablename__ = "proposal"
     __table_args__ = (
-        CheckConstraint("kind IN ('release_records', 'release_go', 'release_no_go')", name="kind"),
+        CheckConstraint("kind IN ('release_records', 'release_go', 'release_no_go',"
+                        " 'release_close', 'release_close_issues')", name="kind"),
         CheckConstraint(COMPONENT_CHECK, name="component"),
         CheckConstraint(VERSION_CHECK, name="version"),
         CheckConstraint("policy_class IN ('ask', 'never')", name="policy_class"),
@@ -216,7 +222,11 @@ class Proposal(Base):
         # `never` is filed already refused and nothing else is: one rule, enforced twice
         CheckConstraint("(policy_class = 'never') = (status = 'refused')", name="class_status"),
         # a go or no-go cites the readiness run it rests on; release records cite none (SPEC-009-R1)
-        CheckConstraint("(kind = 'release_records') = (check_run_id IS NULL)", name="check_run_id"),
+        CheckConstraint("(kind IN ('release_go', 'release_no_go')) = (check_run_id IS NOT NULL)",
+                        name="check_run_id"),
+        # a close cites the watch run it rests on, and nothing else does (SPEC-011-R7)
+        CheckConstraint("(kind IN ('release_close', 'release_close_issues'))"
+                        " = (watch_run_id IS NOT NULL)", name="watch_run_id"),
         Index("ix_proposal_idempotency_key", "idempotency_key", "at"),
     )
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
@@ -231,6 +241,7 @@ class Proposal(Base):
     reason: Mapped[str] = mapped_column(Text)  # the policy's word, from our own vocabulary
     status: Mapped[str] = mapped_column(Text)  # pending | refused
     check_run_id: Mapped[int | None] = mapped_column(ForeignKey("check_run.id"))
+    watch_run_id: Mapped[int | None] = mapped_column(ForeignKey("watch_run.id"))
 
 
 class Decision(Base):
@@ -255,7 +266,8 @@ class Execution(Base):
     __tablename__ = "execution"
     __table_args__ = (
         CheckConstraint(
-            "step IN ('jira.create_version', 'servicenow.create_change', 'go.record')",
+            "step IN ('jira.create_version', 'servicenow.create_change', 'go.record',"
+            " 'jira.release_version', 'servicenow.close_change', 'rollback.recommend')",
             name="step"),
         CheckConstraint("result IN ('done', 'already_done', 'would_do', 'failed')",
                         name="result"),
@@ -443,3 +455,49 @@ class ReleaseNoteCite(Base):
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
     line_id: Mapped[int] = mapped_column(ForeignKey("release_note_line.id"))
     fact_id: Mapped[str] = mapped_column(Text)
+
+
+class Deployment(Base):
+    """A release went out (SPEC-011-R2). `make deploy` stands in for a real pipeline."""
+
+    __tablename__ = "deployment"
+    __table_args__ = (Index("ix_deployment_release_id", "release_id", "at"),)
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    release_id: Mapped[int] = mapped_column(ForeignKey("release.id"))
+    deployed_by: Mapped[str] = mapped_column(Text)
+
+
+class WatchRun(Base):
+    """One watch of one deployment: the verdict code reached (SPEC-011-R6)."""
+
+    __tablename__ = "watch_run"
+    __table_args__ = (
+        CheckConstraint("verdict IN ('healthy', 'degraded', 'unknown')", name="verdict"),
+        CheckConstraint("window_minutes BETWEEN 2 AND 1440", name="window_minutes"),
+        Index("ix_watch_run_deployment_id", "deployment_id", "at"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    deployment_id: Mapped[int] = mapped_column(ForeignKey("deployment.id"))
+    verdict: Mapped[str] = mapped_column(Text)
+    window_minutes: Mapped[int] = mapped_column(Integer)
+
+
+class WatchSignal(Base):
+    """One golden signal in one run: the numbers before and after, and what they mean. Numbers
+    only, so no text from the watched service can be stored."""
+
+    __tablename__ = "watch_signal"
+    __table_args__ = (
+        UniqueConstraint("watch_run_id", "name"),
+        CheckConstraint("name IN ('errors', 'latency', 'traffic', 'saturation')", name="name"),
+        CheckConstraint("result IN ('pass', 'fail', 'unknown')", name="result"),
+    )
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    watch_run_id: Mapped[int] = mapped_column(ForeignKey("watch_run.id"))
+    name: Mapped[str] = mapped_column(Text)
+    baseline: Mapped[float | None] = mapped_column(Double)
+    observed: Mapped[float | None] = mapped_column(Double)
+    result: Mapped[str] = mapped_column(Text)
+

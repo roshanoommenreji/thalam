@@ -9,6 +9,7 @@ Characterisation: it pins the grants as they are today.
 Skips without a migrated Postgres; CI sets THALAM_REQUIRE_DB=1, which makes a skip a failure.
 """
 # covers: SPEC-003-R10, SPEC-004-R1, SPEC-007-R2, SPEC-008-R2, SPEC-009-R2, SPEC-010-R9
+# covers: SPEC-011-R12
 
 from __future__ import annotations
 
@@ -24,11 +25,14 @@ Switch = Callable[[str | None], Session]
 LOADER, READER, AGENT = "thalam_loader", "thalam_reader", "thalam_agent"
 APPROVER, EXECUTOR = "thalam_approver", "thalam_executor"
 CHECKER, NOTER = "thalam_checker", "thalam_noter"
-ROLE_NAMES = (LOADER, READER, AGENT, APPROVER, EXECUTOR, CHECKER, NOTER)
+WATCHER = "thalam_watcher"
+ROLE_NAMES = (LOADER, READER, AGENT, APPROVER, EXECUTOR, CHECKER, NOTER, WATCHER)
 CHAIN = ("proposal", "decision", "execution", "outcome",  # the append-only tables (SPEC-007-R1)
          "approval_notice",  # and the approver's memory of what it said (SPEC-008-R1)
          "check_run", "check_result", "release_evidence",  # the readiness gate (SPEC-009-R1)
-         "release_notes", "release_note_line", "release_note_cite", "release_fact")  # SPEC-010-R9
+         "release_notes", "release_note_line", "release_note_cite", "release_fact",  # SPEC-010-R9
+         "deployment", "watch_run", "watch_signal")  # SPEC-011-R6
+WATCH = ("deployment", "watch_run", "watch_signal")
 NOTES = ("release_notes", "release_note_line", "release_note_cite")
 SEVEN = {"component", "dependency", "release", "release_need", "release_event", "release_item",
          "calendar_window"}
@@ -44,6 +48,7 @@ LOADER_TABLE_GRANTS = {
     "release_event": {"SELECT", "INSERT"},
     "release_evidence": {"SELECT", "INSERT"},  # the seeded evidence (SPEC-009-R2)
     "release_fact": {"SELECT", "INSERT"},  # the seeded pull requests (SPEC-010-R9)
+    "deployment": {"SELECT", "INSERT"},  # `make deploy` stands in for CD (SPEC-011-R2)
 }
 LOADER_COMPONENT_UPDATE_COLUMNS = {"owner", "type", "lifecycle", "description", "retired_at"}
 
@@ -173,7 +178,7 @@ def test_no_role_has_a_special_attribute_or_belongs_to_another_role(as_role: Swi
         "SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication,"
         " rolcanlogin FROM pg_roles"
         " WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',"
-        " 'thalam_executor', 'thalam_checker', 'thalam_noter')"
+        " 'thalam_executor', 'thalam_checker', 'thalam_noter', 'thalam_watcher')"
     )).all()
     assert {row.rolname for row in rows} == set(ROLE_NAMES)
     for row in rows:
@@ -183,7 +188,7 @@ def test_no_role_has_a_special_attribute_or_belongs_to_another_role(as_role: Swi
     members = db.execute(text(
         "SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member"
         " WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',"
-        " 'thalam_executor', 'thalam_checker', 'thalam_noter')")).all()
+        " 'thalam_executor', 'thalam_checker', 'thalam_noter', 'thalam_watcher')")).all()
     assert members == []
 
 
@@ -203,7 +208,8 @@ def test_the_agent_holds_exactly_its_grants(as_role: Switch) -> None:
                                         "outcome": {"SELECT"},  # SPEC-008-R2
                                         "check_run": {"SELECT"},  # SPEC-009-R2: it reads runs,
                                         "check_result": {"SELECT"},  # and cannot write them
-                                        **{t: {"SELECT"} for t in NOTES}}  # SPEC-010-R9
+                                        **{t: {"SELECT"} for t in NOTES},  # SPEC-010-R9
+                                        **{t: {"SELECT"} for t in WATCH}}  # SPEC-011-R12
     rows = db.execute(text(
         "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
         " WHERE table_schema = 'agent' AND grantee = :role"), {"role": AGENT}).all()
@@ -243,8 +249,12 @@ def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch
                                            "approval_notice": {"SELECT", "INSERT"},
                                            "audit_event": {"INSERT"},  # refused clicks (R3)
                                            "check_run": {"SELECT"},  # the card cites the run
-                                           "check_result": {"SELECT"}}  # and counts its failures
+                                           "check_result": {"SELECT"},  # and counts its failures
+                                           "watch_run": {"SELECT"},  # the close card
+                                           "watch_signal": {"SELECT"}}  # shows the numbers
     assert _table_grants(db, EXECUTOR) == {**{t: {"SELECT"} for t in SEVEN},
+                                           "release_event": {"SELECT", "INSERT"},  # released
+                                           "watch_run": {"SELECT"},  # SPEC-011-R8
                                            "proposal": {"SELECT"}, "decision": {"SELECT"},
                                            "execution": {"SELECT", "INSERT"},
                                            "outcome": {"SELECT", "INSERT"},
@@ -270,7 +280,8 @@ def test_nobody_may_change_or_remove_a_row_in_the_proposal_chain(as_role: Switch
 
 def test_only_the_right_role_may_write_each_table_of_the_chain(as_role: Switch) -> None:
     db = as_role(None)
-    writers = {"proposal": {AGENT}, "decision": {APPROVER},
+    writers = {"proposal": {AGENT, WATCHER}, "deployment": {LOADER},
+               "watch_run": {WATCHER}, "watch_signal": {WATCHER}, "decision": {APPROVER},
                "execution": {EXECUTOR}, "outcome": {EXECUTOR},
                "approval_notice": {APPROVER}, "check_run": {CHECKER},
                "check_result": {CHECKER}, "release_evidence": {LOADER},
@@ -307,4 +318,19 @@ def test_the_noter_holds_exactly_its_grants(as_role: Switch) -> None:
     for schema in ("public", "agent"):
         can_create = db.execute(text(
             f"SELECT has_schema_privilege('{NOTER}', '{schema}', 'CREATE')")).scalar_one()
+        assert can_create is False, schema
+
+
+def test_the_watcher_holds_exactly_its_grants(as_role: Switch) -> None:
+    """SPEC-011-R12. It reads the graph and the deployments, appends its own runs and files one
+    kind of thing: a proposal. It cannot decide, execute or change a release."""
+    db = as_role(None)
+    assert _table_grants(db, WATCHER) == {**{t: {"SELECT"} for t in SEVEN},
+                                          "deployment": {"SELECT"}, "outcome": {"SELECT"},
+                                          "proposal": {"SELECT", "INSERT"},
+                                          "watch_run": {"SELECT", "INSERT"},
+                                          "watch_signal": {"SELECT", "INSERT"}}
+    for schema in ("public", "agent"):
+        can_create = db.execute(text(
+            f"SELECT has_schema_privilege('{WATCHER}', '{schema}', 'CREATE')")).scalar_one()
         assert can_create is False, schema
