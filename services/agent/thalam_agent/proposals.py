@@ -17,7 +17,7 @@ from sqlalchemy import Connection, insert, select, text
 from thalam_shared import models
 from thalam_shared.db import engine
 from thalam_shared.policy import Verdict
-from thalam_shared.proposals import GoNoGo, ReleaseRecords
+from thalam_shared.proposals import CloseRelease, GoNoGo, ReleaseRecords
 
 
 @dataclass(frozen=True)
@@ -46,8 +46,8 @@ class PostgresProposals:
         self._minutes = expiry_minutes
         self._transaction = transaction
 
-    def file(self, record: ReleaseRecords | GoNoGo, verdict: Verdict, filed_by: str,
-             thread: str) -> Filed:
+    def file(self, record: ReleaseRecords | GoNoGo | CloseRelease, verdict: Verdict,
+             filed_by: str, thread: str) -> Filed:
         key = record.idempotency_key
         with self._transaction() as connection:
             connection.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
@@ -66,6 +66,7 @@ class PostgresProposals:
                     kind=record.kind, component=record.component, version=record.version,
                     idempotency_key=key, filed_by=filed_by, thread=thread,
                     check_run_id=record.check_run_id,
+                    watch_run_id=record.watch_run_id,
                     policy_class=verdict.klass, reason=verdict.reason,
                     status="refused" if verdict.klass == "never" else "pending",
                 ).returning(models.Proposal.id)).scalar_one()

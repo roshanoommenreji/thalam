@@ -34,6 +34,7 @@ from thalam_agent.router import Cap, PickRouter
 from thalam_agent.screen import ClosedScreen
 from thalam_agent.screen.load import load_screen
 from thalam_agent.sources import knowledge_from, servicenow_from
+from thalam_agent.watches import PostgresWatches
 
 HOSTED_PROVIDER = "foundry-anthropic"  # the only hosted provider this program speaks
 FLUSH_SECONDS = 2.0  # traces are sent at exit; a slow collector never holds the answer longer
@@ -99,7 +100,8 @@ def main(argv: list[str] | None = None) -> int:
                         kb=knowledge_from(setting),
                         proposals=PostgresProposals(expiry_minutes()),
                         readiness=PostgresReadiness(readiness_max_age_minutes()),
-                        notes=PostgresNotes(notes_max_age_minutes()))
+                        notes=PostgresNotes(notes_max_age_minutes()),
+                        watches=PostgresWatches())
             app = build(deps, saver)
             screen = load_screen(setting, lambda: list(store.read_graph().components))
             if isinstance(screen, ClosedScreen):

@@ -10,9 +10,10 @@ from __future__ import annotations
 import base64
 import json
 import re
+from datetime import date
 from urllib.request import Request
 
-from thalam_shared.proposals import ReleaseRecords
+from thalam_shared.proposals import CloseRelease, ReleaseRecords
 
 from thalam_executor.steps import Result, StepFailed
 from thalam_executor.transport import Send, call, send
@@ -23,7 +24,7 @@ _ID = re.compile(r"[0-9]{1,12}")
 HOST = "api.atlassian.com"
 
 
-class JiraWriter:
+class _Jira:
     def __init__(self, cloud_id: str, email: str, token: str, project: str,
                  do: Send = send) -> None:
         if not _CLOUD.fullmatch(cloud_id):
@@ -37,12 +38,18 @@ class JiraWriter:
             "Accept": "application/json", "Content-Type": "application/json"}
         self._do = do
 
+    def _versions(self) -> list[object]:
+        found = call(self._do, Request(f"{self._base}/project/{self._project}/versions",
+                                       method="GET", headers=self._headers))
+        if not isinstance(found, list):
+            raise StepFailed("bad_reply")
+        return found
+
+
+class JiraWriter(_Jira):
     def ensure(self, record: ReleaseRecords) -> tuple[Result, str]:
         name = record.jira_version_name
-        existing = call(self._do, Request(f"{self._base}/project/{self._project}/versions",
-                                          method="GET", headers=self._headers))
-        if not isinstance(existing, list):
-            raise StepFailed("bad_reply")
+        existing = self._versions()
         if any(isinstance(v, dict) and v.get("name") == name for v in existing):
             return "already_done", "version exists"
         # Built from the validated fields and one fixed sentence: no outside text (R12).
@@ -52,3 +59,23 @@ class JiraWriter:
                                       method="POST", headers=self._headers))
         number = str(made.get("id", "")) if isinstance(made, dict) else ""
         return "done", f"version {number}" if _ID.fullmatch(number) else "version created"
+
+
+class JiraReleaser(_Jira):
+    """Mark the release's version released, once (SPEC-011-R10)."""
+
+    def ensure(self, record: CloseRelease) -> tuple[Result, str]:
+        name = record.jira_version_name
+        found = next((v for v in self._versions()
+                      if isinstance(v, dict) and v.get("name") == name), None)
+        if found is None:
+            raise StepFailed("rejected")  # nothing to release: Thalam never made this version
+        if found.get("released") is True:
+            return "already_done", "version released"
+        number = str(found.get("id", ""))
+        if not _ID.fullmatch(number):
+            raise StepFailed("bad_reply")
+        body = {"released": True, "releaseDate": date.today().isoformat()}
+        call(self._do, Request(f"{self._base}/version/{number}", data=json.dumps(body).encode(),
+                               method="PUT", headers=self._headers))
+        return "done", f"version {number}"

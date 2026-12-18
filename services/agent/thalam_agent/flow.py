@@ -27,6 +27,7 @@ from thalam_agent.pick import Turn, pick
 from thalam_agent.proposals import ProposalSink
 from thalam_agent.readiness import ReadinessSource
 from thalam_agent.servicenow import ChangeSource
+from thalam_agent.watches import WatchSource
 
 HISTORY = 5
 
@@ -56,6 +57,7 @@ class Deps:
     proposals: ProposalSink | None = None  # None: proposing is not configured (SPEC-007)
     readiness: ReadinessSource | None = None  # None: the readiness lookups are off (SPEC-009)
     notes: NotesSource | None = None  # None: the release-notes lookup is off (SPEC-010)
+    watches: WatchSource | None = None  # None: the watch lookup is off (SPEC-011)
 
 
 def facts_from(data: dict[str, Any]) -> Facts:
@@ -78,7 +80,8 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
             facts = run(Pick.model_validate(state["pick"]), deps.read_graph(), state["question"],
                         deps.today, deps.release_keys, deps.jira, deps.snow, deps.kb,
                         deps.proposals, (state.get("user", ""), state.get("thread", "")),
-                        readiness=deps.readiness, notes=deps.notes)
+                        readiness=deps.readiness, notes=deps.notes,
+                        watches=deps.watches)
             current.set_attribute("thalam.lookup", wanted["lookup"])
             current.set_attribute("thalam.lines", len(facts.lines))
         # The history is kept here, not after wording: a model that goes down while wording

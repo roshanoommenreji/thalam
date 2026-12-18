@@ -205,3 +205,21 @@ dashboard: ## Rebuild docs/dashboard.html from ROADMAP.md, specs, labs, ADRs, gi
 .PHONY: dashboard-azure
 dashboard-azure: ## Read this month's spend and the deployment's state again (read-only), then rebuild
 	uv run python scripts/tracking/dashboard.py --azure
+
+.PHONY: fake-service
+fake-service: ## The stand-in service that publishes metrics on 127.0.0.1:9100, until Ctrl+C (SPEC-011-R1)
+	uv run python scripts/dev/fake_service.py
+
+.PHONY: watch-up
+watch-up: ## Start Prometheus on 127.0.0.1:9090 (stop: docker compose --profile watch stop prometheus)
+	docker compose --profile watch up -d --wait prometheus
+
+.PHONY: deploy
+deploy: ## Stand-in for CD: make deploy COMPONENT=payments-gw VERSION=3.2.0 (SPEC-011-R2)
+	@test -n "$$COMPONENT" -a -n "$$VERSION" || { echo 'usage: make deploy COMPONENT=payments-gw VERSION=3.2.0'; exit 2; }
+	@uv run python -m thalam_watcher.deploy "$$COMPONENT" "$$VERSION"
+
+.PHONY: watch
+watch: ## Watch the last deployment and file a close: make watch COMPONENT=.. VERSION=.. (SPEC-011-R7)
+	@test -n "$$COMPONENT" -a -n "$$VERSION" || { echo 'usage: make watch COMPONENT=payments-gw VERSION=3.2.0'; exit 2; }
+	@uv run python -m thalam_watcher "$$COMPONENT" "$$VERSION"

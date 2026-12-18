@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
+from thalam_shared.watch_words import ORDER
 
 # Proposals filed inside the window and still `pending` (a refused one is never carded). The age is
 # floored, so 14.6 minutes is not yet 15. The window is the expiry plus an hour, so the final edit
@@ -19,7 +20,8 @@ OPEN_WORK = text("""
     SELECT p.id, p.component, p.version, p.policy_class, p.filed_by,
            floor(extract(epoch FROM now() - p.at) / 60)::int AS age,
            d.verdict, d.decided_by, o.result, p.kind, p.check_run_id,
-           floor(extract(epoch FROM p.at - cr.at) / 60)::int AS run_age,
+           floor(extract(epoch FROM p.at - coalesce(cr.at, w.at)) / 60)::int AS run_age,
+           p.watch_run_id,
            (SELECT count(*) FROM check_result x WHERE x.check_run_id = p.check_run_id
               AND x.severity = 'blocking' AND x.result <> 'pass') AS blocking,
            COALESCE(array_agg(n.kind) FILTER (WHERE n.kind IS NOT NULL), '{}') AS sent,
@@ -29,9 +31,10 @@ OPEN_WORK = text("""
     LEFT JOIN decision d ON d.proposal_id = p.id
     LEFT JOIN outcome o ON o.proposal_id = p.id
     LEFT JOIN check_run cr ON cr.id = p.check_run_id
+    LEFT JOIN watch_run w ON w.id = p.watch_run_id
     LEFT JOIN approval_notice n ON n.proposal_id = p.id
     WHERE p.status = 'pending' AND p.at > now() - make_interval(mins => :window)
-    GROUP BY p.id, d.verdict, d.decided_by, o.result, cr.at
+    GROUP BY p.id, d.verdict, d.decided_by, o.result, cr.at, w.at
     ORDER BY p.id
 """)
 
@@ -54,13 +57,26 @@ class Work:
     check_run_id: int | None = None
     run_age: int | None = None  # minutes between the run and the filing
     blocking: int = 0  # blocking checks that did not pass in that run
+    watch_run_id: int | None = None
+    signals: tuple[tuple[str, float | None, float | None, str], ...] = ()
+
+
+def _signals(connection: Connection,
+             run_id: int) -> tuple[tuple[str, float | None, float | None, str], ...]:
+    rows = connection.execute(text(
+        "SELECT name, baseline, observed, result FROM watch_signal WHERE watch_run_id = :i"),
+        {"i": run_id}).all()
+    found = sorted(rows, key=lambda r: ORDER.index(r.name))
+    return tuple((r.name, r.baseline, r.observed, r.result) for r in found)
 
 
 def open_work(connection: Connection, expire_minutes: int) -> list[Work]:
     rows = connection.execute(OPEN_WORK, {"window": expire_minutes + 60})
     return [Work(r.id, r.component, r.version, r.policy_class, r.filed_by, r.age, r.verdict,
                  r.decided_by, r.result, frozenset(r.sent), r.card_ts, r.card_channel, r.kind,
-                 r.check_run_id, r.run_age, int(r.blocking)) for r in rows]
+                 r.check_run_id, r.run_age, int(r.blocking), r.watch_run_id,
+                 _signals(connection, r.watch_run_id) if r.watch_run_id else ())
+            for r in rows.all()]
 
 
 def record_notice(connection: Connection, number: int, kind: str, channel: str, ts: str) -> bool:

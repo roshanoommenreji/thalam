@@ -185,9 +185,11 @@ def test_k1_k2_and_k9_name_what_spec_010_added() -> None:
     assert all(f"| `{t}` |" in k9 for t in ("seed-notes-sources", "notes", "calendar"))
 
 
-def test_the_baseline_lock_is_arch_2_8_and_the_acr_and_adr_exist() -> None:
-    """SPEC-010-R16."""
+def test_the_baseline_lock_is_arch_2_9_and_the_acrs_and_adrs_exist() -> None:
+    """SPEC-010-R16; SPEC-011 moved the lock on to 2.9 (ACR-012)."""
     lock = (ROOT / "blueprint" / "BASELINE.lock").read_text(encoding="utf-8")
-    assert lock.startswith('version = "ARCH-2.8"')
+    assert lock.startswith('version = "ARCH-2.9"')
+    assert (ROOT / "blueprint" / "changes" / "ACR-012-post-release-watch.md").is_file()
+    assert (ROOT / "docs" / "adr" / "0024-phase-6-post-release-watch.md").is_file()
     assert (ROOT / "blueprint" / "changes" / "ACR-011-release-notes.md").is_file()
     assert (ROOT / "docs" / "adr" / "0023-phase-5-notes-and-calendar.md").is_file()

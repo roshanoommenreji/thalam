@@ -19,7 +19,7 @@ from sqlalchemy import URL, Engine, create_engine
 from thalam_shared.env import setting
 
 Role = Literal["owner", "loader", "reader", "agent", "approver", "executor", "checker",
-            "noter"]
+            "noter", "watcher"]
 _APP_ROLES = {
     "loader": ("thalam_loader", "THALAM_LOADER_PASSWORD"),
     "reader": ("thalam_reader", "THALAM_READER_PASSWORD"),
@@ -28,6 +28,7 @@ _APP_ROLES = {
     "executor": ("thalam_executor", "THALAM_EXECUTOR_PASSWORD"),
     "checker": ("thalam_checker", "THALAM_CHECKER_PASSWORD"),
     "noter": ("thalam_noter", "THALAM_NOTER_PASSWORD"),
+    "watcher": ("thalam_watcher", "THALAM_WATCHER_PASSWORD"),
 }
 
 

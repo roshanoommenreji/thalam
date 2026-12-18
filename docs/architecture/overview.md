@@ -301,7 +301,34 @@ draft says so. Nothing is published: a draft is a stored row.
 Not built yet: publishing notes (Confluence, Slack) or the feed through the executor; real Git
 adapters; ServiceNow change windows in the feed (the checker reads them, the graph does not store them).
 
-## Components: the full design (Phases 2 to 8; Phases 2 to 5 are built)
+## Built today: Phase 6, the post-release watch
+
+```
+make deploy ──▶ deployment + deploying, verifying        fake service ◀── scrape ── Prometheus (local)
+make watch  ──▶ signals before and after ──▶ healthy | degraded | unknown (code, fixed thresholds)
+                 healthy  ─▶ release_close         ─▶ Slack card ─▶ executor: close change, release version
+                 degraded ─▶ release_close_issues  ─▶ Slack card ─▶ executor: record rollback advice, close with issues
+                 unknown  ─▶ nothing is filed
+```
+
+- **Code decides.** Errors above 5% or 2 points over the baseline, p95 latency above 1.5 times it,
+  traffic below half of it or saturation above 90% fail. A number that cannot be read makes the whole
+  watch `unknown`: a watch that could not see must not say healthy.
+- **A person approves, the executor writes.** The policy is asked again before each step, and a
+  successful close needs a healthy watch under an hour old.
+- **A freeze does not stop a close.** A release already in production must be closable; creating
+  records and calling `go` are still refused.
+- **The ServiceNow change must be advanced by a person** to Implement or Review first. The bot account
+  may create a change and close one, not take it through approval. Until then the close step is
+  `rejected` and tried again.
+- **Rolling back is a person's job.** Nothing here can deploy.
+- **Stand-ins:** the service being watched is a fake one, Prometheus is local, and `make deploy` takes
+  the place of CD. **Cost:** ₹0.
+
+See [ADR-0024](../adr/0024-phase-6-post-release-watch.md) and
+[Lab 10](../labs/10-post-release-watch.md).
+
+## Components: the full design (Phases 2 to 8; Phases 2 to 6 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.
 
@@ -344,10 +371,10 @@ None of these is reachable from `agent` or `executor`.
 
 ## Core entities
 
-The twenty-one tables below exist (migrations 0001 to 0008, live contract K1). Three kinds: a mirror
+The twenty-four tables below exist (migrations 0001 to 0009, live contract K1). Three kinds: a mirror
 is made to match its file on every load, a written-once table only gains rows, and the append-only
 tables are `audit_event` (never read back by the agent), `model_call` (read back for the cap), the
-proposal chain, whose four tables are written by three different roles, the three readiness tables and the four release-notes tables.
+proposal chain, whose four tables are written by three different roles, the three readiness tables, the four release-notes tables and the three watch tables.
 
 | Table | Meaning |
 |---|---|
@@ -372,11 +399,15 @@ proposal chain, whose four tables are written by three different roles, the thre
 | `release_notes` | one draft of a release's notes: when, where the Jira status came from (`live`, `stored`, `none`), whether the pull requests were `seeded`, whether the `model` or the `template` wrote it, and how many lines fell back to a template. Append-only; written by `thalam_noter` only |
 | `release_note_line` | one line of one audience's rendering (`engineering`, `customer` or `cab`), in order, with a flag for a template line. Append-only |
 | `release_note_cite` | the fact a line came from: a Jira issue, a pull request or a readiness run (`check:none` when none exists). A line is never stored without one. Append-only |
+| `deployment` | a release put into production: when and by whom. Append-only; written by the loader, as the stand-in for CD |
+| `watch_run` | one post-release watch of a deployment: when, the window, and `healthy`, `degraded` or `unknown`. Append-only; written by `thalam_watcher` only |
+| `watch_signal` | the four numbers of a run, before and after, each `pass`, `fail` or `unknown`. Append-only |
 
 LangGraph's three checkpoint tables live in schema `agent`, apart from these.
 
 The proposal chain is Kaval's and arrived with SPEC-007 in Phase 3; the readiness tables arrived with
-SPEC-009 in Phase 4; the release-notes tables arrived with SPEC-010 in Phase 5.
+SPEC-009 in Phase 4; the release-notes tables arrived with SPEC-010 in Phase 5 and the watch tables with SPEC-011 in
+Phase 6.
 
 ## Release life cycle
 

@@ -140,6 +140,20 @@ def test_loading_twice_adds_nothing(as_role: Switch, company_tree: Make) -> None
     assert _snapshot(db) == before
 
 
+# covers: SPEC-011-R2
+def test_an_event_written_at_runtime_does_not_stop_the_next_load(as_role: Switch,
+                                                                 company_tree: Make) -> None:
+    db = as_role("thalam_loader")
+    company = read_company(company_tree())
+    load(db, company, now=NOW)
+    db.execute(text(
+        "INSERT INTO release_event (release_id, kind, state, at, source)"
+        " SELECT id, 'state', 'deploying', clock_timestamp(), 'runtime' FROM release"))
+    db.expunge_all()
+    again = load(db, company, now=NOW)
+    assert (again.added, again.updated, again.removed) == ({}, {}, {})
+
+
 def test_new_events_are_appended_and_old_rows_never_change(as_role: Switch,
                                                            company_tree: Make) -> None:
     db = as_role("thalam_loader")

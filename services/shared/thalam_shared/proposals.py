@@ -27,6 +27,10 @@ STEP_JIRA = "jira.create_version"
 STEP_SNOW = "servicenow.create_change"
 STEP_GO = "go.record"  # SPEC-009: records a go or no-go; writes nothing outside Postgres
 STEPS = (STEP_JIRA, STEP_SNOW)  # in this order; each is idempotent on its own
+# SPEC-011: closing a release that is out, after the watch.
+KIND_CLOSE, KIND_CLOSE_ISSUES = "release_close", "release_close_issues"
+STEP_RELEASE, STEP_CLOSE = "jira.release_version", "servicenow.close_change"
+STEP_ROLLBACK = "rollback.recommend"  # recorded only: a person rolls back, never Thalam
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,7 @@ class ReleaseRecords:
 
     kind: ClassVar[str] = KIND
     check_run_id: ClassVar[int | None] = None  # release records rest on no readiness run
+    watch_run_id: ClassVar[int | None] = None
 
     @property
     def idempotency_key(self) -> str:
@@ -81,6 +86,7 @@ class GoNoGo:
     version: str
     call: str  # "go" | "no-go"
     check_run_id: int
+    watch_run_id: ClassVar[int | None] = None
 
     def __post_init__(self) -> None:
         if not COMPONENT.fullmatch(self.component):
@@ -104,6 +110,57 @@ class GoNoGo:
 
     @property
     def label(self) -> str:
+        return f"{self.component} {self.version}"
+
+
+@dataclass(frozen=True)
+class CloseRelease:
+    """Close the records of a release the watch has judged (SPEC-011-R7). The call and the run both
+    come from the stored watch run: nobody, model or person, chooses "healthy"."""
+
+    component: str
+    version: str
+    call: str  # "healthy" | "degraded"
+    watch_run_id: int
+
+    check_run_id: ClassVar[int | None] = None
+
+    def __post_init__(self) -> None:
+        if not COMPONENT.fullmatch(self.component):
+            raise ValueError("a component is 1 to 40 of a-z, 0-9 and -")
+        if not VERSION.fullmatch(self.version):
+            raise ValueError("a version is three numbers joined by dots")
+        if self.call not in ("healthy", "degraded"):
+            raise ValueError("a close is for a healthy or a degraded watch")
+        if self.watch_run_id < 1:
+            raise ValueError("a watch run is a positive number")
+
+    @property
+    def kind(self) -> str:
+        return KIND_CLOSE if self.call == "healthy" else KIND_CLOSE_ISSUES
+
+    @property
+    def steps(self) -> tuple[str, str]:
+        # Healthy: the change first. It is the write most likely to be refused (a person must have
+        # advanced it), and then nothing at all has happened.
+        return ((STEP_CLOSE, STEP_RELEASE) if self.call == "healthy"
+                else (STEP_ROLLBACK, STEP_CLOSE))
+
+    @property
+    def outcome(self) -> str:
+        """ServiceNow's close code."""
+        return "successful" if self.call == "healthy" else "successful_issues"
+
+    @property
+    def idempotency_key(self) -> str:
+        return f"{self.kind}:{self.component}@{self.version}:watch{self.watch_run_id}"
+
+    @property
+    def correlation_id(self) -> str:
+        return f"{self.component}@{self.version}"
+
+    @property
+    def jira_version_name(self) -> str:
         return f"{self.component} {self.version}"
 
 

@@ -104,7 +104,9 @@ def _read_releases(session: Session) -> dict[tuple[str, str], _Stored]:
     for release_id, kind, state, start, end, at in session.execute(
             select(models.ReleaseEvent.release_id, models.ReleaseEvent.kind,
                    models.ReleaseEvent.state, models.ReleaseEvent.window_start,
-                   models.ReleaseEvent.window_end, models.ReleaseEvent.at)):
+                   models.ReleaseEvent.window_end, models.ReleaseEvent.at)
+            # Only the files' own history is compared with the files (SPEC-011-R2).
+            .where(models.ReleaseEvent.source == "files")):
         window = (start, end) if start is not None and end is not None else None
         by_id[release_id].events.append(_Key(kind, state, window, at.astimezone(UTC)))
     for row in by_id.values():

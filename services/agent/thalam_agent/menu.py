@@ -23,6 +23,7 @@ class Lookup(StrEnum):
     READINESS = "readiness"
     PROPOSE_GO_NO_GO = "propose_go_no_go"
     NOTES = "notes"
+    WATCH = "watch"
     CALENDAR = "calendar"
     NONE = "none"
 
@@ -49,13 +50,16 @@ MENU = {
                               "readiness run, for a person to approve; it releases nothing"),
     Lookup.NOTES: ("the stored release-notes draft of one release, for engineers, customers or "
                    "the CAB, each line with its source; it drafts nothing"),
+    Lookup.WATCH: ("how one release is doing since it was deployed: healthy or degraded, errors, "
+                   "latency, traffic, saturation, from the stored post-release watch; it "
+                   "watches nothing"),
     Lookup.CALENDAR: ("the weekly release calendar digest, with freezes and conflicts flagged, "
                       "and the iCal feed; not a plain list of releases on one day"),
     Lookup.NONE: "anything else",
 }
 NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE,
                            Lookup.PROPOSE_RELEASE, Lookup.READINESS, Lookup.PROPOSE_GO_NO_GO,
-                           Lookup.NOTES})
+                           Lookup.NOTES, Lookup.WATCH})
 # These act on one release, so the person must have written which one in this very question.
 PROPOSALS = frozenset({Lookup.PROPOSE_RELEASE, Lookup.PROPOSE_GO_NO_GO})
 TAKES_COMPONENT = NEEDS_RELEASE | {Lookup.UPSTREAM, Lookup.DOWNSTREAM, Lookup.RELEASES}

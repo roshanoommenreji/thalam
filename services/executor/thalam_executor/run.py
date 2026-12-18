@@ -12,16 +12,27 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
+from typing import Any
 
 from sqlalchemy import Connection
 from thalam_shared import policy
 from thalam_shared.graph import Graph, UnknownName, in_freeze, release
-from thalam_shared.policy import CheckInput
+from thalam_shared.policy import CheckInput, WatchInput
 from thalam_shared.policy import Verdict as PolicyVerdict
-from thalam_shared.proposals import KIND_GO, KIND_NO_GO, STEP_GO, STEPS, ReleaseRecords
+from thalam_shared.proposals import (
+    KIND_CLOSE,
+    KIND_CLOSE_ISSUES,
+    KIND_GO,
+    KIND_NO_GO,
+    STEP_GO,
+    STEP_ROLLBACK,
+    STEPS,
+    CloseRelease,
+    ReleaseRecords,
+)
 
 from thalam_executor import gate, store
-from thalam_executor.steps import StepFailed, Writer
+from thalam_executor.steps import StepFailed
 
 Begin = Callable[[], AbstractContextManager[Connection]]
 ReadGraph = Callable[[], AbstractContextManager[Graph]]
@@ -30,7 +41,7 @@ DRY_RUN, LIVE = "dry-run", "live"
 MODES = (DRY_RUN, LIVE)
 
 
-def run_once(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Writer] | None,
+def run_once(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Any] | None,
              mode: str, minutes: int, classify: Classify = policy.classify,
              max_age: int = 60) -> list[str]:
     """Process every proposal that needs it. Returns plain report lines."""
@@ -55,7 +66,7 @@ def run_once(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Writer] 
     return report
 
 
-def _act(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Writer] | None, mode: str,
+def _act(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Any] | None, mode: str,
          c: store.Candidate, classify: Classify) -> str:
     record = ReleaseRecords(c.component, c.version)  # validated again, from the database
     with read_graph() as graph:
@@ -66,6 +77,8 @@ def _act(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Writer] | No
             state, frozen = "unknown", False  # the policy turns this into never/unknown
     if c.kind in (KIND_GO, KIND_NO_GO):
         return _record_go(begin, mode, c, state, frozen, classify)
+    if c.kind in (KIND_CLOSE, KIND_CLOSE_ISSUES):
+        return _close(begin, writers, mode, c, state, frozen, classify)
     taken: list[str] = []
     finished = [s for s in STEPS if c.done(s)]  # real work only: a would_do is not work
     for step in STEPS:
@@ -128,3 +141,51 @@ def _record_go(begin: Begin, mode: str, c: store.Candidate, state: str, frozen: 
         store.record_outcome(connection, c.number, "done")
     taken.append("done")
     return "; ".join(taken)
+
+
+def _close(begin: Begin, writers: Mapping[str, Any] | None, mode: str, c: store.Candidate,
+           state: str, frozen: bool, classify: Classify) -> str:
+    """Close a release's records (SPEC-011-R10, R11). The call is the proposal's kind, checked by
+    the policy against the watch run it cites, before every step. The rollback recommendation is
+    a record and calls nothing: a person rolls back."""
+    call = "healthy" if c.kind == KIND_CLOSE else "degraded"
+    record = CloseRelease(c.component, c.version, call, c.watch_run_id)
+    taken: list[str] = []
+    finished = [s for s in record.steps if c.done(s)]
+    for step in record.steps:
+        if c.done(step):
+            continue
+        said = classify(step, state, frozen, outcome=record.outcome,
+                        post_release_check=c.watch_verdict == "healthy" and c.watch_fresh,
+                        watch=WatchInput(c.watch_verdict, c.watch_fresh))
+        if said.klass != "ask":
+            with begin() as connection:
+                store.record_outcome(connection, c.number, "partial" if finished else "refused")
+            return f"refused by policy before {step}: {said.reason}"
+        if mode == DRY_RUN:
+            if not c.has(step, "would_do"):
+                with begin() as connection:
+                    store.record_execution(connection, c.number, step, "would_do", "dry-run")
+                taken.append(f"would do {step}")
+            continue
+        if step == STEP_ROLLBACK:
+            result, detail = "done", "rollback recommended"
+        else:
+            assert writers is not None  # run_once checked
+            try:
+                result, detail = writers[step].ensure(record)
+            except StepFailed as exc:
+                with begin() as connection:
+                    store.record_execution(connection, c.number, step, "failed", exc.detail)
+                return f"{step} failed ({exc.detail}); it will be tried again"
+        with begin() as connection:
+            store.record_execution(connection, c.number, step, result, detail)
+        finished.append(step)
+        taken.append(f"{step} {result}")
+    if mode == LIVE:
+        with begin() as connection:
+            if call == "healthy":
+                store.record_released(connection, c.component, c.version)
+            store.record_outcome(connection, c.number, "done")
+        taken.append("done")
+    return "; ".join(taken) or "nothing to do"

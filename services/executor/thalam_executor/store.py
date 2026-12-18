@@ -17,6 +17,7 @@ from thalam_shared.graph import Graph
 from thalam_shared.graph_read import load_graph
 
 Begin = Callable[[], AbstractContextManager[Connection]]
+WATCH_MAX_AGE_MINUTES = 60  # an older watch cannot back a successful close (SPEC-011)
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,9 @@ class Candidate:
     kind: str = "release_records"  # or release_go | release_no_go (SPEC-009)
     check_verdict: str = ""  # the cited readiness run's verdict, "" when none is cited
     fresh: bool = False  # the run was young enough when the proposal was filed (database clock)
+    watch_run_id: int = 0  # for a close: the watch run it cites, 0 otherwise
+    watch_verdict: str = ""
+    watch_fresh: bool = False  # the watch was young enough when the proposal was filed
 
     def done(self, step: str) -> bool:
         return any(s == step and r in ("done", "already_done") for s, r in self.steps)
@@ -59,10 +63,13 @@ CANDIDATES = text("""
     SELECT p.id, p.component, p.version, p.status, coalesce(d.verdict, ''),
            p.at <= now() - make_interval(mins => :minutes) AS expired,
            p.kind, coalesce(cr.verdict, ''),
-           coalesce(p.at - cr.at <= make_interval(mins => :max_age), false) AS fresh
+           coalesce(p.at - cr.at <= make_interval(mins => :max_age), false) AS fresh,
+           coalesce(p.watch_run_id, 0), coalesce(w.verdict, ''),
+           coalesce(p.at - w.at <= make_interval(mins => :watch_age), false) AS watch_fresh
     FROM proposal p
     LEFT JOIN decision d ON d.proposal_id = p.id
     LEFT JOIN check_run cr ON cr.id = p.check_run_id
+    LEFT JOIN watch_run w ON w.id = p.watch_run_id
     WHERE NOT EXISTS (SELECT 1 FROM outcome o WHERE o.proposal_id = p.id)
       AND (p.status = 'refused' OR d.verdict IS NOT NULL
            OR p.at <= now() - make_interval(mins => :minutes))
@@ -75,7 +82,8 @@ STEPS = text("""
 
 
 def candidates(connection: Connection, minutes: int, max_age: int = 60) -> list[Candidate]:
-    rows = connection.execute(CANDIDATES, {"minutes": minutes, "max_age": max_age}).all()
+    rows = connection.execute(CANDIDATES, {"minutes": minutes, "max_age": max_age,
+                                           "watch_age": WATCH_MAX_AGE_MINUTES}).all()
     steps: dict[int, list[tuple[str, str]]] = {row[0]: [] for row in rows}
     failed: dict[int, int] = {}
     if rows:
@@ -89,7 +97,8 @@ def candidates(connection: Connection, minutes: int, max_age: int = 60) -> list[
             else:
                 failed.pop(number, None)
     return [Candidate(row[0], row[1], row[2], row[3], row[4], bool(row[5]),
-                      tuple(steps[row[0]]), failed.get(row[0]), row[6], row[7], bool(row[8]))
+                      tuple(steps[row[0]]), failed.get(row[0]), row[6], row[7], bool(row[8]),
+                      row[9], row[10], bool(row[11]))
             for row in rows]
 
 
@@ -99,6 +108,16 @@ def record_execution(connection: Connection, number: int, step: str, result: str
         text("INSERT INTO execution (proposal_id, step, result, detail)"
              " VALUES (:id, :step, :result, :detail)"),
         {"id": number, "step": step, "result": result, "detail": detail})
+
+
+def record_released(connection: Connection, component: str, version: str) -> None:
+    """The release's last state, after a healthy close (SPEC-011-R11). Once only."""
+    connection.execute(text(
+        "INSERT INTO release_event (release_id, kind, state, at, source)"
+        " SELECT r.id, 'state', 'released', clock_timestamp(), 'runtime' FROM release r"
+        " JOIN component c ON c.id = r.component_id WHERE c.name = :c AND r.version = :v"
+        " AND NOT EXISTS (SELECT 1 FROM release_event e WHERE e.release_id = r.id"
+        "                 AND e.state = 'released')"), {"c": component, "v": version})
 
 
 def record_outcome(connection: Connection, number: int, result: str) -> None:

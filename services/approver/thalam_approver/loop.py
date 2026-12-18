@@ -19,7 +19,7 @@ from contextlib import AbstractContextManager
 from sqlalchemy import Connection
 from thalam_shared.approval import Timings
 from thalam_shared.outcomes import notice, words_for
-from thalam_shared.proposals import KIND
+from thalam_shared.proposals import KIND_CLOSE, KIND_CLOSE_ISSUES, KIND_GO, KIND_NO_GO
 
 from thalam_approver import card, schedule, store
 from thalam_approver.slack_io import Slack, SlackError
@@ -77,9 +77,11 @@ class Loop:
         channel = w.card_channel or self._channel
         if kind == "card":
             go = (card.GoCard(w.kind, w.check_run_id or 0, w.run_age or 0, w.blocking)
-                  if w.kind != KIND else None)
+                  if w.kind in (KIND_GO, KIND_NO_GO) else None)
+            close = (card.CloseCard(w.kind, w.watch_run_id or 0, w.run_age or 0, w.signals)
+                     if w.kind in (KIND_CLOSE, KIND_CLOSE_ISSUES) else None)
             blocks, text = card.open_card(w.number, w.component, w.version, w.policy_class,
-                                          w.filed_by, w.age, go)
+                                          w.filed_by, w.age, go, close)
             return self._slack.post(channel, blocks, text)
         assert w.card_ts is not None  # schedule.due only returns later steps once a card exists
         thread = w.card_ts

@@ -1,4 +1,4 @@
--- Thalam's five application roles (SPEC-002-R3, SPEC-003-R10, SPEC-007-R2): Kaval's split, one layer down
+-- Thalam's application roles (SPEC-002-R3, SPEC-003-R10, SPEC-007-R2): Kaval's split, one layer down
 -- (CLAUDE.md rule 3).
 -- covers: SPEC-002-R3, SPEC-003-R10, SPEC-007-R2
 --
@@ -35,7 +35,7 @@ DECLARE
   who text;
 BEGIN
   FOREACH who IN ARRAY ARRAY['loader', 'reader', 'agent', 'approver', 'executor', 'checker',
-                            'noter'] LOOP
+                            'noter', 'watcher'] LOOP
     BEGIN
       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'thalam_' || who) THEN
         EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', 'thalam_' || who,
@@ -52,12 +52,14 @@ BEGIN
   -- The ALTER branch never resets these, and on a managed server it could not: refuse instead.
   IF EXISTS (SELECT FROM pg_roles
              WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',
-                                 'thalam_executor', 'thalam_checker', 'thalam_noter')
+                                 'thalam_executor', 'thalam_checker', 'thalam_noter',
+                                 'thalam_watcher')
                AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))
      OR EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
                 WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent',
                                     'thalam_approver', 'thalam_executor',
-                                    'thalam_checker', 'thalam_noter')) THEN
+                                    'thalam_checker', 'thalam_noter',
+                                 'thalam_watcher')) THEN
     RAISE EXCEPTION 'an application role holds a privilege or membership it must not';
   END IF;
 END $$;
@@ -70,16 +72,20 @@ DO $$
 BEGIN
   EXECUTE format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO thalam_loader, thalam_reader, thalam_agent,
-                 thalam_approver, thalam_executor, thalam_checker, thalam_noter',
+                 thalam_approver, thalam_executor, thalam_checker, thalam_noter,
+  thalam_watcher',
                  current_database());
 END $$;
 
 GRANT USAGE ON SCHEMA public TO thalam_loader, thalam_reader, thalam_agent, thalam_approver,
-  thalam_executor, thalam_checker, thalam_noter;
+  thalam_executor, thalam_checker, thalam_noter,
+  thalam_watcher;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
-  thalam_approver, thalam_executor, thalam_checker, thalam_noter;
+  thalam_approver, thalam_executor, thalam_checker, thalam_noter,
+  thalam_watcher;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
-  thalam_approver, thalam_executor, thalam_checker, thalam_noter;
+  thalam_approver, thalam_executor, thalam_checker, thalam_noter,
+  thalam_watcher;
 
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO thalam_reader;
 
@@ -99,7 +105,8 @@ REVOKE ALL ON SEQUENCE model_call_id_seq FROM thalam_loader;
 REVOKE ALL ON SEQUENCE proposal_id_seq, decision_id_seq, execution_id_seq, outcome_id_seq,
   approval_notice_id_seq, check_run_id_seq, check_result_id_seq,
   release_evidence_id_seq, release_notes_id_seq, release_note_line_id_seq,
-  release_note_cite_id_seq, release_fact_id_seq FROM thalam_loader;
+  release_note_cite_id_seq, release_fact_id_seq, deployment_id_seq, watch_run_id_seq,
+  watch_signal_id_seq FROM thalam_loader;
 
 -- The chat agent (SPEC-003-R10): reads the graph, keeps its own checkpoints, appends audit rows.
 -- It may not read audit rows back, and may create nothing. Its INSERT needs no sequence grant: an
@@ -160,3 +167,19 @@ GRANT SELECT ON component, dependency, release, release_need, release_event, rel
   calendar_window, release_fact, check_run, check_result TO thalam_noter;
 GRANT SELECT, INSERT ON release_notes, release_note_line, release_note_cite TO thalam_noter;
 GRANT SELECT ON release_notes, release_note_line, release_note_cite TO thalam_agent;
+
+-- The post-release watch (SPEC-011-R12). Three more append-only tables, no UPDATE or DELETE.
+-- `make deploy` stands in for a pipeline and records the deployment as the loader, so the watcher
+-- cannot change a release's state. The watcher reads the graph and the deployments, appends its
+-- runs and files a proposal; it cannot decide or execute. The executor writes the one state event
+-- that follows an approved healthy close.
+GRANT SELECT, INSERT ON deployment TO thalam_loader;
+GRANT SELECT ON component, dependency, release, release_need, release_event, release_item,
+  calendar_window, deployment, outcome TO thalam_watcher;
+GRANT SELECT, INSERT ON watch_run, watch_signal, proposal TO thalam_watcher;
+GRANT SELECT ON deployment, watch_run, watch_signal TO thalam_agent;
+GRANT SELECT ON watch_run, watch_signal TO thalam_approver;
+GRANT SELECT ON watch_run TO thalam_executor;
+GRANT INSERT ON release_event TO thalam_executor;
+-- release_event's id is a serial, not an identity column, so this one INSERT needs its counter.
+GRANT USAGE ON SEQUENCE release_event_id_seq TO thalam_executor;

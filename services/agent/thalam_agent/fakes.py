@@ -104,6 +104,16 @@ class StaticNotes:
         return self._latest
 
 
+class StaticWatches:
+    """A stored watch that is whatever the test says."""
+
+    def __init__(self, watched: Any) -> None:
+        self._watched = watched
+
+    def latest(self, component: str, version: str) -> Any:
+        return self._watched
+
+
 class StaticReadiness:
     """A readiness source with one stored run for every release, for evals and tests."""
 
