@@ -155,14 +155,13 @@ sandboxes; a denied proposal changes nothing.
 - [x] Release calendar with freeze windows; iCal (RFC 5545) feed; weekly digest
 - [ ] Publishing the notes and the feed through the executor (later slice); ServiceNow change windows in the feed
 
-## Phase 6 — Post-release verification · `[ ]`
+## Phase 6 — Post-release verification · `[x]`
 
 - [x] Watch golden signals vs the pre-release baseline for a set window (SPEC-011; live proof
       2026-12-18, Lab 10)
 - [x] Healthy → propose "release Jira version, close change successful"; degraded → propose
       rollback and "close change with issues" (SPEC-011; rollback is recorded, never carried out)
-- [ ] DORA's key metrics per team (deployment frequency, lead time, change failure rate, time to
-      restore) (SPEC-012, not written yet)
+- DORA's metrics moved after Phase 7 (Roshan, 2026-12-18); see below
 
 ## Phase 7 — Kubernetes and Azure · `[ ]`
 
@@ -174,6 +173,14 @@ Kaval's path, moved to Azure ([ADR-0012](docs/adr/0012-microsoft-foundry-and-azu
 2. k3d, then k3s on a Cobalt Arm VM or AKS with an Arm node pool, chosen and priced on the day.
 3. Helm, Flux, staging on demand, signed images, promotion by digest, restore drills.
 4. Secrets move from `.env` to Azure Key Vault.
+
+Three slices: first boot on one Arm VM with k3s ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md),
+Draft), then the other services, then delivery (Flux, signing, promotion, restore drill).
+
+Then, before Phase 8:
+
+- [ ] DORA's key metrics per team (deployment frequency, lead time, change failure rate, time to
+      restore) (spec not written yet)
 
 ## Phase 8 — Harden and publish · `[ ]`
 
