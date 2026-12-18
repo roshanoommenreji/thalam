@@ -9,8 +9,9 @@ session's VM; k3s runs Postgres, Ollama and the gateway from one Helm chart.
 **Spec:** [SPEC-012](../SPEC-012-phase-7-first-boot.md) · [ADR-0025](../../adr/0025-phase-7-one-vm-and-its-brake.md)
 
 **Constraints:** every number in `guardrails.json` once; no resource name, address or ID in git; the
-agent holds no write credential; images `linux/arm64`, pinned by digest; Claude Code never runs
-`terraform destroy` or `make staging-down`.
+agent holds no write credential; images `linux/arm64`, pinned by digest; Claude Code does not run
+`terraform destroy` or `make staging-down` while `.claude/settings.json` denies it (ADR-0025
+decision 6).
 
 **Gates (Roshan's go):** registering resource providers (T1); `guardrails-apply` (T7); copying
 secrets to Key Vault (T7); `staging-up` (T8); any push or merge.
@@ -28,14 +29,13 @@ secrets to Key Vault (T7); `staging-up` (T8); any push or merge.
 
 ### T2 — Numbers and policy (R1)
 Files: `guardrails.json`, `policy/vm.json` (new), `policy.tf`, `tests/test_azure_policy.py`,
-`scripts/dev/test_budget_wiring.py`, `.claude/settings.json`, `docs/cost/README.md`.
+`scripts/dev/test_budget_wiring.py`, `docs/cost/README.md`.
 - [ ] Add `hosting`: `vm_name` `thalam-staging`, `vm_size`, `os_disk_gb` 64, `max_hours` 6,
       `inr_per_hour` 13.5. Take VMs off `not_allowed_types`; scale sets and AKS stay.
 - [ ] Failing tests: wrong name, wrong size, 128 GB disk, a data disk, `centralindia`, and a size sent
       as text are refused; the approved VM passes (the ADR-0014 capacity lesson).
 - [ ] `vm.json` and its policy reference; all parameters from the file.
-- [ ] Wiring test: documents quote the hosting numbers; 24 h × `inr_per_hour` is under alarm 1; the
-      deny list in `.claude/settings.json` includes `Bash(make staging-down:*)`.
+- [ ] Wiring test: documents quote the hosting numbers; 24 h × `inr_per_hour` is under alarm 1.
 
 ### T3 — Key Vault and the sweep (R6, R8)
 Files: `modules/azure-guardrails/vault.tf` (new), `variables.tf`, `envs/azure/main.tf`,

@@ -1,6 +1,6 @@
 # ADR-0025 — One Arm VM for Phase 7, and the brake that deletes it
 
-- **Status:** Proposed (accepted when Roshan approves the SPEC-012 plan)
+- **Status:** Accepted (Roshan approved it with the SPEC-012 plan, 2026-12-18)
 - **Date:** 2026-12-18
 - **Deciders:** Roshan
 - **Story:** THL-8 · amends [ADR-0014](0014-azure-cost-guardrails.md) · [SPEC-012](../specs/SPEC-012-phase-7-first-boot.md)
@@ -29,7 +29,10 @@ needs about 16 GB. AKS was considered: its documentation asks for a system pool 
    itself and read the vault.
 5. **Key Vault lives with the guardrails** (permanent, RBAC), the VM in a second Terraform root, so
    deleting the VM cannot delete a guardrail.
-6. **Claude Code is denied `make staging-down`**, as it is denied `terraform destroy`.
+6. **Claude Code may run `make staging-down`** (Roshan, 2026-12-18), which destroys the staging root
+   only. It takes effect when Roshan removes `Bash(terraform destroy:*)` from
+   `.claude/settings.json`; until then `staging-down` is Roshan's. Destroying the guardrail root
+   stays denied.
 
 ## The worst case
 
