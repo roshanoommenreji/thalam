@@ -102,6 +102,10 @@ T1 also saw: aliases `virtualMachines/sku.name`, `storageProfile.osDisk.diskSize
 proven: the image build (first runs in CI), the cloud-init boot, the NetworkPolicy and the policy
 rule against real Azure. T7's two gated steps and all of T8 remain.
 
+**Progress, 2026-12-19:** the gated steps are done and the VM booted, answered and was deleted
+(figures in Lab 11). T8 still open: brake dry run, refused size, port scan, `--expect-staging`
+sweep, second boot, overnight VM, self-shutdown.
+
 ## Coverage
 
 R1 T1, T2 · R2 T5 · R3 T7, T8 · R4 T4, T8 · R5 T7, T8 · R6 T3, T8 · R7 T7, T8 · R8 T3, T7 ·
