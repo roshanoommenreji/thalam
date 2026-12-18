@@ -8,7 +8,7 @@ import tf
 
 SUB = "00000000-0000-0000-0000-000000000000"
 ENV = {"ANTHROPIC_FOUNDRY_RESOURCE": "xxxx-foundry", "THALAM_ALERT_EMAIL": "you@example.com",
-       "SEARCH_SERVICE_NAME": "xxxx-search"}
+       "SEARCH_SERVICE_NAME": "xxxx-search", "KEY_VAULT_NAME": "xxxx-vault"}
 
 
 class FakeRun:
@@ -39,6 +39,8 @@ def test_plan_passes_the_three_values_as_environment_variables_only() -> None:
         assert env["TF_VAR_foundry_name"] == "xxxx-foundry"
         assert env["TF_VAR_alert_email"] == "you@example.com"
         assert env["TF_VAR_search_name"] == "xxxx-search"
+        assert env["TF_VAR_key_vault_name"] == "xxxx-vault"  # covers: SPEC-012-R8
+        assert "xxxx-vault" not in " ".join(args)
         joined = " ".join(args)
         assert SUB not in joined and "xxxx-foundry" not in joined and "you@" not in joined
         assert "xxxx-search" not in joined

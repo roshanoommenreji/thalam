@@ -1,8 +1,9 @@
 """Run Terraform for infra/envs/azure (ADR-0014): `make guardrails-plan`, then `guardrails-apply`.
 
-Three values reach Terraform as environment variables only, so none is in git or on a command line:
-the subscription (`az account show`), the Foundry name (ANTHROPIC_FOUNDRY_RESOURCE) and the alert
-e-mail (THALAM_ALERT_EMAIL), the last two read from .env as data, never run as shell. `apply` takes
+These values reach Terraform as environment variables only, so none is in git or on a command line:
+the subscription (`az account show`), the Foundry, search and Key Vault names
+(ANTHROPIC_FOUNDRY_RESOURCE, SEARCH_SERVICE_NAME, KEY_VAULT_NAME) and the alert e-mail
+(THALAM_ALERT_EMAIL), read from .env as data, never run as shell. `apply` takes
 only the plan `plan` saved, so what is applied is what was reviewed. There is no destroy here: run
 it yourself if you ever mean it.
 """
@@ -44,6 +45,10 @@ def main(argv: list[str] | None = None, run: Run = real_run, env: dict[str, str]
     if not azure_cli.RESOURCE_NAME.match(search):
         print("FAIL  set SEARCH_SERVICE_NAME in .env to the Foundry IQ name (not a URL)")
         return 1
+    vault = values.get("KEY_VAULT_NAME", "")
+    if not azure_cli.RESOURCE_NAME.match(vault) or len(vault) > 24:
+        print("FAIL  set KEY_VAULT_NAME in .env to a vault name of up to 24 characters")
+        return 1
     if "@" not in email:
         print("FAIL  set THALAM_ALERT_EMAIL in .env to where the budget alerts should go")
         return 1
@@ -58,6 +63,7 @@ def main(argv: list[str] | None = None, run: Run = real_run, env: dict[str, str]
         "TF_VAR_foundry_name": name,
         "TF_VAR_alert_email": email,
         "TF_VAR_search_name": search,
+        "TF_VAR_key_vault_name": vault,
     }
     code, _ = run(["terraform", CHDIR, "init", "-input=false"], child, False)
     if code != 0:

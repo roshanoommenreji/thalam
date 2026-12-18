@@ -192,4 +192,10 @@ def test_the_brake_role_can_only_read_and_delete_deployments_on_the_one_account(
     assert re.search(r"principal_id\s*=\s*azurerm_automation_account\.brake\.identity", assignment)
     # No other role is granted to the brake's identity anywhere in the module.
     module_tf = "".join(p.read_text(encoding="utf-8") for p in MODULE.glob("*.tf"))
-    assert module_tf.count('resource "azurerm_role_assignment"') == 1
+    assert module_tf.count("azurerm_automation_account.brake.identity") == 1
+    # The only other assignment is the person's own, on the vault (SPEC-012-R8).
+    assert re.findall(r'resource "azurerm_role_assignment" "(\w+)"', module_tf) == [
+        "brake", "vault_owner"]
+    owner = _block((MODULE / "vault.tf").read_text(encoding="utf-8"),
+                   "azurerm_role_assignment", "vault_owner")
+    assert re.search(r"principal_id\s*=\s*data\.azurerm_client_config\.current\.object_id", owner)
