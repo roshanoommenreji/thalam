@@ -175,7 +175,7 @@ Kaval's path, moved to Azure ([ADR-0012](docs/adr/0012-microsoft-foundry-and-azu
 4. Secrets move from `.env` to Azure Key Vault.
 
 Three slices: first boot on one Arm VM with k3s ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md),
-Draft), then the other services, then delivery (Flux, signing, promotion, restore drill).
+approved), then the other services, then delivery (Flux, signing, promotion, restore drill).
 
 Then, before Phase 8:
 

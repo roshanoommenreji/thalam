@@ -1,8 +1,8 @@
 # SPEC-012 — Phase 7, slice 1: first boot on Azure
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 7 · THL-8
-- **Approved by / date:** (not yet)
+- **Approved by / date:** Roshan, 2026-12-18
 
 > One page. `CLAUDE.md` wins over anything written here.
 
