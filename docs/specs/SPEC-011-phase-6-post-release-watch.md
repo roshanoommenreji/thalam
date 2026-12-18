@@ -1,8 +1,8 @@
 # SPEC-011 — Phase 6: the post-release watch
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 6 · THL-7
-- **Approved by / date:** <Roshan, date> (Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-18, as written, including the freeze exemption in question 8
 
 > `CLAUDE.md` wins over anything written here. Drafted on 2026-12-18
 > ([ADR-0010](../adr/0010-ai-dlc-spec-driven-workflow.md)). Questions 1 to 4 were asked and answered
