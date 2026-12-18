@@ -6,14 +6,17 @@
 # input shape:
 #   {
 #     "step":    "jira.create_version" | "servicenow.create_change" | "servicenow.close_change"
-#                | "go.record",
+#                | "go.record" | "jira.release_version" | "rollback.recommend",
 #     "release": {"state": "<lifecycle state>", "in_freeze": true | false},
-#     "outcome": "successful" | ...        (close_change only)
+#     "outcome": "successful" | "successful_issues"   (close_change only)
 #     "post_release_check": true | false   (close_change only)
 #     "check":   {"call": "go" | "no-go", "verdict": "go" | "no-go", "fresh": true | false}
 #                                          (go.record only: what is being recorded, what the
 #                                           readiness run said, and whether it was young enough
 #                                           when the proposal was filed; SPEC-009)
+#     "watch":   {"verdict": "healthy" | "degraded" | "unknown", "fresh": true | false}
+#                                          (the three close steps only: the watch run the
+#                                           proposal cites; SPEC-011)
 #   }
 # output: data.thalam.policy.decision, {"class": "ask" | "never", "reason": "<word>"}
 #
@@ -29,8 +32,12 @@ import rego.v1
 
 known_steps := {
 	"jira.create_version", "servicenow.create_change", "servicenow.close_change",
-	"go.record",
+	"go.record", "jira.release_version", "rollback.recommend",
 }
+
+# The steps that close the records of a release that is already out (SPEC-011). A freeze stops
+# releasing; it does not stop writing down how a release went (SPEC-011-R9).
+close_steps := {"jira.release_version", "servicenow.close_change", "rollback.recommend"}
 
 # The nine lifecycle states (thalam_shared/lifecycle.py): three are final, six are open.
 final_states := {"released", "rolled_back", "cancelled"}
@@ -61,8 +68,41 @@ check_ok if {
 	check_known
 }
 
+watch_known if {
+	input.watch.verdict in {"healthy", "degraded", "unknown"}
+	is_boolean(input.watch.fresh)
+}
+
+outcome_known if input.step != "servicenow.close_change"
+
+outcome_known if input.outcome in {"successful", "successful_issues"}
+
+watch_ok if not input.step in close_steps
+
+watch_ok if {
+	input.step in close_steps
+	watch_known
+	outcome_known
+}
+
+# What says a release went well: only these need a healthy and recent watch.
+says_successful if input.step == "jira.release_version"
+
+says_successful if {
+	input.step == "servicenow.close_change"
+	input.outcome == "successful"
+}
+
+says_issues if input.step == "rollback.recommend"
+
+says_issues if {
+	input.step == "servicenow.close_change"
+	input.outcome == "successful_issues"
+}
+
 readable if {
 	step_known
+	watch_ok
 	state_known
 	freeze_known
 	check_ok
@@ -88,6 +128,7 @@ never_reason := "unknown" if {
 	input.check.fresh == false
 } else := "freeze" if {
 	not no_go
+	not input.step in close_steps
 	input.release.in_freeze == true
 } else := "state_final" if {
 	not no_go
@@ -96,6 +137,18 @@ never_reason := "unknown" if {
 	input.step == "servicenow.close_change"
 	input.outcome == "successful"
 	not input.post_release_check == true
+} else := "not_verifying" if {
+	input.step in close_steps
+	input.release.state != "verifying"
+} else := "watch_not_healthy" if {
+	says_successful
+	input.watch.verdict != "healthy"
+} else := "watch_stale" if {
+	says_successful
+	input.watch.fresh == false
+} else := "watch_not_degraded" if {
+	says_issues
+	input.watch.verdict != "degraded"
 }
 
 default decision := {"class": "never", "reason": "unknown"}

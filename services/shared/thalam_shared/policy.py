@@ -36,7 +36,8 @@ class Verdict(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
     klass: Literal["ask", "never"] = Field(alias="class")
     reason: Literal["", "unknown", "freeze", "state_final", "no_post_release_check",
-                    "check_blocking", "check_stale", "unavailable"]
+                    "check_blocking", "check_stale", "unavailable", "not_verifying",
+                    "watch_not_healthy", "watch_not_degraded", "watch_stale"]
 
     @property
     def allowed_to_ask(self) -> bool:
@@ -77,14 +78,25 @@ class CheckInput:
     fresh: bool
 
 
+@dataclass(frozen=True)
+class WatchInput:
+    """What a close step cites (SPEC-011-R8): the watch run's verdict, and whether it was young
+    enough when this is asked."""
+
+    verdict: str  # "healthy" | "degraded" | "unknown"
+    fresh: bool
+
+
 def classify(step: str, state: str, in_freeze: bool, *, outcome: str | None = None,
              post_release_check: bool | None = None, check: CheckInput | None = None,
-             run: Run = _run_opa) -> Verdict:
+             watch: WatchInput | None = None, run: Run = _run_opa) -> Verdict:
     """The class of one step for one release, as the graph shows it now."""
     document: dict[str, object] = {"step": step,
                                    "release": {"state": state, "in_freeze": in_freeze}}
     if check is not None:
         document["check"] = {"call": check.call, "verdict": check.verdict, "fresh": check.fresh}
+    if watch is not None:
+        document["watch"] = {"verdict": watch.verdict, "fresh": watch.fresh}
     if outcome is not None:
         document["outcome"] = outcome
     if post_release_check is not None:

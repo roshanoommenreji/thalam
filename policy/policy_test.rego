@@ -59,6 +59,7 @@ test_a_successful_close_without_a_post_release_check_is_never if {
 		"release": {"state": "verifying", "in_freeze": false},
 		"outcome": "successful",
 		"post_release_check": false,
+		"watch": {"verdict": "healthy", "fresh": true},
 	}
 }
 
@@ -68,6 +69,7 @@ test_a_close_with_the_check_done_is_ask if {
 		"release": {"state": "verifying", "in_freeze": false},
 		"outcome": "successful",
 		"post_release_check": true,
+		"watch": {"verdict": "healthy", "fresh": true},
 	}
 }
 
@@ -76,6 +78,7 @@ test_a_missing_check_field_is_not_a_check if {
 		"step": "servicenow.close_change",
 		"release": {"state": "verifying", "in_freeze": false},
 		"outcome": "successful",
+		"watch": {"verdict": "healthy", "fresh": true},
 	}
 }
 
@@ -130,6 +133,7 @@ well_formed(d) if {
 	d.reason in {
 		"unknown", "freeze", "state_final", "no_post_release_check",
 		"check_blocking", "check_stale",
+		"not_verifying", "watch_not_healthy", "watch_not_degraded", "watch_stale",
 	}
 }
 
@@ -274,5 +278,104 @@ test_the_other_steps_ignore_a_check_entirely if {
 		"step": "jira.create_version",
 		"release": ready,
 		"check": {"call": "go", "verdict": "no-go", "fresh": false},
+	}
+}
+
+# SPEC-011-R8, R9: closing a release rests on a watch run, and a freeze does not stop it.
+# covers: SPEC-011-R8
+# covers: SPEC-011-R9
+
+healthy := {"verdict": "healthy", "fresh": true}
+
+degraded := {"verdict": "degraded", "fresh": true}
+
+verifying := {"state": "verifying", "in_freeze": false}
+
+close(step, outcome, watch, release) := {
+	"step": step,
+	"release": release,
+	"outcome": outcome,
+	"post_release_check": healthy_and_fresh(watch),
+	"watch": watch,
+}
+
+healthy_and_fresh(watch) := true if {
+	watch == healthy
+} else := false
+
+good_closes := [
+	{"step": "jira.release_version", "outcome": "successful", "watch": healthy},
+	{"step": "servicenow.close_change", "outcome": "successful", "watch": healthy},
+	{"step": "servicenow.close_change", "outcome": "successful_issues", "watch": degraded},
+	{"step": "rollback.recommend", "outcome": "successful_issues", "watch": degraded},
+]
+
+test_each_close_step_is_ask_on_the_watch_it_needs_even_in_a_freeze if {
+	every c in good_closes {
+		every freeze in [true, false] {
+			release := {"state": "verifying", "in_freeze": freeze}
+			policy.decision == {"class": "ask", "reason": ""} with input as close(c.step, c.outcome, c.watch, release)
+		}
+	}
+}
+
+test_a_successful_close_on_anything_but_a_healthy_watch_is_never if {
+	every verdict in ["degraded", "unknown"] {
+		policy.decision.reason == "watch_not_healthy" with input as {
+			"step": "jira.release_version",
+			"release": verifying,
+			"watch": {"verdict": verdict, "fresh": true},
+		}
+		policy.decision.class == "never" with input as close(
+			"servicenow.close_change", "successful",
+			{"verdict": verdict, "fresh": true}, verifying,
+		)
+	}
+}
+
+test_a_successful_close_on_a_stale_watch_is_never if {
+	stale := {"verdict": "healthy", "fresh": false}
+	policy.decision == {"class": "never", "reason": "watch_stale"} with input as {
+		"step": "jira.release_version",
+		"release": verifying,
+		"watch": stale,
+	}
+	policy.decision.class == "never" with input as close("servicenow.close_change", "successful", stale, verifying)
+}
+
+test_closing_with_issues_needs_a_degraded_watch if {
+	every step in ["servicenow.close_change", "rollback.recommend"] {
+		policy.decision == {"class": "never", "reason": "watch_not_degraded"} with input as close(step, "successful_issues", healthy, verifying)
+	}
+}
+
+test_only_a_verifying_release_can_be_closed if {
+	every state in policy.open_states - {"verifying"} {
+		release := {"state": state, "in_freeze": false}
+		every c in good_closes {
+			policy.decision == {"class": "never", "reason": "not_verifying"} with input as close(c.step, c.outcome, c.watch, release)
+		}
+	}
+}
+
+test_a_close_step_without_a_readable_watch_or_outcome_is_never_unknown if {
+	every bad in [
+		{"step": "jira.release_version", "release": verifying},
+		{"step": "rollback.recommend", "release": verifying, "watch": {"verdict": "degraded"}},
+		{"step": "jira.release_version", "release": verifying, "watch": {"verdict": "ok", "fresh": true}},
+		{"step": "servicenow.close_change", "release": verifying, "watch": healthy},
+		{"step": "servicenow.close_change", "release": verifying, "watch": healthy, "outcome": "fine"},
+	] {
+		policy.decision == {"class": "never", "reason": "unknown"} with input as bad
+	}
+}
+
+test_the_freeze_exemption_is_only_for_the_close_steps if {
+	every step in ["jira.create_version", "servicenow.create_change"] {
+		policy.decision.reason == "freeze" with input as {
+			"step": step,
+			"release": {"state": "verifying", "in_freeze": true},
+			"watch": healthy,
+		}
 	}
 }

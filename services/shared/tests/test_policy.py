@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 from thalam_shared import policy
-from thalam_shared.policy import UNAVAILABLE, Verdict, classify
+from thalam_shared.policy import UNAVAILABLE, Verdict, WatchInput, classify
 
 REQUIRE = "THALAM_REQUIRE_OPA"
 ROOT = Path(__file__).resolve().parents[3]
@@ -44,9 +44,21 @@ def test_the_real_engine_agrees_with_the_rules() -> None:
         assert classify("servicenow.create_change", state, False) == Verdict(
             klass="never", reason="state_final")
     assert classify("servicenow.close_change", "verifying", False, outcome="successful",
-                    post_release_check=False) == Verdict(klass="never",
+                    post_release_check=False,
+                    watch=WatchInput("healthy", True)) == Verdict(klass="never",
                                                          reason="no_post_release_check")
     assert classify("slack.post", "ready", False) == Verdict(klass="never", reason="unknown")
+
+
+# covers: SPEC-011-R8
+# covers: SPEC-011-R9
+def test_the_real_engine_reads_a_watch() -> None:
+    healthy = WatchInput("healthy", True)
+    assert classify("jira.release_version", "verifying", True,
+                    watch=healthy).allowed_to_ask
+    assert classify("rollback.recommend", "verifying", False,
+                    watch=healthy).reason == "watch_not_degraded"
+    assert classify("jira.release_version", "verifying", False).reason == "unknown"
 
 
 def test_there_is_one_copy_of_the_policy() -> None:
