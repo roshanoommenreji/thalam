@@ -1,0 +1,7 @@
+# Scrapes the fake service (scripts/dev/fake_service.py) every 5 s (SPEC-011-R1).
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: fake-service
+    static_configs:
+      - targets: ["host.docker.internal:9100"]

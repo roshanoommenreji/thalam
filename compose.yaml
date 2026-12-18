@@ -1,4 +1,5 @@
-# Thalam's Phase 1 stack: Postgres only (SPEC-002-R1, proved by scripts/dev/test_compose.py).
+# Thalam's local stack: Postgres, plus Prometheus under the `watch` profile
+# (SPEC-002-R1, SPEC-011-R1, proved by scripts/dev/test_compose.py).
 #
 # Ollama and Langfuse join in Phase 2, their first user (ADR-0015). Nothing is built here, so
 # CLAUDE.md rule 2 (arm64 images) is not touched: the image is a multi-arch index pinned by digest,
@@ -26,6 +27,24 @@ services:
       retries: 12
     stop_grace_period: 60s # time for a clean shutdown checkpoint
     restart: unless-stopped
+
+  # The post-release watch's metrics (SPEC-011-R1). Off unless asked for with the `watch` profile
+  # (`make watch-up`): it costs memory and nothing else needs it. It scrapes the fake service on
+  # the host, which listens on the loopback address only.
+  prometheus:
+    profiles: [watch]
+    image: prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=1d
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: "no"
 
 volumes:
   pgdata:

@@ -1,5 +1,7 @@
-"""compose.yaml runs Postgres only: pinned, local-only, nothing built (SPEC-002-R1)."""
+"""compose.yaml runs Postgres, plus Prometheus when asked: pinned, local-only, nothing built
+(SPEC-002-R1, SPEC-011-R1)."""
 # covers: SPEC-002-R1
+# covers: SPEC-011-R1
 
 from __future__ import annotations
 
@@ -23,8 +25,19 @@ COMPOSE = _yaml("compose.yaml")
 POSTGRES = COMPOSE["services"]["postgres"]
 
 
-def test_postgres_is_the_only_service() -> None:
-    assert list(COMPOSE["services"]) == ["postgres"]
+def test_postgres_is_the_only_service_without_a_profile() -> None:
+    assert [n for n, s in COMPOSE["services"].items() if "profiles" not in s] == ["postgres"]
+    assert list(COMPOSE["services"]) == ["postgres", "prometheus"]
+
+
+def test_prometheus_is_pinned_local_and_off_unless_asked_for() -> None:
+    prometheus = COMPOSE["services"]["prometheus"]
+    assert re.match(r"^prom/prometheus:v[\w.-]+@sha256:[0-9a-f]{64}$", prometheus["image"])
+    assert prometheus["profiles"] == ["watch"]
+    assert prometheus["ports"] == ["127.0.0.1:9090:9090"]
+    assert "network_mode" not in prometheus
+    scrape = _yaml("deploy/prometheus.yml")["scrape_configs"][0]
+    assert scrape["static_configs"][0]["targets"] == ["host.docker.internal:9100"]
 
 
 def test_the_image_is_pinned_by_digest() -> None:
