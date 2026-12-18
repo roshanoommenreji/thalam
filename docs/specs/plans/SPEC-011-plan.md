@@ -38,6 +38,11 @@ Roshan approved (SPEC-011 question 8).
 
 ---
 
+**Correction at Task 9:** no fixture release was in `change_approved`, and `promo-svc` 1.3.0 is
+`cancelled`. `change_approved` was added to `payments-gw` 3.3.0 (the healthy proof) and, with `ready`, to
+`pricing-svc` 1.8.0 (the degraded one) instead. `payments-gw` 3.2.1 stays `ready`: it is the fixture's
+"approved in ServiceNow but not recorded here" case.
+
 ## File map
 
 | Path | New or changed | Responsibility |

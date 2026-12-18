@@ -1,4 +1,4 @@
-# K1: release-graph schema (Postgres, migrations 0001 to 0008)
+# K1: release-graph schema (Postgres, migrations 0001 to 0009)
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2), ACR-006 (ARCH-2.3), ACR-008 (ARCH-2.5), ACR-009 (ARCH-2.6), ACR-010 (ARCH-2.7) and ACR-011 (ARCH-2.8). Provider:
 > C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py`,
@@ -84,3 +84,16 @@ Any new table, column, constraint or state is a new Alembic revision and an ACR 
 Dropping or retyping anything is a major bump.
 
 Revision `0008` (`down_revision = '0007'`) makes `release_fact`, `release_notes`, `release_note_line` and `release_note_cite`: four append-only tables for release notes (SPEC-010). No existing table changes.
+
+Revision `0009` (`down_revision = '0008'`, ACR-012, SPEC-011):
+
+- New, append-only: `deployment` (`id`, `at`, `release_id` fk, `deployed_by`), `watch_run` (`id`, `at`,
+  `deployment_id` fk, `verdict` in `healthy`/`degraded`/`unknown`, `window_minutes` 2 to 1440) and
+  `watch_signal` (`id`, `watch_run_id` fk, `name` in `errors`/`latency`/`traffic`/`saturation`,
+  `baseline` and `observed` double `?`, `result` in `pass`/`fail`/`unknown`, unique per run and name).
+- `release_event.source`: `files` (default) or `runtime`. `make load` compares only `files` rows, so a
+  deployment does not make the next load fail.
+- `proposal.watch_run_id` fk `?`, set exactly for the kinds `release_close` and `release_close_issues`;
+  `check_run_id` is now set exactly for `release_go` and `release_no_go`.
+- `execution.step` also accepts `jira.release_version`, `servicenow.close_change` and
+  `rollback.recommend`. Twenty-four tables.

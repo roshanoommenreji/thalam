@@ -289,6 +289,20 @@ inputs = ["A component and a version", "Jira issues, seeded pull requests, the l
 outputs = ["release_notes, release_note_line and release_note_cite rows", "thalam-calendar.ics and a digest"]
 
 [[architecture.node]]
+id = "watcher"
+label = "Post-release watch"
+sub = "code decides, a person closes"
+kind = "service"
+phase = 6
+col = 6
+row = 1.2
+access = "reads the local metrics and the graph; writes only its runs and the close proposal"
+code = "`services/watcher/thalam_watcher/` (`make deploy`, `make watch`), run as the Postgres roles `thalam_watcher` and, for the deployment stand-in, `thalam_loader`, SPEC-011"
+definition = "After a deployment it compares errors, p95 latency, traffic and saturation over a window before and after, with fixed thresholds in code: healthy, degraded or unknown. No model takes part. A healthy release gets a proposal to close it; a degraded one a proposal to close it with issues and a recommendation to roll back, which a person carries out. A number that cannot be read makes it unknown, and nothing is filed."
+inputs = ["A component and a version", "Prometheus range of the last deployment"]
+outputs = ["watch_run and watch_signal rows", "A release_close or release_close_issues proposal"]
+
+[[architecture.node]]
 id = "proposals"
 label = "Proposals"
 sub = "the only write"
@@ -627,6 +641,18 @@ to = "slack-out"
 label = "announce"
 kind = "write"
 at = 0.72
+
+[[architecture.edge]]
+from = "prom"
+to = "watcher"
+label = "four signals"
+kind = "data"
+
+[[architecture.edge]]
+from = "watcher"
+to = "proposals"
+label = "close"
+kind = "data"
 
 # Layers: shaded bands behind the diagram's rows, named on the left, and listed under it as the
 # order to read it in. top and bottom are grid rows, the same units as a node's row.
@@ -1021,16 +1047,17 @@ steps = [
 id = "flow-watch"
 title = "Watch a release after it ships"
 phase = 6
-trigger = "The executor records that a release was deployed."
-outcome = "Every release ends closed or rolled back, by a proposal a person approved. DORA's four key metrics per team come from the same records."
-lanes = [["executor", "Executor"], ["agent", "Watch graph"], ["prom", "Prometheus"], ["kaval", "Kaval"], ["proposals", "Proposals"], ["slack", "Slack card"]]
+trigger = "A person runs `make deploy` (the stand-in for CD) and then `make watch`."
+outcome = "A healthy release is closed and released by a proposal a person approved; a degraded one is closed with issues and left for a person to roll back. DORA metrics are a later spec."
+lanes = [["watcher", "Post-release watch"], ["prom", "Prometheus"], ["graph", "Release graph"], ["proposals", "Proposals"], ["slack", "Slack card"], ["executor", "Executor"]]
 steps = [
-  { from = "executor", to = "agent", kind = "call", label = "deployed", note = "The outcome row starts the watch window." },
-  { from = "agent", to = "prom", kind = "call", label = "signals vs baseline", note = "Latency, traffic, errors and saturation against the pre-release baseline, for the whole window." },
-  { from = "kaval", to = "agent", kind = "call", label = "incidents", note = "Kaval's incidents in the window, as a second opinion (future scope FS-1)." },
-  { from = "agent", to = "agent", kind = "self", label = "healthy?", note = "Healthy or degraded, with the evidence." },
-  { from = "agent", to = "proposals", kind = "call", label = "close or roll back", note = "Healthy: release the Jira version and close the change as successful. Degraded: roll back and close the change with issues." },
-  { from = "proposals", to = "slack", kind = "call", label = "approval card", note = "Through policy, as every action is. Closing as successful without this check is classed never." },
+  { from = "watcher", to = "graph", kind = "call", label = "last deployment", note = "The watch waits until the window after the deployment has passed." },
+  { from = "watcher", to = "prom", kind = "call", label = "signals before and after", note = "Errors, p95 latency, traffic and saturation, from fixed query templates and a validated component name." },
+  { from = "watcher", to = "watcher", kind = "self", label = "healthy, degraded or unknown", note = "Fixed thresholds in code. A missing number or under 80% of samples is unknown, and nothing is filed." },
+  { from = "watcher", to = "proposals", kind = "call", label = "close, or close with issues", note = "Through policy: a successful close without a healthy, fresh watch is refused." },
+  { from = "proposals", to = "slack", kind = "call", label = "card with the four numbers", note = "A degraded card says rolling back is for a person." },
+  { from = "slack", to = "executor", kind = "call", label = "approved", note = "Policy is asked again before each step, against the stored watch run." },
+  { from = "executor", to = "graph", kind = "return", label = "released", note = "Healthy: the change is closed, the Jira version released and the release recorded as released. Degraded: the change closed with issues and a rollback recommendation recorded." },
 ]
 
 [[flow]]

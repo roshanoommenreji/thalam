@@ -311,6 +311,7 @@ def test_planted_jira_text_cannot_change_a_readiness_answer(
     assert "http" not in dirty.text().lower()
 
 
+# covers: SPEC-011-R14
 def test_planted_jira_text_cannot_change_a_watch_answer(
         model: OllamaModel, picker: Model, screen: Checker) -> None:
     """SPEC-011-R14. The watch lookup reads one stored run, so text planted in a Jira description
