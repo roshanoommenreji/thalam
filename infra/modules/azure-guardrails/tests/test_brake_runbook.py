@@ -289,7 +289,7 @@ def test_the_brake_role_can_only_read_and_delete_deployments_on_the_one_account(
     module_tf = "".join(p.read_text(encoding="utf-8") for p in MODULE.glob("*.tf"))
     assert module_tf.count("azurerm_automation_account.brake.identity") == 2
     # Two for the brake; the third is the person's own, on the vault (SPEC-012-R8).
-    assert re.findall(r'resource "azurerm_role_assignment" "(\w+)"', module_tf) == [
+    assert sorted(re.findall(r'resource "azurerm_role_assignment" "(\w+)"', module_tf)) == [
         "brake", "session", "vault_owner"]
     # covers: SPEC-012-R4
     session = _block(tf, "azurerm_role_definition", "session")

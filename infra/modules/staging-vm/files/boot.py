@@ -68,9 +68,10 @@ def secret_manifests(vault: str, wanted: dict[str, list[str]], get: Get = http_g
                   lambda: json.loads(get(token_url, {"Metadata": "true"}))["access_token"], sleep)
     auth = {"Authorization": f"Bearer {token}"}
     values: dict[str, str] = {}
-    for key in sorted({k for keys in wanted.values() for k in keys}):
+    # The log gives a position in the sorted list from secrets.json, not the setting's name.
+    for n, key in enumerate(sorted({k for keys in wanted.values() for k in keys}), start=1):
         url = f"https://{vault}.vault.azure.net/secrets/{key.replace('_', '-')}?api-version=7.4"
-        values[key] = retry(f"the secret {key}",
+        values[key] = retry(f"vault entry {n}",
                             lambda url=url: json.loads(get(url, auth))["value"], sleep)
     items = [{"apiVersion": "v1", "kind": "Secret", "metadata": {"name": name},
               "stringData": {k: values[k] for k in keys}} for name, keys in wanted.items()]
