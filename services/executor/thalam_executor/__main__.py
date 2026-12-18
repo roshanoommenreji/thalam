@@ -15,17 +15,24 @@ import argparse
 import sys
 import time
 from collections.abc import Callable, Mapping
+from typing import Any
 
 import psycopg
 from sqlalchemy.exc import SQLAlchemyError
 from thalam_shared.console import utf8_output
 from thalam_shared.env import MissingSetting, setting
-from thalam_shared.proposals import STEP_JIRA, STEP_SNOW, expiry_minutes, readiness_max_age_minutes
+from thalam_shared.proposals import (
+    STEP_CLOSE,
+    STEP_JIRA,
+    STEP_RELEASE,
+    STEP_SNOW,
+    expiry_minutes,
+    readiness_max_age_minutes,
+)
 
 from thalam_executor import run, store
-from thalam_executor.jira_write import JiraWriter
-from thalam_executor.snow_write import SnowWriter
-from thalam_executor.steps import Writer
+from thalam_executor.jira_write import JiraReleaser, JiraWriter
+from thalam_executor.snow_write import SnowCloser, SnowWriter
 
 PAUSE_SECONDS = 10
 WATCH_DEFAULT, WATCH_MIN, WATCH_MAX = 15, 5, 120
@@ -50,14 +57,15 @@ def _real(name: str) -> str:
     return value
 
 
-def writers_from() -> Mapping[str, Writer]:
-    """Built only in live mode: dry-run never reads a write credential."""
-    return {
-        STEP_JIRA: JiraWriter(_real("JIRA_SANDBOX_CLOUD_ID"), _real("JIRA_WRITE_EMAIL"),
-                              _real("JIRA_WRITE_TOKEN"), _real("JIRA_WRITE_PROJECT")),
-        STEP_SNOW: SnowWriter(_real("SERVICENOW_BASE_URL"), _real("SERVICENOW_WRITE_USER"),
-                              _real("SERVICENOW_WRITE_PASSWORD")),
-    }
+def writers_from() -> Mapping[str, Any]:
+    """Built only in live mode: dry-run never reads a write credential. The two create steps take
+    a Writer, the two close steps a Closer (steps.py)."""
+    jira = (_real("JIRA_SANDBOX_CLOUD_ID"), _real("JIRA_WRITE_EMAIL"), _real("JIRA_WRITE_TOKEN"),
+            _real("JIRA_WRITE_PROJECT"))
+    snow = (_real("SERVICENOW_BASE_URL"), _real("SERVICENOW_WRITE_USER"),
+            _real("SERVICENOW_WRITE_PASSWORD"))
+    return {STEP_JIRA: JiraWriter(*jira), STEP_SNOW: SnowWriter(*snow),
+            STEP_RELEASE: JiraReleaser(*jira), STEP_CLOSE: SnowCloser(*snow)}
 
 
 def watch_seconds() -> int:

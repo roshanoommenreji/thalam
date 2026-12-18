@@ -181,3 +181,5 @@ GRANT SELECT ON deployment, watch_run, watch_signal TO thalam_agent;
 GRANT SELECT ON watch_run, watch_signal TO thalam_approver;
 GRANT SELECT ON watch_run TO thalam_executor;
 GRANT INSERT ON release_event TO thalam_executor;
+-- release_event's id is a serial, not an identity column, so this one INSERT needs its counter.
+GRANT USAGE ON SEQUENCE release_event_id_seq TO thalam_executor;

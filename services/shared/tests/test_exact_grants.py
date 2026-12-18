@@ -146,7 +146,9 @@ def test_the_loader_may_use_its_sequences_and_nobody_else_may_use_any(as_role: S
                 (AGENT, "USAGE", False), (AGENT, "SELECT", False), (AGENT, "UPDATE", False),
                 (APPROVER, "USAGE", False), (APPROVER, "SELECT", False),
                 (APPROVER, "UPDATE", False),
-                (EXECUTOR, "USAGE", False), (EXECUTOR, "SELECT", False),
+                # the executor appends the one `released` event (SPEC-011-R11): its counter only
+                (EXECUTOR, "USAGE", sequence == "release_event_id_seq"),
+                (EXECUTOR, "SELECT", False),
                 (EXECUTOR, "UPDATE", False),
                 (CHECKER, "USAGE", False), (CHECKER, "SELECT", False),
                 (CHECKER, "UPDATE", False)):

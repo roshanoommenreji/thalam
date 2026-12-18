@@ -7,7 +7,7 @@ import pytest
 from thalam_executor import __main__ as main
 from thalam_executor import run as executor_run
 from thalam_shared.env import MissingSetting
-from thalam_shared.proposals import STEP_JIRA, STEP_SNOW
+from thalam_shared.proposals import STEP_CLOSE, STEP_JIRA, STEP_RELEASE, STEP_SNOW
 
 GOOD = {"JIRA_SANDBOX_CLOUD_ID": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
         "JIRA_WRITE_EMAIL": "bot@example.com", "JIRA_WRITE_TOKEN": "tok",
@@ -27,7 +27,7 @@ def _settings(monkeypatch: pytest.MonkeyPatch, values: dict[str, str]) -> None:
 
 def test_both_writers_are_built_from_the_write_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     _settings(monkeypatch, GOOD)
-    assert set(main.writers_from()) == {STEP_JIRA, STEP_SNOW}
+    assert set(main.writers_from()) == {STEP_JIRA, STEP_SNOW, STEP_RELEASE, STEP_CLOSE}
 
 
 @pytest.mark.parametrize("name", sorted(GOOD))

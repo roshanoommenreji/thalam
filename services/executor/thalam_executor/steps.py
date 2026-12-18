@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal, Protocol
 
-from thalam_shared.proposals import ReleaseRecords
+from thalam_shared.proposals import CloseRelease, ReleaseRecords
 
 Result = Literal["done", "already_done"]
 
@@ -32,4 +32,10 @@ class StepFailed(Exception):
 class Writer(Protocol):
     def ensure(self, record: ReleaseRecords) -> tuple[Result, str]:
         """(done or already_done, a short validated reference such as a change number)."""
+        ...
+
+
+class Closer(Protocol):
+    def ensure(self, record: CloseRelease) -> tuple[Result, str]:
+        """The same contract as Writer, for the steps that close a release (SPEC-011-R10)."""
         ...

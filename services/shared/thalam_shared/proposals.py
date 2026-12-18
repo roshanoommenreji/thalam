@@ -141,7 +141,9 @@ class CloseRelease:
 
     @property
     def steps(self) -> tuple[str, str]:
-        return ((STEP_RELEASE, STEP_CLOSE) if self.call == "healthy"
+        # Healthy: the change first. It is the write most likely to be refused (a person must have
+        # advanced it), and then nothing at all has happened.
+        return ((STEP_CLOSE, STEP_RELEASE) if self.call == "healthy"
                 else (STEP_ROLLBACK, STEP_CLOSE))
 
     @property
