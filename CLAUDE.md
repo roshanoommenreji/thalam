@@ -192,6 +192,8 @@ Same ten items as Kaval's CLAUDE.md, adapted, plus a spec step:
    moved), then the page republished to its artifact. Its link stays out of this public repo.
    A stale mirror misleads, so this happens at the end of every story, unasked
 10. Documentation sweep, unasked, when a fact changes
+11. `README.md` updated, always: phases, what runs today, the parts table and the repository map,
+    in the same PR as the work (Roshan, 2026-12-18)
 
 ---
 

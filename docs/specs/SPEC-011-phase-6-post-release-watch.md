@@ -1,6 +1,6 @@
 # SPEC-011 — Phase 6: the post-release watch
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 6 · THL-7
 - **Approved by / date:** Roshan, 2026-12-18, as written, including the freeze exemption in question 8
 
@@ -77,21 +77,21 @@ Proof paths are filled in by the plan.
 
 | ID | Requirement | Proved by |
 |---|---|---|
-| SPEC-011-R1 | A fake service exports request, error, latency and saturation metrics and can be switched to degraded; Prometheus is pinned by digest, listens on 127.0.0.1 and is off unless the `watch` profile is used || `test_fake_service.py`, `test_compose.py` |
-| SPEC-011-R2 | `make deploy` records a deployment and moves the release from `change_approved` to `verifying`; any other starting state is refused || `test_watch_run.py`, `test_load.py` |
-| SPEC-011-R3 | The watcher builds its queries from fixed templates and the validated component name only || `test_watch_signals.py` |
-| SPEC-011-R4 | The verdict is a pure function of the two periods' numbers, with the thresholds in question 5 || `test_watch_verdict.py` |
-| SPEC-011-R5 | A failed or thin read gives `unknown`, which files nothing || `test_watch_signals.py`, `test_watch_verdict.py` |
-| SPEC-011-R6 | Each run stores one row and one row per signal (baseline, observed, limit, result), append-only || `test_watch_schema.py`, `test_watch_run.py` |
-| SPEC-011-R7 | `healthy` files one close proposal and `degraded` files one close-with-issues proposal; watching again does not file a second for the same run || `test_watch_run.py`, `test_close_card.py` |
-| SPEC-011-R8 | Policy: a `successful` close is `never` unless it cites a healthy, fresh run; releasing a Jira version is `never` on anything but that || `policy_test.rego`, `test_policy.py` |
-| SPEC-011-R9 | Policy: a freeze does not refuse a close step; it still refuses creating records and a go || `policy_test.rego`, `test_policy.py` |
-| SPEC-011-R10 | The executor releases the Jira version and closes the ServiceNow change, each idempotent, with `successful` or `successful_issues` || `test_close_steps.py`, `test_close_run.py` |
-| SPEC-011-R11 | After an approved healthy close the release is `released`; after a degraded one the rollback recommendation is on the record and the state is unchanged || `test_close_run.py` |
-| SPEC-011-R12 | The watcher has its own database role with no write key for Jira or ServiceNow; the agent gains `SELECT` only || `test_watch_schema.py`, `test_exact_grants.py` |
-| SPEC-011-R13 | The chat answers from the latest stored run, says how old it is, and never runs a watch || `test_watch_lookup.py` |
-| SPEC-011-R14 | Golden and injection evals cover the new lookup and still pass || `evals/chat/test_chat_evals.py` (`make evals`) |
-| SPEC-011-R15 | Live proof, both paths: a healthy release closed in the sandboxes, and a degraded one closed with issues | live: Lab 10 |
+| SPEC-011-R1 | A fake service exports request, error, latency and saturation metrics and can be switched to degraded; Prometheus is pinned by digest, listens on 127.0.0.1 and is off unless the `watch` profile is used | `scripts/dev/test_fake_service.py`, `scripts/dev/test_compose.py` |
+| SPEC-011-R2 | `make deploy` records a deployment and moves the release from `change_approved` to `verifying`; any other starting state is refused | `services/watcher/tests/test_watch_run.py`, `services/collector/tests/test_load.py` |
+| SPEC-011-R3 | The watcher builds its queries from fixed templates and the validated component name only | `services/watcher/tests/test_watch_signals.py` |
+| SPEC-011-R4 | The verdict is a pure function of the two periods' numbers, with the thresholds in question 5 | `services/watcher/tests/test_watch_verdict.py` |
+| SPEC-011-R5 | A failed or thin read gives `unknown`, which files nothing | `services/watcher/tests/test_watch_signals.py`, `services/watcher/tests/test_watch_verdict.py` |
+| SPEC-011-R6 | Each run stores one row and one row per signal (baseline, observed, limit, result), append-only | `services/shared/tests/test_watch_schema.py`, `services/watcher/tests/test_watch_run.py` |
+| SPEC-011-R7 | `healthy` files one close proposal and `degraded` files one close-with-issues proposal; watching again does not file a second for the same run | `services/watcher/tests/test_watch_run.py`, `services/approver/tests/test_close_card.py` |
+| SPEC-011-R8 | Policy: a `successful` close is `never` unless it cites a healthy, fresh run; releasing a Jira version is `never` on anything but that | `policy/policy_test.rego`, `services/shared/tests/test_policy.py` |
+| SPEC-011-R9 | Policy: a freeze does not refuse a close step; it still refuses creating records and a go | `policy/policy_test.rego`, `services/shared/tests/test_policy.py` |
+| SPEC-011-R10 | The executor releases the Jira version and closes the ServiceNow change, each idempotent, with `successful` or `successful_issues` | `services/executor/tests/test_close_steps.py`, `services/executor/tests/test_close_run.py` |
+| SPEC-011-R11 | After an approved healthy close the release is `released`; after a degraded one the rollback recommendation is on the record and the state is unchanged | `services/executor/tests/test_close_run.py` |
+| SPEC-011-R12 | The watcher has its own database role with no write key for Jira or ServiceNow; the agent gains `SELECT` only | `services/shared/tests/test_watch_schema.py`, `services/shared/tests/test_exact_grants.py` |
+| SPEC-011-R13 | The chat answers from the latest stored run, says how old it is, and never runs a watch | `services/agent/tests/test_watch_lookup.py` |
+| SPEC-011-R14 | Golden and injection evals cover the new lookup and still pass (`make evals`) | `evals/chat/test_chat_evals.py` |
+| SPEC-011-R15 | Live proof, both paths: a healthy release closed in the sandboxes, and a degraded one closed with issues | live: `docs/labs/10-post-release-watch.md` |
 
 ## Failure and safety
 
@@ -121,3 +121,19 @@ paths live: deploy, watch, verdict, Slack approval, records closed in Jira and S
 - **The executor needs `USAGE` on `release_event_id_seq`**, as that table uses a serial column.
 
 ## Measured (filled in at the end)
+
+Live proof on 2026-12-18 ([Lab 10](../labs/10-post-release-watch.md)), local window 2 minutes:
+
+| Case | Verdict | Result |
+|---|---|---|
+| `payments-gw` 3.3.0 | `healthy` | change closed `successful`, Jira version released |
+| `pricing-svc` 1.8.0, made unhealthy | `degraded` (errors, latency, saturation) | change closed `successful_issues`, rollback recommended, version not released |
+| Prometheus stopped | `unknown` | nothing filed, exit 4 |
+
+- Closing a change that is in Implement works: the executor moves it to Review, then Closed. This was
+  the unproven point after the sandbox test.
+- Four-eyes refused both first approvals, because the same person filed them. The lab was run with
+  `APPROVAL_FOUR_EYES=off` (local only).
+- A person was meant to advance each change. Claude did it in the browser as `admin`, at Roshan's
+  request, including the sandbox's own approvals.
+- Cost: ₹0. Hours, pages reviewed and tokens were not recorded.
