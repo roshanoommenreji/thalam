@@ -1,0 +1,47 @@
+# The seed job (migrate, roles, fixture company) and the web chat. The chat listens on 127.0.0.1
+# inside its pod only; `kubectl port-forward` over SSH is the way in, so there is no Service for it.
+{{- $image := printf "%s@%s" .Values.image.repository (required "image.digest is required" .Values.image.digest) }}
+apiVersion: batch/v1
+kind: Job
+metadata: {name: seed}
+spec:
+  backoffLimit: 20
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: seed
+          image: {{ $image }}
+          command: ["sh", "-c", "alembic upgrade head && python scripts/ops/db_roles.py && python -m thalam_collector load evals/company"]
+          envFrom: [{secretRef: {name: thalam-seed}}]
+          env:
+            - {name: POSTGRES_HOST, value: postgres}
+            - {name: POSTGRES_PORT, value: "5432"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gateway}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: gateway}}
+  template:
+    metadata: {labels: {app: gateway}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: gateway
+          image: {{ $image }}
+          envFrom: [{secretRef: {name: thalam-gateway}}]
+          env:
+            - {name: POSTGRES_HOST, value: postgres}
+            - {name: POSTGRES_PORT, value: "5432"}
+            - {name: LLM_LOCAL_BASE_URL, value: "http://ollama:11434"}
+            - {name: LLM_LOCAL_MODEL, value: {{ .Values.model | quote }}}
+            - {name: LLM_HOSTED_ROUTES, value: ""}
+            - {name: WEB_ORIGIN, value: "http://localhost:8000"}
+          readinessProbe:
+            exec: {command: ["python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]}
+            periodSeconds: 5

@@ -13,7 +13,7 @@ RUN npm run build
 FROM ghcr.io/astral-sh/uv:python3.11-bookworm-slim@sha256:4f5d923c9dcea037f57bda425dd209f3ec643da2f0b74227f68d09dab0b3bb36
 WORKDIR /app
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 PATH=/app/.venv/bin:$PATH \
-    SCREEN_MODEL_DIR=/app/.models/screen
+    SCREEN_MODEL_DIR=/app/.models/screen HOME=/tmp
 
 # Dependencies and models first: they change rarely, so a code change rebuilds only the last layers.
 COPY pyproject.toml uv.lock ./

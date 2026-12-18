@@ -1,0 +1,4 @@
+apiVersion: v2
+name: thalam
+description: Thalam on one Arm VM (SPEC-012). Postgres, the local model and the web chat.
+version: 0.1.0

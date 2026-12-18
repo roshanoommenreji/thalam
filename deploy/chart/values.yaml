@@ -1,0 +1,10 @@
+# No secret and no address here. The three Kubernetes Secrets the pods read (thalam-postgres,
+# thalam-seed, thalam-gateway) are made on the VM from Key Vault.
+image:
+  repository: ghcr.io/roshanoommenreji/thalam
+  digest: ""   # required: the digest the images workflow printed
+postgres:
+  image: pgvector/pgvector:0.8.7-pg16-bookworm@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+ollama:
+  image: ollama/ollama@sha256:f9a92abdf334d4b28a0f4549ba42b155382ed8cfb154e9a88411daa61fad8c60
+model: granite4:3b
