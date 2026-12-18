@@ -16,6 +16,20 @@ resource "azurerm_key_vault" "thalam" {
   depends_on = [azurerm_resource_group_policy_assignment.guardrails]
 }
 
+# What the session's VM may do to itself (SPEC-012-R5). Defined here, assigned per session on the
+# one VM by infra/modules/staging-vm.
+resource "azurerm_role_definition" "self_off" {
+  name        = "Thalam self deallocate"
+  scope       = azurerm_resource_group.thalam.id
+  description = "Deallocate the VM it is assigned on (ADR-0025)."
+
+  permissions {
+    actions = ["Microsoft.Compute/virtualMachines/deallocate/action"]
+  }
+
+  assignable_scopes = [azurerm_resource_group.thalam.id]
+}
+
 # Whoever applies the guardrails puts the secrets in (scripts/ops/vault_push.py).
 resource "azurerm_role_assignment" "vault_owner" {
   scope                = azurerm_key_vault.thalam.id

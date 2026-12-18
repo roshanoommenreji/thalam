@@ -1,7 +1,7 @@
 # K9: make targets (the developer command line)
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); four targets added by ACR-004
-> (ARCH-2.1) and four more by ACR-006 (ARCH-2.3: `screen-models`, `web`, `web-build` and `web-test`, with SPEC-005) and four more by ACR-007 (ARCH-2.4: `snow-seed`, `snow-check`, `kb-load` and `kb-check`, with SPEC-006) and six more by ACR-008 (ARCH-2.5: `proposals`, `decide`, `executor`, `executor-live`, `opa-install` and `policy-test`, with SPEC-007) and two more by ACR-009 (ARCH-2.6: `approver` and `executor-watch`, with SPEC-008) and two more by ACR-010 (ARCH-2.7: `seed-evidence` and `check`, with SPEC-009) and three more by ACR-011 (ARCH-2.8: `seed-notes-sources`, `notes` and `calendar`, with SPEC-010) and four more by ACR-012 (ARCH-2.9: `fake-service`, `watch-up`, `deploy` and `watch`, with SPEC-011), 50 in all. Provider: C07 `ci-and-rules` (the `Makefile`), which calls scripts owned
+> (ARCH-2.1) and four more by ACR-006 (ARCH-2.3: `screen-models`, `web`, `web-build` and `web-test`, with SPEC-005) and four more by ACR-007 (ARCH-2.4: `snow-seed`, `snow-check`, `kb-load` and `kb-check`, with SPEC-006) and six more by ACR-008 (ARCH-2.5: `proposals`, `decide`, `executor`, `executor-live`, `opa-install` and `policy-test`, with SPEC-007) and two more by ACR-009 (ARCH-2.6: `approver` and `executor-watch`, with SPEC-008) and two more by ACR-010 (ARCH-2.7: `seed-evidence` and `check`, with SPEC-009) and three more by ACR-011 (ARCH-2.8: `seed-notes-sources`, `notes` and `calendar`, with SPEC-010) and four more by ACR-012 (ARCH-2.9: `fake-service`, `watch-up`, `deploy` and `watch`, with SPEC-011) and three more by ACR-013 (ARCH-2.10: `vault-push`, `staging-up` and `staging-down`, with SPEC-012), 53 in all. Provider: C07 `ci-and-rules` (the `Makefile`), which calls scripts owned
 > by C02, C04, C05, C06 and the chat agent. This is the pilot's only CLI today: CI calls
 > `make lint`, and Lab 00 and the plans tell Roshan to type the rest. Confidence: high (read from
 > the Makefile; no target was run). `SHELL := /bin/bash`; the default goal is `help`.
@@ -56,6 +56,9 @@
 | `foundry-down` | `foundry_park.py down`: deletes every deployment on the account (always allowed) | | in Python |
 | `foundry-status` | up or parked | | in Python |
 | `azure-sweep` | `azure_sweep.py $(ARGS)`: read-only exit gate, fails on anything billable left behind | | in Python |
+| `vault-push` | `vault_push.py`: copies the VM's listed settings from `.env` to Key Vault; **sends secrets to Azure**; no write token is on the list (SPEC-012-R8) | az login, the vault | in Python |
+| `staging-up` | `staging.py up`: **creates the billed staging VM**, only if every guardrail holds; safe to repeat (SPEC-012-R3) | `vault-push`, an image digest, an SSH key | in Python |
+| `staging-down` | `staging.py down`: destroys the session's Terraform root only (ADR-0025 decision 6) | az login | in Python |
 | `dashboard` | `dashboard.py`: rebuild `docs/dashboard.html` | | no |
 | `dashboard-azure` | read Azure again (read-only), then rebuild | az login | no |
 

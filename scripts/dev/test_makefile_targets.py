@@ -28,6 +28,7 @@ K9_TARGETS = (
     "seed-evidence", "check",
     "seed-notes-sources", "notes", "calendar",
     "fake-service", "watch-up", "deploy", "watch",
+    "vault-push", "staging-up", "staging-down",
 )
 # ACR-008 added the last six, with SPEC-007; ACR-009 adds `approver` (and `executor-watch`);
 # ACR-010 adds `seed-evidence` and `check`; ACR-011 adds `seed-notes-sources`, `notes` and
@@ -70,8 +71,8 @@ def test_phony_targets_match_the_documented_list() -> None:
     assert unexpected == set(), f"new target(s) {sorted(unexpected)}: add to K9 and K9_TARGETS"
 
 
-def test_k9_lists_fifty_distinct_targets() -> None:
-    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 50
+def test_k9_lists_fifty_three_distinct_targets() -> None:
+    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 53
 
 
 def test_every_phony_target_has_a_rule_and_every_rule_is_phony() -> None:
