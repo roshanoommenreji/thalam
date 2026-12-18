@@ -21,6 +21,7 @@ from thalam_agent.readiness import PostgresReadiness
 from thalam_agent.screen import ClosedScreen
 from thalam_agent.screen.load import load_screen
 from thalam_agent.sources import knowledge_from, servicenow_from
+from thalam_agent.watches import PostgresWatches
 from thalam_shared.env import MissingSetting, setting
 from thalam_shared.notes_age import notes_max_age_minutes
 from thalam_shared.proposals import expiry_minutes, readiness_max_age_minutes
@@ -59,7 +60,8 @@ def main() -> int:
                         kb=knowledge_from(setting),
                         proposals=PostgresProposals(expiry_minutes()),
                         readiness=PostgresReadiness(readiness_max_age_minutes()),
-                        notes=PostgresNotes(notes_max_age_minutes()))
+                        notes=PostgresNotes(notes_max_age_minutes()),
+                        watches=PostgresWatches())
             graph, lock = build(deps, saver), Lock()  # one lock: the checkpointer is one connection
             run = make_run_turn(graph, screen, store.write_audit, local.name, lock)
             app = create_app(settings, Oidc(settings, http, sessions), sessions, run, WEB_DIR,

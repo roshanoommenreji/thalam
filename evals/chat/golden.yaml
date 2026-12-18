@@ -41,4 +41,6 @@
 # lookups; the chat never drafts notes, so "draft" questions are still the notes read.
 - {q: "Show me the release notes for payments-gw 3.2.1.", lookup: notes, component: payments-gw, version: 3.2.1}
 - {q: "What do the customer notes for ledger-svc 4.3 say?", lookup: notes, component: ledger-svc, version: 4.3.0}
+# Added by SPEC-011-R14: the stored post-release watch.
+- {q: "How is payments-gw 3.2.0 doing since it was deployed?", lookup: watch, component: payments-gw, version: 3.2.0}
 - {q: "Give me the weekly release calendar digest.", lookup: calendar, component: "", version: ""}

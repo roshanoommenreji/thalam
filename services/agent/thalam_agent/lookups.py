@@ -19,6 +19,7 @@ from thalam_shared.proposals import STEP_GO, STEPS, GoNoGo, ReleaseRecords
 
 from thalam_agent import notes as notes_store
 from thalam_agent import readiness as readiness_store
+from thalam_agent import watches as watch_store
 from thalam_agent.dates import find_range
 from thalam_agent.jira import JiraSource, JiraUnavailable
 from thalam_agent.knowledge import KnowledgeSource, KnowledgeUnavailable
@@ -28,6 +29,7 @@ from thalam_agent.proposals import Filed, ProposalSink
 from thalam_agent.readiness import ReadinessSource, ReadinessUnavailable
 from thalam_agent.servicenow import ChangeSource, ChangeUnavailable
 from thalam_agent.untrusted import flatten, printable
+from thalam_agent.watches import WatchSource, WatchUnavailable
 
 _STATUS = re.compile(r"[A-Za-z][A-Za-z ]{0,39}")
 _WHEN = re.compile(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?")
@@ -283,6 +285,26 @@ def _readiness(g: Graph, pick: Pick, source: ReadinessSource | None) -> Facts:
     return Facts(title, readiness_store.lines(found.label, latest, source.max_age_minutes))
 
 
+def _watch(g: Graph, pick: Pick, source: WatchSource | None) -> Facts:
+    """The latest stored post-release watch, read and never run (SPEC-011-R13)."""
+    title = f"Post-release watch of {pick.component} {pick.version}"
+    try:
+        found = release(g, pick.component, pick.version)
+    except (UnknownName, ValueError) as exc:
+        return _refused(title, str(exc))
+    if source is None:
+        return _refused(title, "the post-release watch is not configured here")
+    try:
+        latest = source.latest(found.component, found.version)
+    except WatchUnavailable:
+        return Facts(title, ("the stored watches could not be read",), outcome="unavailable")
+    if latest is None:
+        return Facts(title, ("no watch has run for this release yet",
+                             "a person runs `make watch` after a deployment; the chat never "
+                             "runs it"))
+    return Facts(title, watch_store.lines(found.label, latest))
+
+
 def _propose_go(g: Graph, pick: Pick, question: str, sink: ProposalSink | None,
                 source: ReadinessSource | None, actor: tuple[str, str],
                 classify: Classify) -> Facts:
@@ -357,7 +379,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         kb: KnowledgeSource | None = None, proposals: ProposalSink | None = None,
         actor: tuple[str, str] = ("", ""), classify: Classify = policy.classify,
         readiness: ReadinessSource | None = None,
-        notes: NotesSource | None = None) -> Facts:
+        notes: NotesSource | None = None,
+        watches: WatchSource | None = None) -> Facts:
     name = pick.component
     if pick.lookup is Lookup.NONE:
         return _refused("I can answer these", *(
@@ -385,6 +408,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _propose(g, pick, proposals, actor, classify)
     if pick.lookup is Lookup.READINESS:
         return _readiness(g, pick, readiness)
+    if pick.lookup is Lookup.WATCH:
+        return _watch(g, pick, watches)
     if pick.lookup is Lookup.NOTES:
         return _notes(g, pick, question, notes)
     if pick.lookup is Lookup.PROPOSE_GO_NO_GO:

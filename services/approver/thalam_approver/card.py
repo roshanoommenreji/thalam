@@ -14,7 +14,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from thalam_shared.outcomes import words_for
-from thalam_shared.proposals import KIND, KIND_GO, KIND_NO_GO, ReleaseRecords
+from thalam_shared.proposals import (
+    KIND,
+    KIND_CLOSE,
+    KIND_CLOSE_ISSUES,
+    KIND_GO,
+    KIND_NO_GO,
+    ReleaseRecords,
+)
+from thalam_shared.watch_words import signal_line
 
 Blocks = list[dict[str, Any]]
 
@@ -63,8 +71,37 @@ class GoCard:
                 "it: nothing is released or changed")
 
 
+@dataclass(frozen=True)
+class CloseCard:
+    """What a close card adds: the watch run it rests on and its signals, as numbers."""
+
+    kind: str  # release_close | release_close_issues
+    run_id: int
+    run_age_minutes: int  # how old the watch was when the proposal was filed
+    signals: tuple[tuple[str, float | None, float | None, str], ...]
+
+    def __post_init__(self) -> None:
+        if self.kind not in (KIND_CLOSE, KIND_CLOSE_ISSUES):
+            raise ValueError("not a close kind")
+        if self.run_id < 1 or self.run_age_minutes < 0:
+            raise ValueError("a run is a positive number, an age is not negative")
+        for signal in self.signals:
+            signal_line(*signal)  # refuses anything but a signal's fixed words and numbers
+
+    @property
+    def sentence(self) -> str:
+        figures = "".join(f"\n• {signal_line(*s)}" for s in self.signals)
+        does = ("Approving closes the ServiceNow change as successful and marks the Jira version "
+                "released" if self.kind == KIND_CLOSE else
+                "Approving closes the ServiceNow change as successful with issues; rolling back "
+                "is for a person to do, Thalam does not do it")
+        return (f"close the release, resting on watch run `{self.run_id}` "
+                f"({self.run_age_minutes} min old when filed):{figures}\n{does}")
+
+
 def open_card(number: int, component: str, version: str, policy: str, filed_by: str,
-              age_minutes: int, go: GoCard | None = None) -> tuple[Blocks, str]:
+              age_minutes: int, go: GoCard | None = None,
+              close: CloseCard | None = None) -> tuple[Blocks, str]:
     """The card with Approve and Deny. Returns (blocks, plain-text fallback)."""
     release = _valid(number, component, version)
     if policy != "ask":
@@ -73,7 +110,8 @@ def open_card(number: int, component: str, version: str, policy: str, filed_by: 
         raise ValueError("an age is not negative")
     who = _who(filed_by)
     label = f"{release.component} {release.version}"
-    what = go.sentence if go else "a Jira version and a ServiceNow change"
+    extra = go or close
+    what = extra.sentence if extra else "a Jira version and a ServiceNow change"
     text = (f"*Approval needed* · proposal {number}\n`{label}`: {what}\n"
             f"Policy: `{policy}` · filed by `{who}` · {age_minutes} min ago")
     buttons = [
@@ -97,7 +135,9 @@ def decided_card(number: int, component: str, version: str, verdict: str,
     label = f"{release.component} {release.version}"
     text = f"*Proposal {number}* `{label}`: {word} by `{_who(who)}`. Waiting for the executor."
     if verdict == "deny":
-        nothing = "recorded" if kind in (KIND_GO, KIND_NO_GO) else "created"
+        words = {KIND_GO: "recorded", KIND_NO_GO: "recorded", KIND_CLOSE: "closed",
+                 KIND_CLOSE_ISSUES: "closed"}
+        nothing = words.get(kind, "created")
         text = f"*Proposal {number}* `{label}`: denied by `{_who(who)}`. Nothing will be {nothing}."
     return [_section(text)], f"Proposal {number} {label}: {word} by {who}"
 

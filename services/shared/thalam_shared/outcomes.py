@@ -7,7 +7,14 @@ outcome is one of six values the executor wrote, and the release it names is val
 
 from __future__ import annotations
 
-from thalam_shared.proposals import KIND, KIND_GO, KIND_NO_GO, ReleaseRecords
+from thalam_shared.proposals import (
+    KIND,
+    KIND_CLOSE,
+    KIND_CLOSE_ISSUES,
+    KIND_GO,
+    KIND_NO_GO,
+    ReleaseRecords,
+)
 
 OUTCOME_WORDS = {
     "done": "approved and done: a Jira version and a ServiceNow change were created",
@@ -30,10 +37,27 @@ GO_WORDS = {
 }
 
 
+# Closing a release after the watch (SPEC-011): healthy, and degraded.
+CLOSE_WORDS = {
+    "done": "approved and done: the change was closed as successful and the Jira version released",
+    "denied": "denied: nothing was closed",
+    "expired": "expired: nobody decided in time, so nothing was closed",
+    "partial": "approved, but only part was done: see make proposals",
+    "failed": "approved, but it failed: see make proposals",
+    "refused": "refused by policy: nothing was closed",
+}
+ISSUES_WORDS = CLOSE_WORDS | {
+    "done": "approved and done: the change was closed as successful with issues; rolling back is "
+            "for a person to do",
+}
+
+
 def words_for(kind: str) -> dict[str, str]:
-    """The outcome words for a proposal kind. Anything but the two go kinds gets the release
+    """The outcome words for a proposal kind. A kind with no table of its own gets the release
     records words, which is what every proposal before SPEC-009 was."""
-    return GO_WORDS if kind in (KIND_GO, KIND_NO_GO) else OUTCOME_WORDS
+    tables = {KIND_GO: GO_WORDS, KIND_NO_GO: GO_WORDS, KIND_CLOSE: CLOSE_WORDS,
+              KIND_CLOSE_ISSUES: ISSUES_WORDS}
+    return tables.get(kind, OUTCOME_WORDS)
 
 
 def notice(result: str, component: str, version: str, number: int, kind: str = KIND) -> str:
