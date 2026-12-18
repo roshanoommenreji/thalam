@@ -35,7 +35,7 @@ Sibling of [Kaval](https://github.com/roshanoommenreji/kaval), and built the sam
 
 ## How it is being built
 
-Phases 0 to 6 are done, and Phase 7 (Azure) is planned, not built ([ROADMAP](ROADMAP.md)). On a
+Phases 0 to 6 are done, and Phase 7 (Azure) has its first slice written but not yet run in Azure ([ROADMAP](ROADMAP.md)). On a
 laptop, against Jira and ServiceNow sandboxes, Thalam can today:
 
 - **answer questions** about releases in chat (`make chat`, or the web chat behind an Entra login);
@@ -77,7 +77,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice specified and approved ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md)), nothing built. Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
+| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) written and tested on the laptop, nothing deployed. Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
 | **Running cost** | About ₹1 so far in model tokens; the rest runs on the laptop. The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 
