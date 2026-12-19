@@ -49,6 +49,10 @@ applied 2026-12-19). One `Standard_D4ps_v6`, about ₹14 an
 hour with its disk and IP, deleted after each session. It deallocates itself after 6 h, and the
 02:00 brake deletes it. The "no VMs" line above then means: no VM but this one.
 First session, 2026-12-19: about 40 minutes, about ₹10 (an estimate from the price, not the invoice).
+A second session the same day, from 11:51 IST, was left up to prove the 6 h self-shutdown: about 6 h,
+about ₹85 (estimate).
+SPEC-013 (the whole loop on the same VM) adds **₹0** beyond the VM's hours: no new resource and no
+hosted model call.
 
 **What the guardrails cost:** about ₹0 a month.
 - Azure Policy, budgets and roles are free.

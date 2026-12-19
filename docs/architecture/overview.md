@@ -337,6 +337,17 @@ can reach the VM's identity endpoint. The only way in is SSH from one address, t
 The VM is deleted after the session; the guardrails and the vault stay. Booted once, 2026-12-19
 ([Lab 11](../labs/11-first-boot-on-azure.md), [ADR-0025](../adr/0025-phase-7-one-vm-and-its-brake.md)).
 
+## Built, not yet run on Azure: Phase 7, slice 2, the whole loop on the VM
+
+The same chart adds the approver and the executor (one replica each, waiting for work), and
+Prometheus with the fake service, reachable only inside the cluster. The checker, noter, deploy
+stand-in and watcher run as one-off Jobs, started from the laptop over SSH (`make staging-run`). Each
+process has its own database role and Secret. The executor starts in dry-run; `make staging-live`
+adds the write settings for one session and `make staging-dry` removes them from the VM and the
+vault. `make staging-records` copies the records off before the VM is deleted
+([Lab 12](../labs/12-the-whole-loop-on-the-vm.md),
+[ADR-0026](../adr/0026-phase-7-write-tokens-on-the-session-vm.md)).
+
 ## Components: the full design (Phases 2 to 8; Phases 2 to 6 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.

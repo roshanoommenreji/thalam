@@ -49,8 +49,10 @@ laptop, against Jira and ServiceNow sandboxes, Thalam can today:
 
 The latest work, 2026-12-19: the web chat ran on one Arm VM in Azure, answered a signed-in question
 correctly with the local model, and was deleted again ([Lab 11](docs/labs/11-first-boot-on-azure.md)).
-It is up only while a session needs it. Deployments and metrics still come from a stand-in service,
-and CI and scan evidence is seeded.
+It is up only while a session needs it. The code to run the whole loop there (check, propose, approve,
+act, watch) is written and tested, and has not yet run on Azure
+([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Deployments and metrics still come from a
+stand-in service, and CI and scan evidence is seeded.
 
 | Part | What it does | Can it change things? | State |
 |---|---|---|---|
@@ -77,7 +79,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) booted once on 2026-12-19 ([Lab 11](docs/labs/11-first-boot-on-azure.md)); the refused-size, overnight-brake and self-shutdown proofs are open. Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
+| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) booted on 2026-12-19 ([Lab 11](docs/labs/11-first-boot-on-azure.md)); the overnight-brake and self-shutdown proofs are open. Second slice ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.md): the whole loop on the VM) built, not yet run on Azure ([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
 | **Running cost** | About ₹1 so far in model tokens; the rest runs on the laptop, except the staging VM, about ₹14 an hour while it exists (about ₹10 so far, estimated). The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 
@@ -97,7 +99,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 | `policy/` | The one action policy and its Rego tests (`make policy-test`) |
 | `migrations/` | Alembic migrations 0001 to 0009 |
 | `evals/` | The fixture company, the chat evals and the input screen's evals (`make evals`) |
-| `deploy/` | Prometheus configuration for the local watch, and the Helm chart for the staging VM |
+| `deploy/` | Prometheus configuration for the local watch, and the Helm chart for the staging VM (all services) |
 | `infra/` | Terraform: the Azure cost guardrails, the free search service and the per-session staging VM |
 | `scripts/` | `dev/`, `ops/`, `tracking/` |
 | `docs/` | ADRs, specs ([ADR-0010](docs/adr/0010-ai-dlc-spec-driven-workflow.md)), labs, runbooks, journal, architecture, cost |

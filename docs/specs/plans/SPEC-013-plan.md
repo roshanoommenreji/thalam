@@ -48,8 +48,8 @@ Files: `secrets.json`, `write-secrets.json` (new), `vault_push.py`, `test_stagin
 
 ### T4 — Approver and executor (R2, R3, R5, R6)
 Files: `deploy/chart/templates/loop.yaml` (new), `test_chart.py`.
-- [ ] Failing tests: one replica each, `Recreate`; executor runs `--watch` with `EXECUTOR_MODE`
-      `dry-run`; no file in the repo sets `live`; approval settings reach the approver only.
+- [ ] Failing tests: one replica each, `Recreate`; executor runs `--loop` with `EXECUTOR_MODE`
+      `dry-run` (planned as `--watch`, which is live-only); no file in the repo sets `live`; approval settings reach the approver only.
 - [ ] Add the Deployments; extend the seed Job with `thalam_checker.seed` and `thalam_noter.seed`.
 
 ### T5 — One command per job (R8, R9)
