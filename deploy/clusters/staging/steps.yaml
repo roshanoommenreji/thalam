@@ -1,0 +1,51 @@
+# What staging's Flux applies, in order (SPEC-015-R5): Kyverno, then the signature rule, then the
+# app. Each waits for the one before to be ready, so no app pod starts before the rule exists.
+# The VM's boot script makes the GitRepository `thalam` and points Flux at this folder.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kyverno
+  namespace: flux-system
+spec:
+  interval: 10m
+  timeout: 10m
+  path: ./deploy/platform/kyverno
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: thalam
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: policy
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kyverno
+  interval: 10m
+  timeout: 5m
+  path: ./deploy/platform/policy
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: thalam
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: policy
+  interval: 5m
+  timeout: 20m
+  path: ./deploy/apps/staging
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: thalam

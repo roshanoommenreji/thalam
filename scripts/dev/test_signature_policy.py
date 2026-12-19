@@ -26,7 +26,7 @@ def _load(path: Path) -> dict[str, Any]:
     return data
 
 
-SPEC = _load(PLATFORM / "policy.yaml")["spec"]
+SPEC = _load(PLATFORM / "policy" / "policy.yaml")["spec"]
 
 
 def test_only_images_yml_on_main_is_trusted() -> None:

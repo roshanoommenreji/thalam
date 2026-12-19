@@ -37,11 +37,11 @@ jobs:
       # The output is what is judged, not the exit code: an audit rule need not fail the command.
       - name: the signed image is admitted
         run: |
-          ./kyverno apply deploy/platform/policy.yaml --resource deploy/platform/checks/signed.yaml \
+          ./kyverno apply deploy/platform/policy/policy.yaml --resource deploy/platform/checks/signed.yaml \
             --registry --detailed-results 2>&1 | tee signed.txt || true
           grep -F "pass: 1, fail: 0, warn: 0, error: 0" signed.txt
       - name: the unsigned image is refused
         run: |
-          ./kyverno apply deploy/platform/policy.yaml --resource deploy/platform/checks/unsigned.yaml \
+          ./kyverno apply deploy/platform/policy/policy.yaml --resource deploy/platform/checks/unsigned.yaml \
             --registry --detailed-results 2>&1 | tee unsigned.txt || true
           grep -F "pass: 0, fail: 1, warn: 0, error: 0" unsigned.txt

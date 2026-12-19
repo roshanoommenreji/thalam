@@ -1,5 +1,6 @@
 # No secret and no address here. The Kubernetes Secrets the pods read are made on the VM from Key
 # Vault: the names are in infra/modules/staging-vm/secrets.json.
+environment: staging   # THALAM_ENV: anything but `local` keeps four-eyes on
 image:
   repository: ghcr.io/roshanoommenreji/thalam
   digest: ""   # required: the digest the images workflow printed

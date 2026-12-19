@@ -51,7 +51,7 @@ def _secrets(pod: dict[str, Any]) -> set[str]:
 
 def test_the_chart_has_its_nine_workloads(docs: list[dict[str, Any]]) -> None:
     assert sorted(_pods(docs)) == ["approver", "executor", "fake-service", "gateway", "ollama",
-                                   "postgres", "prometheus", "pull-model", "seed"]
+                                   "postgres", "prometheus", "pull-model", "seed-00000000"]
 
 
 def test_it_refuses_to_render_without_the_image_digest() -> None:
@@ -75,7 +75,7 @@ def test_each_pod_reads_only_its_own_secret(docs: list[dict[str, Any]]) -> None:
     # covers: SPEC-013-R2
     assert {name: _secrets(pod) for name, pod in _pods(docs).items()} == {
         "gateway": {"thalam-gateway"}, "postgres": {"thalam-postgres"},
-        "seed": {"thalam-seed"}, "ollama": set(), "pull-model": set(),
+        "seed-00000000": {"thalam-seed"}, "ollama": set(), "pull-model": set(),
         "approver": {"thalam-approver"}, "prometheus": set(), "fake-service": set(),
         "executor": {"thalam-executor", "thalam-executor-write"}}
     for name, pod in _pods(docs).items():
@@ -123,7 +123,7 @@ def test_no_file_in_the_chart_can_make_the_executor_live() -> None:
 
 
 def test_the_seed_job_loads_what_the_checker_and_noter_read(docs: list[dict[str, Any]]) -> None:
-    command = " ".join(_pods(docs)["seed"]["containers"][0]["command"])
+    command = " ".join(_pods(docs)["seed-00000000"]["containers"][0]["command"])
     assert "thalam_checker.seed" in command and "thalam_noter.seed" in command
 
 
