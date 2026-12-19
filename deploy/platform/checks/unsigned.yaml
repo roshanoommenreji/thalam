@@ -1,0 +1,9 @@
+# Published before signing existed (PR #77). The policy must refuse it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unsigned
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/roshanoommenreji/thalam@sha256:a9f7604b03bb0462dd109f30961019f3bedb76b33f0f3151e1b3732adf91b91a
