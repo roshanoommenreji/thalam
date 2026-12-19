@@ -1,8 +1,8 @@
 # SPEC-015 — Phase 7, slice 3b: Flux, promotion by digest, signed images only
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 7 · THL-8
-- **Approved by / date:** <not yet; design approved by Roshan, 2026-12-19>
+- **Approved by / date:** Roshan, 2026-12-19 (with question 5 and the prod commit pin)
 
 > One page. `CLAUDE.md` wins over anything written here.
 
@@ -37,8 +37,8 @@ use after an answer. No personal data.
 
 - `staging-up` (and a prod twin) creates the VM and Secrets as today, then runs `flux install` and
   applies the environment's Flux objects. No `flux bootstrap`, so no git write token (Kaval ADR-0025).
-- One chart. `deploy/env/staging.yaml` and `prod.yaml` hold the image digest. Real addresses and
-  names stay in a Secret made at boot.
+- One chart. `deploy/clusters/staging/` and `prod/` (the usual Flux layout) hold each environment's
+  image digest. Real addresses and names stay in a Secret made at boot.
 - Flux installs Kyverno first, then the `ImageValidatingPolicy`, then the app.
 - **Staging** follows `main`. **Prod is pinned to the git commit that passed staging**, so the chart
   and policy are promoted with the digest, not only the image.
