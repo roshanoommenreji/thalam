@@ -17,6 +17,10 @@ were checked. CLAUDE.md rule 5 wants a signed artifact promoted by digest.
 3. `make staging-up` asks GitHub for the build record of the digest and creates nothing unless it was
    built by `images.yml` on `main`.
 
+4. The build applies Debian's security updates on top of the pinned base. The first scan found 59
+   fixable findings (7 CRITICAL), all Debian packages, in a base that was already the newest
+   published. Builds are no longer reproducible byte for byte; the SBOM records what went in.
+
 ## Why two signatures
 
 `gh attestation verify` needs nothing new on the laptop. Flux (slice 3b) verifies cosign signatures.

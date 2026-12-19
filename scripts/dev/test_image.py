@@ -29,6 +29,13 @@ def test_every_base_image_is_pinned_by_digest() -> None:
         assert re.search(r"@sha256:[0-9a-f]{64}$", base), base
 
 
+def test_the_shipped_stage_takes_debians_security_fixes() -> None:
+    # covers: SPEC-014-R1: the base image lags Debian, so a pin alone leaves fixable findings
+    shipped = DOCKERFILE[DOCKERFILE.rindex("\nFROM "):]
+    upgrade = shipped.index("apt-get upgrade -y")
+    assert shipped.index("apt-get update") < upgrade < shipped.index("uv sync")
+
+
 def test_the_image_does_not_run_as_root() -> None:
     users = re.findall(r"^USER\s+(\S+)", DOCKERFILE, re.M)
     assert users and users[-1] not in {"root", "0"}

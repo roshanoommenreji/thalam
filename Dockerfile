@@ -15,6 +15,10 @@ WORKDIR /app
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 PATH=/app/.venv/bin:$PATH \
     SCREEN_MODEL_DIR=/app/.models/screen HOME=/tmp
 
+# The base image lags Debian's security fixes, so take them at build time (ADR-0027). The build is
+# then not reproducible; the image is built once and promoted by digest, never rebuilt.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 # Dependencies and models first: they change rarely, so a code change rebuilds only the last layers.
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --extra screen --no-install-project
