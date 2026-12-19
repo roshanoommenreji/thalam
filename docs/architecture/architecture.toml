@@ -1667,6 +1667,18 @@ inputs = ["The pull request's head commit"]
 outputs = ["Pass or fail, required by name"]
 
 [[devops.node]]
+id = "manifests"
+label = "manifests"
+sub = "kubeconform, schemas"
+kind = "check"
+col = 3
+row = 5.1
+file = ".github/workflows/ci.yml"
+definition = "Builds what Flux would apply, and the chart, and checks every object against its schema, strictly. A misspelt field or a kind with no schema fails, and the job proves it on two broken copies (SPEC-015-R11). Not yet required by the ruleset."
+inputs = ["deploy/"]
+outputs = ["Pass or fail"]
+
+[[devops.node]]
 id = "ruleset"
 label = "Ruleset on main"
 sub = "6 checks, PR only"
@@ -1812,6 +1824,11 @@ kind = "control"
 [[devops.edge]]
 from = "pr"
 to = "evals"
+kind = "control"
+
+[[devops.edge]]
+from = "pr"
+to = "manifests"
 kind = "control"
 
 [[devops.edge]]

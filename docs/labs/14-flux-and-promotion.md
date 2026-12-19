@@ -13,6 +13,13 @@ Design: [SPEC-015](../specs/SPEC-015-phase-7-flux-promotion-and-admission.md),
 - Labs 11 to 13 done: guardrails applied, `make vault-push`, an SSH key, `gh auth status`.
 - The slice is merged to `main`: Flux installs what `main` holds, not your folder.
 
+## Check the files first, with no cluster
+
+`python scripts/dev/render_manifests.py <folder>` writes what Flux and the chart would apply
+(needs `kubectl` and `helm`). CI's `manifests` job runs it on every pull request and checks the
+output with kubeconform against the schemas of the VM's Kubernetes and Flux versions and Kyverno's.
+It catches a wrong field or type, not wrong behaviour.
+
 ## Where things are
 
 | Path | What |
