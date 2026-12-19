@@ -1362,8 +1362,8 @@ name = "in .env"
 created_by = "Terraform: azurerm_key_vault.thalam"
 cost = "about ₹0 (per operation)"
 live = "type:Microsoft.KeyVault/vaults"
-definition = "Holds the database passwords, the Jira read token and the sign-in settings the VM needs. No write token. Filled by `make vault-push`."
-inputs = ["make vault-push"]
+definition = "Holds the database passwords, the read and Slack tokens and the sign-in settings the VM needs, filled by `make vault-push`. Sandbox write tokens are in it only during a live session, between `make staging-live` and `make staging-dry` (ADR-0026)."
+inputs = ["make vault-push; make staging-live for a live session"]
 outputs = ["Secrets, read by the VM's identity"]
 
 [[azure.node]]
@@ -1379,7 +1379,7 @@ name = "thalam-staging"
 created_by = "Terraform: infra/envs/azure-staging (make staging-up)"
 cost = "about ₹14 an hour with disk and IP"
 live = "type:Microsoft.Compute/virtualMachines"
-definition = "One Arm VM running k3s: Postgres, Ollama and the web chat. Created per session and deleted after; it deallocates itself after 6 hours, and the brake deletes it at night (ADR-0025). Reached by SSH from one address only."
+definition = "One Arm VM running k3s: Postgres, Ollama and the web chat, and (built, not yet run there) the approver, a dry-run executor, Prometheus, a fake service and one-off jobs. Created per session and deleted after; it deallocates itself after 6 hours, and the brake deletes it at night (ADR-0025). Reached by SSH from one address only."
 inputs = ["make staging-up, the image from GitHub"]
 outputs = ["The web chat, through an SSH tunnel"]
 

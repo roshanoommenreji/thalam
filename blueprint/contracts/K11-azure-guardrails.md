@@ -38,6 +38,9 @@ numbers, and no code repeats them.
   `Thalam self deallocate` role. A second root, `infra/envs/azure-staging`, holds the session's VM.
 - The brake also deletes the VM, NIC, public IP and disk, in that order, with its own role for
   those four types. The sweep fails on any of them unless `--expect-staging`.
+- The five write settings (`infra/modules/staging-vm/write-secrets.json`) are in the vault only
+  during a live session (ADR-0026). The sweep fails while one is still there, or when the vault
+  cannot be listed, with or without `--expect-staging`.
 
 ## Behaviour that must not change
 

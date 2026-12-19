@@ -51,6 +51,12 @@ def test_the_screen_models_and_opa_are_in_the_image_and_offline() -> None:
         assert step in DOCKERFILE, step
 
 
+def test_the_fake_service_is_in_the_image() -> None:
+    # covers: SPEC-013-R9
+    assert re.search(r"^COPY scripts/dev/fake_service\.py ", DOCKERFILE, re.M)
+    assert "!scripts/dev/fake_service.py" in IGNORE
+
+
 def test_it_is_built_on_an_arm_runner_and_checked_before_it_is_pushed() -> None:
     job = WORKFLOW["jobs"]["image"]
     assert job["runs-on"] == "ubuntu-24.04-arm"

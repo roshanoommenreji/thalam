@@ -82,6 +82,7 @@ class FakeAz:
             "schedule": {"name": NUMBERS["brake"]["schedule"]},
         }}]
         self.deployments: list[dict[str, Any]] = []
+        self.vault_entries: list[str] | None = ["POSTGRES-DB"]
         self.fail_create: str | None = None
         self.puts: list[dict[str, Any]] = []
         self.poll_states: list[str] = ["Creating", "Succeeded"]
@@ -111,6 +112,10 @@ class FakeAz:
             if self.resources is None:
                 return 3, "", f"ERROR: (ResourceGroupNotFound) {GROUP}"
             return self._ok(self.resources)
+        if args[:3] == ["keyvault", "secret", "list"]:
+            if self.vault_entries is None:
+                return 1, "", "ERROR: (Forbidden) xxxx"
+            return self._ok(self.vault_entries)
         if args[:3] == ["resource", "list", "--tag"]:
             return self._ok([*(self.resources or []), *self.tagged_elsewhere])
         raise AssertionError(f"unexpected az call: {args}")

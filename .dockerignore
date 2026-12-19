@@ -7,6 +7,7 @@
 !migrations
 !policy
 !scripts/ops
+!scripts/dev/fake_service.py
 !evals/company
 !infra/modules/azure-guardrails/guardrails.json
 !web/package.json

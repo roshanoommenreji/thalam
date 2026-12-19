@@ -14,7 +14,7 @@ from az_fakes import deployment as _deployment
 
 
 def _sweep(fake: FakeAz, *argv: str) -> int:
-    code: int = azure_sweep.main(list(argv), runner=fake)
+    code: int = azure_sweep.main(list(argv), runner=fake, env={"KEY_VAULT_NAME": "xxxx-vault"})
     return code
 
 
@@ -23,6 +23,16 @@ def _out(capsys: pytest.CaptureFixture[str]) -> str:
     for secret in (ACCOUNT_NAME, SUB, GROUP):
         assert secret not in out
     return out
+
+
+@pytest.mark.parametrize("entries", [["POSTGRES-DB", "JIRA-WRITE-TOKEN"], None])
+def test_a_write_entry_left_in_the_vault_fails(entries: list[str] | None,
+                                               capsys: pytest.CaptureFixture[str]) -> None:
+    # covers: SPEC-013-R4: left there, or not readable, is a failure either way
+    fake = FakeAz()
+    fake.vault_entries = entries
+    assert _sweep(fake, "--expect-staging") == 1
+    assert "FAIL  vault" in _out(capsys)
 
 
 def test_a_clean_parked_group_passes(capsys: pytest.CaptureFixture[str]) -> None:

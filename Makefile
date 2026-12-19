@@ -204,6 +204,32 @@ staging-up: ## CREATES the billed staging VM, only if every guardrail holds (SPE
 staging-down: ## Delete the staging VM and everything it brought; guardrails stay (SPEC-012-R3)
 	uv run python scripts/ops/staging.py down
 
+# Like `check`, the values reach the recipe as environment variables, quoted.
+.PHONY: staging-run
+staging-run: ## A job on the VM: make staging-run JOB=check COMPONENT=payments-gw VERSION=3.3.0 (SPEC-013-R8)
+	@test -n "$$JOB" -a -n "$$COMPONENT" -a -n "$$VERSION" || { echo 'usage: make staging-run JOB=check|notes|deploy|watch COMPONENT=.. VERSION=.. [WINDOW=2]'; exit 2; }
+	@uv run python scripts/ops/staging_run.py "$$JOB" "$$COMPONENT" "$$VERSION" --window "$$WINDOW"
+
+.PHONY: staging-degrade
+staging-degrade: ## Make the VM's fake service unhealthy: [COMPONENT=payments-gw] (SPEC-013-R9)
+	@uv run python scripts/ops/staging_run.py degrade "$$COMPONENT"
+
+.PHONY: staging-recover
+staging-recover: ## Make the VM's fake service healthy again (SPEC-013-R9)
+	@uv run python scripts/ops/staging_run.py recover
+
+.PHONY: staging-records
+staging-records: ## Copy proposals, decisions and outcomes off the VM, outside the repo (SPEC-013-R10)
+	uv run python scripts/ops/staging_records.py
+
+.PHONY: staging-live
+staging-live: ## Write tokens to the vault and the VM's executor LIVE. Ask Roshan first (SPEC-013-R4)
+	uv run python scripts/ops/staging_live.py live
+
+.PHONY: staging-dry
+staging-dry: ## Executor back to dry-run; write tokens removed from the VM and the vault (SPEC-013-R4)
+	uv run python scripts/ops/staging_live.py dry
+
 .PHONY: azure-sweep
 azure-sweep: ## Read-only exit gate: fails on anything billable left behind (SPEC-001-R17)
 	uv run python scripts/ops/azure_sweep.py $(ARGS)

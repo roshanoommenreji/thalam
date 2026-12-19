@@ -14,7 +14,7 @@ spec:
       containers:
         - name: seed
           image: {{ $image }}
-          command: ["sh", "-c", "alembic upgrade head && python scripts/ops/db_roles.py && python -m thalam_collector load evals/company"]
+          command: ["sh", "-c", "alembic upgrade head && python scripts/ops/db_roles.py && python -m thalam_collector load evals/company && python -m thalam_checker.seed && python -m thalam_noter.seed"]
           envFrom: [{secretRef: {name: thalam-seed}}]
           env:
             - {name: POSTGRES_HOST, value: postgres}

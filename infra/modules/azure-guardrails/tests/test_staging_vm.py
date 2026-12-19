@@ -84,6 +84,32 @@ def test_k3s_with_the_pinned_checksum_is_installed_without_extras(tmp_path: Path
     assert "--disable=traefik" in unit and "--disable=servicelb" in unit
 
 
+def test_each_process_holds_only_what_it_reads() -> None:
+    # covers: SPEC-013-R2, SPEC-013-R4
+    jira = {"JIRA_SANDBOX_CLOUD_ID", "JIRA_SANDBOX_EMAIL", "JIRA_READ_TOKEN"}
+    expected = {
+        "thalam-approver": {"POSTGRES_DB", "THALAM_APPROVER_PASSWORD", "SLACK_BOT_TOKEN",
+                            "SLACK_APP_TOKEN", "SLACK_CHANNEL_ID", "SLACK_APPROVERS"},
+        "thalam-executor": {"POSTGRES_DB", "THALAM_EXECUTOR_PASSWORD", "SERVICENOW_BASE_URL",
+                            "JIRA_SANDBOX_CLOUD_ID"},
+        "thalam-checker": {"POSTGRES_DB", "THALAM_CHECKER_PASSWORD", "SERVICENOW_BASE_URL",
+                           "SERVICENOW_READ_USER", "SERVICENOW_READ_PASSWORD", *jira},
+        "thalam-noter": {"POSTGRES_DB", "THALAM_NOTER_PASSWORD", *jira},
+        "thalam-watcher": {"POSTGRES_DB", "THALAM_WATCHER_PASSWORD"},
+        "thalam-deploy": {"POSTGRES_DB", "THALAM_LOADER_PASSWORD"},
+    }
+    assert {name: set(SECRETS[name]) for name in expected} == expected
+    assert set(SECRETS) == {*expected, "thalam-postgres", "thalam-seed", "thalam-gateway"}
+    write = json.loads((STAGING / "write-secrets.json").read_text(encoding="utf-8"))
+    assert list(write) == ["thalam-executor-write"]
+    for name, keys in SECRETS.items():
+        assert not set(keys) & set(write["thalam-executor-write"]), name
+        assert any(k.startswith("SLACK_") for k in keys) == (name == "thalam-approver"), name
+    # Only the write command and the live switch ever read the write list.
+    assert "write-secrets" not in (STAGING / "main.tf").read_text(encoding="utf-8")
+    assert "write-secrets" not in (STAGING / "files" / "boot.py").read_text(encoding="utf-8")
+
+
 def test_each_pod_gets_a_secret_of_only_its_own_names() -> None:
     def get(url: str, headers: dict[str, str]) -> bytes:
         if "identity/oauth2" in url:

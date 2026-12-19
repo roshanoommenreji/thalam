@@ -1,8 +1,8 @@
 # Lab 11: first boot on Azure
 
-> **Status 2026-12-19:** booted once, answered a signed-in question correctly, deleted, sweep clean.
-> Not yet proven live: the refused VM size, the port scan, a second boot, the VM switching itself
-> off, and the nightly brake deleting a forgotten VM (see "Still to prove").
+> **Status 2026-12-19:** booted twice. Proven live: the chat's answer, the refused VM size, the port
+> scan, a safe second `staging-up`, the tunnel fix. Still open: the VM switching itself off, the
+> nightly brake deleting a forgotten VM, and a second teardown (see "Still to prove").
 
 What you will see: one Arm VM is created from nothing, runs Thalam's web chat with a local model,
 and is deleted again. Cost: about ₹14 an hour while it exists. Design:
@@ -82,11 +82,22 @@ make azure-sweep          # must end CLEAN
 | `waiting for vault entry` in `/var/log/cloud-init-output.log` | The VM's new role has not reached the vault yet. It retries for 5 minutes |
 | `not a complete SSH2 Public Key` on `staging-down` | Fixed: destroy now passes your real public key, which the provider validates |
 
+## Proven on the second boot (2026-12-19)
+
+| Check | Result |
+|---|---|
+| Another VM size (R1) | `az vm create --validate`: `D4ps_v6` accepted, `D2ps_v6` `RequestDisallowedByPolicy`; nothing created. Pass `--os-disk-size-gb 64`, or the policy refuses both |
+| Port scan (R7) | TCP 1 to 65535: only 22 open. One inbound rule, from one /32. UDP not scanned |
+| `staging-up` again (R3) | "No changes", every guardrail PASS |
+| Tunnel with `ssh -t` | HTTP 200 through it; no `port-forward` left on the VM after it dropped |
+| `make azure-sweep ARGS=--expect-staging` | CLEAN, 11 of 11 |
+
+A fast port scan silently misses open ports. Scan at about 150 ports a second and mix in known-open
+checks of port 22; if the scan does not find 22, it proves nothing.
+
 ## Still to prove
 
-- A VM of another size is refused by Azure Policy (SPEC-012-R1).
-- A port scan shows only 22 (R7).
-- `staging-up` a second time from nothing (R3).
+- A second teardown with `staging-down` (R3 asks for two).
 - The VM deallocates itself after 6 hours (R5).
 - A VM left up overnight is gone after the 02:00 brake (R4), and the sweep fails on leftovers (R6).
 

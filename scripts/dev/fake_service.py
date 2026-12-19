@@ -3,7 +3,8 @@
 
 POST /degrade[?component=x] makes one component (or all) unhealthy; POST /recover undoes it. It
 serves no real traffic: the counters grow with the clock, at a steady rate, so a verdict in a demo
-depends only on whether somebody degraded it. It listens on the loopback address only.
+depends only on whether somebody degraded it. It listens on the loopback address unless --host says
+otherwise (the staging VM's pod does, inside the cluster only).
 """
 
 from __future__ import annotations
@@ -74,7 +75,7 @@ class Service:
             return "\n".join(lines) + "\n"
 
 
-def serve(service: Service, port: int = PORT) -> ThreadingHTTPServer:
+def serve(service: Service, port: int = PORT, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         def _reply(self, status: int, body: str = "") -> None:
             data = body.encode()
@@ -107,14 +108,16 @@ def serve(service: Service, port: int = PORT) -> ThreadingHTTPServer:
         def log_message(self, format: str, *args: object) -> None:
             return  # a scrape every 5 s would drown the terminal
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return ThreadingHTTPServer((host, port), Handler)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="fake_service")
     parser.add_argument("--port", type=int, default=PORT)
+    # Only the chart passes another address: in a pod, loopback would hide it from Prometheus.
+    parser.add_argument("--host", default="127.0.0.1")
     args = parser.parse_args(argv)
-    server = serve(Service(time.monotonic), args.port)
+    server = serve(Service(time.monotonic), args.port, args.host)
     print(f"fake service on http://127.0.0.1:{args.port}/metrics (Ctrl+C stops it)", flush=True)
     try:
         server.serve_forever()
