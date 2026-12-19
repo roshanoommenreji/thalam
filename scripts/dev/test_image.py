@@ -34,6 +34,8 @@ def test_the_shipped_stage_takes_debians_security_fixes() -> None:
     shipped = DOCKERFILE[DOCKERFILE.rindex("\nFROM "):]
     upgrade = shipped.index("apt-get upgrade -y")
     assert shipped.index("apt-get update") < upgrade < shipped.index("uv sync")
+    # The system Python's build tools are never used (the app has its own environment).
+    assert "/usr/local/bin/python -m pip uninstall -y setuptools wheel" in shipped
 
 
 def test_the_image_does_not_run_as_root() -> None:
