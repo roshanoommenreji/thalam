@@ -1,23 +1,23 @@
 {
-  "version": "1.23.2",
-  "released": "2026-12-09",
+  "version": "1.23.3",
+  "released": "2026-12-16",
   "source": "https://github.com/open-policy-agent/opa/releases",
   "assets": {
     "windows-amd64": {
       "name": "opa_windows_amd64.exe",
-      "sha256": "756e0cef0728faa766bdb3658398cc2217d54d131f8a9fb1fe1736f1172b9f56"
+      "sha256": "1e437b6baad831479e3a87a269095cfd2886c1e0c2fe50b017137e25beee650e"
     },
     "linux-amd64": {
       "name": "opa_linux_amd64_static",
-      "sha256": "287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b"
+      "sha256": "eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c"
     },
     "linux-arm64": {
       "name": "opa_linux_arm64",
-      "sha256": "1bc7923c8fea05f3c32cdb3c931dc09303eac82310ebd364ba703f745280ceda"
+      "sha256": "8b9501c680ffe9dc083fc396a530ae7e6992e57c99b09ef50b52a14ce95dffec"
     },
     "darwin-amd64": {
       "name": "opa_darwin_amd64",
-      "sha256": "69ba51f90105339b3803f57a855d01f8db1480616cd2a35d5630c3063aac1358"
+      "sha256": "dd9596c39197c7aed6d828c96e44dab7014897f0dc50de1cb2f9c62a7fb8198d"
     }
   }
 }

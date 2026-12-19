@@ -1,0 +1,7 @@
+# Findings the image scan (.github/workflows/images.yml) is told to overlook (SPEC-014-R2).
+# Read by `trivy image --ignorefile .github/trivy-ignore.yaml`.
+#
+# One vulnerability id per entry, with `paths` or `purls` (never the whole image), a `statement`
+# saying why it is safe and what ends it, and `expired_at`: after that date the scan fails again by
+# itself. Adding an entry weakens a gate, so Roshan approves it.
+vulnerabilities: []

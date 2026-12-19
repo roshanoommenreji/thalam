@@ -74,6 +74,38 @@ def test_up_refuses_a_wide_open_door_or_a_missing_setting(tmp_path: Path,
     assert run.terraform() == []
 
 
+def test_up_verifies_who_built_the_image_before_it_creates_anything(tmp_path: Path) -> None:
+    # covers: SPEC-014-R6
+    run = FakeRun()
+    assert _up(run, _env(tmp_path)) == 0
+    calls = [a for a, _ in run.calls]
+    check = next(a for a in calls if a[0] == "gh")
+    assert check[1:4] == ["attestation", "verify", f"oci://ghcr.io/roshanoommenreji/thalam@{DIGEST}"]
+    for flag, value in (("--repo", "roshanoommenreji/thalam"),
+                        ("--signer-workflow",
+                         "roshanoommenreji/thalam/.github/workflows/images.yml"),
+                        ("--source-ref", "refs/heads/main")):
+        assert check[check.index(flag) + 1] == value
+    assert calls.index(check) < calls.index(run.terraform()[0])
+
+
+@pytest.mark.parametrize("failure", ["refused", "no gh"])
+def test_up_refuses_an_image_that_does_not_verify(tmp_path: Path, failure: str) -> None:
+    # covers: SPEC-014-R6
+    class Unverified(FakeRun):
+        def __call__(self, args: list[str], env: dict[str, str],
+                     capture: bool) -> tuple[int, str]:
+            if args[0] != "gh":
+                return super().__call__(args, env, capture)
+            if failure == "no gh":
+                raise FileNotFoundError("gh")
+            return 1, ""
+
+    run = Unverified()
+    assert _up(run, _env(tmp_path)) == 1
+    assert run.terraform() == []
+
+
 def test_down_destroys_the_session_root_and_nothing_else(tmp_path: Path) -> None:
     run = FakeRun()
     assert staging.main(["down"], run=run, env=_env(tmp_path), base_env={}) == 0
