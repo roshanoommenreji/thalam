@@ -54,7 +54,8 @@ act, watch) is written and tested, and has not yet run on Azure
 ([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Also written and not yet run there: Flux
 installs the app from git, the cluster checks the image's signature, and what passes staging is
 promoted to prod by a pull request ([Lab 14](docs/labs/14-flux-and-promotion.md)). Deployments and
-metrics still come from a stand-in service, and CI and scan evidence is seeded.
+metrics still come from a stand-in service, and CI and scan evidence is seeded. CI checks what
+the clusters would apply against its schema, so a misspelt field fails before a VM is billed.
 
 | Part | What it does | Can it change things? | State |
 |---|---|---|---|

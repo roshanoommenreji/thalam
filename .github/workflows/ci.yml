@@ -108,6 +108,58 @@ jobs:
       - name: spec coverage (job summary, SPEC-001-R8)
         run: uv run python scripts/dev/spec_coverage.py
 
+  # What the clusters would apply, built and checked against its schema, with no cluster
+  # (SPEC-015-R11): the pattern Flux's own example repositories use.
+  manifests:
+    name: manifests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      KUBECONFORM_VERSION: "0.8.0"
+      KUBECONFORM_SHA256: "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883" # linux_amd64
+      FLUX_VERSION: "2.10.2" # what the VM installs (infra/modules/staging-vm/main.tf)
+      FLUX_SCHEMAS_SHA256: "7bebdc9ede9e64ab06b36e87ea3b9cae7f4f7841680e8c5853db9845b127dccb"
+      K8S_VERSION: "1.35.5" # the VM's k3s
+      K8S_SCHEMAS_COMMIT: "d1c4696e4196b30341bd6831f1eaead0585ce936" # yannh/kubernetes-json-schema
+      CRD_CATALOG_COMMIT: "3b743852b824013b4c6f16fbe7668882adb3e9af" # datreeio/CRDs-catalog (Kyverno)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install kubeconform and Flux's schemas (checksum-verified)
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o kubeconform.tgz \
+            "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tgz" | sha256sum --check --strict
+          tar -xzf kubeconform.tgz kubeconform
+          curl -fsSL --retry 5 --retry-all-errors -o flux-schemas.tgz \
+            "https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}/crd-schemas.tar.gz"
+          echo "${FLUX_SCHEMAS_SHA256}  flux-schemas.tgz" | sha256sum --check --strict
+          mkdir flux-schemas && tar -xzf flux-schemas.tgz -C flux-schemas
+      - name: render what the clusters would apply
+        run: python3 scripts/dev/render_manifests.py rendered
+      # A kind with no schema fails: nothing is skipped without anyone knowing.
+      - name: every object matches its schema
+        run: |
+          cat > check.sh <<EOF
+          ./kubeconform -strict -summary \\
+            -schema-location 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/${K8S_SCHEMAS_COMMIT}/v${K8S_VERSION}-standalone-strict/{{.ResourceKind}}{{.KindSuffix}}.json' \\
+            -schema-location 'flux-schemas/{{.ResourceKind}}{{.KindSuffix}}.json' \\
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRD_CATALOG_COMMIT}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \\
+            "\$@"
+          EOF
+          bash check.sh rendered
+      # The negative case, once per custom schema source: a gate that accepts anything is no gate.
+      - name: a misspelt field is refused
+        run: |
+          sed 's/validationActions:/validationAction:/' rendered/deploy-platform-policy.yaml > bad-kyverno.yaml
+          sed 's/dependsOn:/dependOn:/' rendered/deploy-clusters-staging.yaml > bad-flux.yaml
+          for bad in bad-kyverno.yaml:validationAction: bad-flux.yaml:dependOn:; do
+            file=${bad%%:*}
+            grep -qF "${bad#*:}" "$file"
+            if bash check.sh "$file"; then echo "$file was accepted"; exit 1; fi
+          done
+
   secrets:
     name: secrets
     runs-on: ubuntu-24.04

@@ -60,6 +60,10 @@ use after an answer. No personal data.
 | SPEC-015-R8 | CI fails a change to the prod digest or commit that has no matching record | CI test |
 | SPEC-015-R9 | Prod runs the digest and commit that passed, and nothing newer on `main` | manifest test; live |
 | SPEC-015-R10 | No secret, address or resource name is in git | gitleaks; test |
+| SPEC-015-R11 | CI builds everything the clusters would apply and refuses an object that does not match its schema, a misspelt field or a kind with no schema included | test; CI job `manifests` |
+
+R11 was added after approval (Roshan, 2026-12-19): until it, a misspelt field in a Flux or Kyverno
+file would first have shown on a billed staging VM.
 
 ## Failure and safety
 
