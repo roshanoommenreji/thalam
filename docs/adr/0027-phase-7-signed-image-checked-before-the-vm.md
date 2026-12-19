@@ -23,8 +23,11 @@ were checked. CLAUDE.md rule 5 wants a signed artifact promoted by digest.
 
 ## Why two signatures
 
-`gh attestation verify` needs nothing new on the laptop. Flux (slice 3b) verifies cosign signatures.
-Each is one step in the build, so both are made now.
+`gh attestation verify` needs nothing new on the laptop. The cluster (slice 3b) verifies the cosign
+signature. Each is one step in the build, so both are made now.
+
+*Corrected 2026-12-19: this said Flux verifies the signature. Flux checks what it downloads, not the
+images pods run; Kyverno does that ([ADR-0028](0028-phase-7-flux-kyverno-and-promotion.md)).*
 
 ## Alternatives rejected
 

@@ -21,7 +21,8 @@ What you will see: a merge publishes an image that says where it was built and w
 `.github/workflows/images.yml`: build → offline screen check → Trivy scan → SBOM → push → cosign
 sign → build record → SBOM record. A pull request stops after the SBOM.
 
-The digest is in the run's summary. Put it in `.env` as `STAGING_IMAGE_DIGEST`.
+The digest is in the run's summary. To run it, put it in `deploy/apps/staging/release.yaml` by a
+pull request ([Lab 14](14-flux-and-promotion.md); before SPEC-015 it went in `.env`).
 
 ## Check it by hand
 

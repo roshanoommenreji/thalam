@@ -356,6 +356,21 @@ with cosign (keyless) and records provenance and the parts list in GitHub's atte
 ([Lab 13](../labs/13-a-signed-image.md),
 [ADR-0027](../adr/0027-phase-7-signed-image-checked-before-the-vm.md)).
 
+## Built, not yet run: Phase 7, slice 3b, Flux, a signature rule and promotion
+
+The VM boot installs Flux, which reads this repository and applies Kyverno, then the rule that the
+app image must be signed by `images.yml` on `main`, then the chart. It holds no git credential.
+`make staging-verify` records that an image passed; `make promote` opens the pull request that moves
+that digest and commit to prod; `make prod-up` runs them in prod's own session, dry-run only. The
+rule is audit-only until the first staging boot
+([Lab 14](../labs/14-flux-and-promotion.md),
+[ADR-0028](../adr/0028-phase-7-flux-kyverno-and-promotion.md)).
+
+```
+git (main) ──▶ Flux on the VM ──▶ Kyverno ──▶ signature rule ──▶ app (by digest)
+staging passes ──▶ make staging-verify ──▶ make promote ──▶ PR, merged by a person ──▶ prod
+```
+
 ## Components: the full design (Phases 2 to 8; Phases 2 to 6 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.

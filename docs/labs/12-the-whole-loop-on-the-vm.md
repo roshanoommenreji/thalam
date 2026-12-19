@@ -15,7 +15,8 @@ resource and no hosted model call. Design: [SPEC-013](../specs/SPEC-013-phase-7-
   `SLACK_CHANNEL_ID`, `SLACK_APPROVERS`) and the settings listed in
   `infra/modules/staging-vm/secrets.json`. The five write settings in `write-secrets.json` are only
   needed for the live part.
-- `STAGING_IMAGE_DIGEST` set to an image built after SPEC-013 merged.
+- `deploy/apps/staging/release.yaml` on `main` names an image built after SPEC-013 merged
+  ([Lab 14](14-flux-and-promotion.md)).
 - **The laptop's approver is off.** Both would share one Slack app, and a click could reach either.
 - `make vault-push` run again: it now sends the Slack tokens and the ServiceNow read password.
 

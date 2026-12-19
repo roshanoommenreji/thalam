@@ -51,8 +51,10 @@ The latest work, 2026-12-19: the web chat ran on one Arm VM in Azure, answered a
 correctly with the local model, and was deleted again ([Lab 11](docs/labs/11-first-boot-on-azure.md)).
 It is up only while a session needs it. The code to run the whole loop there (check, propose, approve,
 act, watch) is written and tested, and has not yet run on Azure
-([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Deployments and metrics still come from a
-stand-in service, and CI and scan evidence is seeded.
+([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Also written and not yet run there: Flux
+installs the app from git, the cluster checks the image's signature, and what passes staging is
+promoted to prod by a pull request ([Lab 14](docs/labs/14-flux-and-promotion.md)). Deployments and
+metrics still come from a stand-in service, and CI and scan evidence is seeded.
 
 | Part | What it does | Can it change things? | State |
 |---|---|---|---|
@@ -79,7 +81,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) booted on 2026-12-19 ([Lab 11](docs/labs/11-first-boot-on-azure.md)); the overnight-brake and self-shutdown proofs are open. Second slice ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.md): the whole loop on the VM) built, not yet run on Azure ([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Third slice, first part ([SPEC-014](docs/specs/SPEC-014-phase-7-signed-image-and-sbom.md)): the image is scanned, signed and listed (SBOM), and the VM is created only for a verified one ([Lab 13](docs/labs/13-a-signed-image.md)); the first signed image was published and verified on 2026-12-19; `staging-up` with it is still to run. Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
+| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) booted on 2026-12-19 ([Lab 11](docs/labs/11-first-boot-on-azure.md)); self-shutdown proved; the overnight-brake proof is open. Second slice ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.md): the whole loop on the VM) built, not yet run on Azure ([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Third slice, first part ([SPEC-014](docs/specs/SPEC-014-phase-7-signed-image-and-sbom.md)): the image is scanned, signed and listed (SBOM), and the VM is created only for a verified one ([Lab 13](docs/labs/13-a-signed-image.md)); the first signed image was published and verified on 2026-12-19; `staging-up` with it is still to run. Third slice, second part ([SPEC-015](docs/specs/SPEC-015-phase-7-flux-promotion-and-admission.md)): Flux, a Kyverno signature rule, staging pass records, promotion by pull request and a prod session, built and not yet run on a cluster ([Lab 14](docs/labs/14-flux-and-promotion.md)). Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
 | **Running cost** | About ₹1 so far in model tokens; the rest runs on the laptop, except the staging VM, about ₹14 an hour while it exists (about ₹10 so far, estimated). The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 
@@ -99,7 +101,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 | `policy/` | The one action policy and its Rego tests (`make policy-test`) |
 | `migrations/` | Alembic migrations 0001 to 0009 |
 | `evals/` | The fixture company, the chat evals and the input screen's evals (`make evals`) |
-| `deploy/` | Prometheus configuration for the local watch, and the Helm chart for the staging VM (all services) |
+| `deploy/` | The Helm chart (all services), what Flux applies for staging and prod, Kyverno and the signature rule, pass records, and the local watch's Prometheus configuration |
 | `infra/` | Terraform: the Azure cost guardrails, the free search service and the per-session staging VM |
 | `scripts/` | `dev/`, `ops/`, `tracking/` |
 | `docs/` | ADRs, specs ([ADR-0010](docs/adr/0010-ai-dlc-spec-driven-workflow.md)), labs, runbooks, journal, architecture, cost |

@@ -15,8 +15,9 @@ and is deleted again. Cost: about ₹14 an hour while it exists. Design:
 - `az login`, Terraform and Helm installed, the guardrails applied (Lab 00).
 - In `.env`: `KEY_VAULT_NAME` (any globally unique name), the settings listed in
   `infra/modules/staging-vm/secrets.json`, and a `POSTGRES_PASSWORD` that is not the placeholder.
-- The image: merging to `main` builds it on GitHub's Arm runner. Put the digest the `images`
-  workflow printed in `.env` as `STAGING_IMAGE_DIGEST`.
+- The image: merging to `main` builds it on GitHub's Arm runner. The digest the `images` workflow
+  printed goes in `deploy/apps/staging/release.yaml` by pull request (before SPEC-015 it went in
+  `.env`; [Lab 14](14-flux-and-promotion.md) also covers how the app is now installed).
 - An SSH key, and your public address:
 
 ```

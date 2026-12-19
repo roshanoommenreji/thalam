@@ -179,7 +179,9 @@ booted on Azure, 2026-12-19; some live proofs still open, [Lab 11](docs/labs/11-
 the other services ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.md): built, not yet run on
 Azure, [Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)), then delivery: a signed image with an SBOM
 ([SPEC-014](docs/specs/SPEC-014-phase-7-signed-image-and-sbom.md): built,
-[Lab 13](docs/labs/13-a-signed-image.md)), then Flux and promotion, then the restore drill.
+[Lab 13](docs/labs/13-a-signed-image.md)), then Flux, a signature rule and promotion
+([SPEC-015](docs/specs/SPEC-015-phase-7-flux-promotion-and-admission.md): built, not yet run,
+[Lab 14](docs/labs/14-flux-and-promotion.md)), then the restore drill.
 
 Then, before Phase 8:
 
