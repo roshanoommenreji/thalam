@@ -59,6 +59,11 @@
 | `vault-push` | `vault_push.py`: copies the VM's listed settings from `.env` to Key Vault; **sends secrets to Azure**; no write token is on the list (SPEC-012-R8) | az login, the vault | in Python |
 | `staging-up` | `staging.py up`: **creates the billed staging VM**, only if every guardrail holds; safe to repeat (SPEC-012-R3) | `vault-push`, an image digest, an SSH key | in Python |
 | `staging-down` | `staging.py down`: destroys the session's Terraform root only (ADR-0025 decision 6) | az login | in Python |
+| `staging-run` | `staging_run.py`: one Job on the VM (`JOB=check\|notes\|deploy\|watch`), its log and exit code (SPEC-013-R8) | the VM up, the SSH key | in Python |
+| `staging-degrade`, `staging-recover` | the VM's fake service, unhealthy and healthy again (SPEC-013-R9) | the VM up | in Python |
+| `staging-records` | `staging_records.py`: dumps the proposal, decision, execution, outcome and audit tables to a folder outside the repository (SPEC-013-R10) | the VM up | in Python |
+| `staging-live` | `staging_live.py live`: **copies the write settings to the vault and makes the VM's executor live**; asks first (ADR-0026) | the VM up, az login | in Python |
+| `staging-dry` | `staging_live.py dry`: executor back to dry-run, write secret and vault entries deleted; safe to repeat | az login | in Python |
 | `dashboard` | `dashboard.py`: rebuild `docs/dashboard.html` | | no |
 | `dashboard-azure` | read Azure again (read-only), then rebuild | az login | no |
 

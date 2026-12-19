@@ -10,10 +10,11 @@ It fails when:
   * a resource in Thalam's group has a type not on guardrails.json's list;
   * a Foundry IQ (search) service is on any tier but the free one (SPEC-006-R6);
   * a resource tagged project=thalam sits outside the group;
-  * the policy assignment, a budget or the brake is missing, or a budget is past its brake line.
+  * the policy assignment, a budget or the brake is missing, or a budget is past its brake line;
+  * a write setting is still in the vault named by KEY_VAULT_NAME (SPEC-013-R4).
 
 It only reads (az ... list / show / rest --method get) and prints types and counts, never a name,
-address or ID. It needs no .env: it finds the Foundry accounts in the group itself.
+address or ID. It finds the Foundry accounts in the group itself; .env gives only the vault's name.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from collections import Counter
 from typing import Any
 
 import azure_cli
+import vault_push
 from azure_cli import AzError, Result, Runner
 
 ACCOUNT_TYPE = "microsoft.cognitiveservices/accounts"
@@ -108,7 +110,21 @@ def sweep(runner: Runner, numbers: dict[str, Any], expect_up: bool,
     ]
 
 
-def main(argv: list[str] | None = None, runner: Runner = azure_cli.real_az) -> int:
+def _write_entries(runner: Runner, vault: str) -> Result:
+    """No write setting may sit in the vault between live sessions (SPEC-013-R4)."""
+    title = "vault: no write setting is stored"
+    try:
+        names = azure_cli.az_json(runner, ["keyvault", "secret", "list", "--vault-name", vault,
+                                           "--query", "[].name", "-o", "json"])
+    except AzError as err:
+        return Result(title, False, str(err))
+    left = {k.replace("_", "-") for k in vault_push.write_wanted()} & set(names or [])
+    return Result(title, not left,
+                  f"{len(left)} left: run `make staging-dry`" if left else "")
+
+
+def main(argv: list[str] | None = None, runner: Runner = azure_cli.real_az,
+         env: dict[str, str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only Azure sweep (SPEC-001-R17).")
     parser.add_argument("--expect-up", action="store_true",
                         help="one approved deployment is expected (during a working session)")
@@ -116,6 +132,9 @@ def main(argv: list[str] | None = None, runner: Runner = azure_cli.real_az) -> i
                         help="the staging VM and its disk, IP and NIC are expected")
     args = parser.parse_args(argv)
     results = sweep(runner, azure_cli.load_numbers(), args.expect_up, args.expect_staging)
+    vault = (azure_cli.read_env() if env is None else env).get("KEY_VAULT_NAME", "")
+    if azure_cli.RESOURCE_NAME.match(vault):  # no vault named: there is none to look in
+        results.append(_write_entries(runner, vault))
     for result in results:
         print(result.line())
     failed = [r for r in results if not r.ok]
