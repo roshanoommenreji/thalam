@@ -20,6 +20,7 @@ from pathlib import Path
 
 import azure_cli
 import tf
+import yaml
 from azure_cli import Runner
 
 CHDIR = "-chdir=infra/envs/azure-staging"
@@ -44,6 +45,23 @@ def _child(run: tf.Run, base: dict[str, str], values: dict[str, str]) -> dict[st
 
 def _key(env: dict[str, str]) -> Path:
     return Path(env.get("STAGING_SSH_KEY") or "~/.ssh/thalam_staging").expanduser()
+
+
+def _verified(digest: str, run: tf.Run, base: dict[str, str]) -> bool:
+    """GitHub's signed build record: this digest was built by images.yml, on main (SPEC-014-R6).
+
+    No record, no network, no `gh` or no login all end the same way: not verified.
+    """
+    values = azure_cli.ROOT / "deploy" / "chart" / "values.yaml"
+    image = yaml.safe_load(values.read_text(encoding="utf-8"))["image"]["repository"]
+    repo = image.removeprefix("ghcr.io/")
+    try:
+        code, _ = run(["gh", "attestation", "verify", f"oci://{image}@{digest}", "--repo", repo,
+                       "--signer-workflow", f"{repo}/.github/workflows/images.yml",
+                       "--source-ref", "refs/heads/main"], base, True)
+    except OSError:
+        return False
+    return code == 0
 
 
 def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -> int:
@@ -71,7 +89,12 @@ def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -
     if not all(r.ok for r in results):
         print("REFUSED  no VM until every guardrail holds")
         return 1
-    code, chart = run(["helm", "template", "thalam", "deploy/chart", "--set",
+    if not _verified(digest, run, base):
+        print("REFUSED  the image did not verify as built by images.yml on main. Check "
+              "STAGING_IMAGE_DIGEST and `gh auth status`; Lab 13 shows the check by hand")
+        return 1
+    print("PASS  image: built by images.yml on main")
+    code, chart = run(["helm","template", "thalam", "deploy/chart", "--set",
                        f"image.digest={digest}"], base, True)
     if code != 0 or not chart.strip():
         print("FAIL  the chart did not render")

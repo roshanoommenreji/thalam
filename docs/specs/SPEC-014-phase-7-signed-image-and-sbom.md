@@ -1,8 +1,8 @@
 # SPEC-014 — Phase 7, slice 3a: a signed image with an SBOM
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 7 · THL-8
-- **Approved by / date:** (design approved by Roshan, 2026-12-19; this text not yet)
+- **Approved by / date:** Roshan, 2026-12-19
 
 > One page. `CLAUDE.md` wins over anything written here.
 
@@ -36,7 +36,8 @@ model call. No personal data.
 `images.yml`, on `main`: build, offline screen check (as today), **Trivy scan**, **CycloneDX SBOM**,
 push, **cosign keyless sign** of the pushed digest, **GitHub attestations** for build provenance and
 the SBOM. Kaval's `release.yml`, for one image. The job gains `id-token: write` and
-`attestations: write`. Trivy and cosign are downloaded and checked against pinned checksums; any
+`attestations: write`. The scan and SBOM also run on pull requests, so a finding shows before the
+merge; nothing is pushed or signed there (amended 2026-12-19). Trivy and cosign are downloaded and checked against pinned checksums; any
 action is pinned by commit.
 
 `make staging-up` runs `gh attestation verify` on `STAGING_IMAGE_DIGEST`, requiring this repository,
