@@ -1,0 +1,58 @@
+# Tries the cluster's signature rule, with Kyverno's own tool and no cluster, on one signed and one
+# unsigned published image (SPEC-015-R3). The tool is checked against a checksum and only reads.
+
+name: signature-policy
+
+on:
+  pull_request:
+    paths: &policy-paths
+      - deploy/platform/**
+      - deploy/apps/prod/**
+      - .github/workflows/signature-policy.yml
+  push:
+    branches: [main]
+    paths: *policy-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  KYVERNO_VERSION: "1.20.0"
+  KYVERNO_SHA256: "7d002205369f8ebb8a5570efb6a1bfc4fa02e67ca74d6d8cf2f27783e0e54759" # linux_arm64
+
+jobs:
+  signature-policy:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install the Kyverno CLI (checksum-verified)
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o kyverno.tgz \
+            "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_arm64.tar.gz"
+          echo "${KYVERNO_SHA256}  kyverno.tgz" | sha256sum --check --strict
+          tar -xzf kyverno.tgz kyverno
+      # The output is what is judged, not the exit code: an audit rule need not fail the command.
+      - name: the signed image is admitted
+        run: |
+          ./kyverno apply deploy/platform/policy/policy.yaml --resource deploy/platform/checks/signed.yaml \
+            --registry --detailed-results 2>&1 | tee signed.txt || true
+          grep -F "pass: 1, fail: 0, warn: 0, error: 0" signed.txt
+      # A promotion pull request: the image it moves to prod must pass the same rule (SPEC-015-R7).
+      - name: the image named for prod is admitted
+        run: |
+          [ -f deploy/apps/prod/release.yaml ] || { echo "nothing promoted yet"; exit 0; }
+          digest=$(sed -n 's/^ *digest: *\(sha256:[0-9a-f]\{64\}\)$/\1/p' deploy/apps/prod/release.yaml)
+          sed "s|@sha256:[0-9a-f]*|@${digest:?no digest in prod release}|" \
+            deploy/platform/checks/signed.yaml > prod.yaml
+          ./kyverno apply deploy/platform/policy/policy.yaml --resource prod.yaml \
+            --registry 2>&1 | tee prod.txt || true
+          grep -F "pass: 1, fail: 0, warn: 0, error: 0" prod.txt
+      - name: the unsigned image is refused
+        run: |
+          ./kyverno apply deploy/platform/policy/policy.yaml --resource deploy/platform/checks/unsigned.yaml \
+            --registry --detailed-results 2>&1 | tee unsigned.txt || true
+          grep -F "pass: 0, fail: 1, warn: 0, error: 0" unsigned.txt

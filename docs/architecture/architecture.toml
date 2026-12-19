@@ -1379,8 +1379,8 @@ name = "thalam-staging"
 created_by = "Terraform: infra/envs/azure-staging (make staging-up)"
 cost = "about ₹14 an hour with disk and IP"
 live = "type:Microsoft.Compute/virtualMachines"
-definition = "One Arm VM running k3s: Postgres, Ollama and the web chat, and (built, not yet run there) the approver, a dry-run executor, Prometheus, a fake service and one-off jobs. Created per session and deleted after; it deallocates itself after 6 hours, and the brake deletes it at night (ADR-0025). Reached by SSH from one address only."
-inputs = ["make staging-up, the image from GitHub, verified as built on main (ADR-0027)"]
+definition = "One Arm VM running k3s: Postgres, Ollama and the web chat, and (built, not yet run there) the approver, a dry-run executor, Prometheus, a fake service and one-off jobs. Created per session and deleted after; it deallocates itself after 6 hours, and the brake deletes it at night (ADR-0025). Reached by SSH from one address only. Built, not yet run there: Flux installs the app from git, Kyverno checks its signature, and the same VM can be started as prod (ADR-0028)."
+inputs = ["make staging-up or prod-up, the image named in git, verified as built on main (ADR-0027, ADR-0028)"]
 outputs = ["The web chat, through an SSH tunnel"]
 
 [[azure.edge]]

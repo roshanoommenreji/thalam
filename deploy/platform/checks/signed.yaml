@@ -1,0 +1,9 @@
+# Built, signed and attested by images.yml on main (PR #78). The policy must admit it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: signed
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/roshanoommenreji/thalam@sha256:49b3fc0d28d64cd36f4745120fdd7213efa6e1d8d1b42f4ef7509c7c4609c2c0

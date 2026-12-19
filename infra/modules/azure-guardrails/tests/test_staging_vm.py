@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
 import re
+import tarfile
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -82,6 +84,59 @@ def test_k3s_with_the_pinned_checksum_is_installed_without_extras(tmp_path: Path
                      binary=tmp_path / "k3s", unit=tmp_path / "unit", run=lambda *a, **k: None)
     unit = (tmp_path / "unit").read_text(encoding="utf-8")
     assert "--disable=traefik" in unit and "--disable=servicelb" in unit
+
+
+def _tarball(name: str, body: bytes) -> bytes:
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+        info = tarfile.TarInfo(name)
+        info.size = len(body)
+        tar.addfile(info, io.BytesIO(body))
+    return packed.getvalue()
+
+
+def test_flux_with_the_wrong_checksum_is_not_installed(tmp_path: Path) -> None:
+    # covers: SPEC-015-R1
+    ran: list[Any] = []
+    with pytest.raises(RuntimeError):
+        boot.install_flux("u", "0" * 64, get=lambda u, h: _tarball("flux", b"x"),
+                          binary=tmp_path / "flux", run=lambda *a, **k: ran.append(a))
+    assert ran == [] and not (tmp_path / "flux").exists()
+
+
+def test_flux_is_installed_small_and_without_its_allow_all_network_rules(tmp_path: Path) -> None:
+    # covers: SPEC-015-R1, SPEC-015-R2: `install`, never `bootstrap`, so no git write access
+    ran: list[list[str]] = []
+    packed = _tarball("flux", b"the-binary")
+    boot.install_flux("u", hashlib.sha256(packed).hexdigest(), get=lambda u, h: packed,
+                      binary=tmp_path / "flux", run=lambda args, **k: ran.append(args))
+    assert (tmp_path / "flux").read_bytes() == b"the-binary"
+    (args,) = ran
+    assert args[1] == "install"
+    assert "--components=source-controller,kustomize-controller,helm-controller" in args
+    assert "--network-policy=false" in args
+
+
+def test_flux_reads_the_public_repository_and_cannot_reach_the_vms_identity() -> None:
+    # covers: SPEC-015-R2, SPEC-012-R9
+    made = json.loads(boot.sync_manifests("https://example.invalid/repo", "staging"))["items"]
+    by_kind = {item["kind"]: item for item in made}
+    source = by_kind["GitRepository"]["spec"]
+    assert source["url"] == "https://example.invalid/repo" and source["ref"] == {"branch": "main"}
+    assert "secretRef" not in source
+    assert by_kind["Kustomization"]["spec"]["path"] == "./deploy/clusters/staging"
+    policy = by_kind["NetworkPolicy"]
+    assert policy["metadata"]["namespace"] == "flux-system"
+    assert policy["spec"]["podSelector"] == {}
+    blocked = policy["spec"]["egress"][0]["to"][1]["ipBlock"]["except"]
+    assert blocked == ["169.254.169.254/32", "168.63.129.16/32"]
+    assert policy["spec"]["ingress"] == [{"from": [{"podSelector": {}}]}]
+
+
+def test_the_boot_data_carries_no_rendered_chart() -> None:
+    # covers: SPEC-015-R1
+    assert "manifests" not in TF and "chart.yaml" not in CLOUD_INIT
+    assert re.search(r'repo_url\s*=\s*"https://github\.com/roshanoommenreji/thalam"', TF)
 
 
 def test_each_process_holds_only_what_it_reads() -> None:

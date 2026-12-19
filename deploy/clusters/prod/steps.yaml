@@ -1,0 +1,51 @@
+# What prod's Flux applies (SPEC-015-R9). Kyverno, the rule and the chart come from `thalam-release`,
+# pinned to the commit that passed staging; only the digest is read from main, where it arrives by a
+# reviewed promotion.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kyverno
+  namespace: flux-system
+spec:
+  interval: 10m
+  timeout: 10m
+  path: ./deploy/platform/kyverno
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: thalam-release
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: policy
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kyverno
+  interval: 10m
+  timeout: 5m
+  path: ./deploy/platform/policy
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: thalam-release
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: policy
+  interval: 5m
+  timeout: 20m
+  path: ./deploy/apps/prod
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: thalam

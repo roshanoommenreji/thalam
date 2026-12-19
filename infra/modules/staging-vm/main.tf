@@ -18,6 +18,11 @@ locals {
     url    = "https://github.com/k3s-io/k3s/releases/download/v1.35.5%2Bk3s1/k3s-arm64"
     sha256 = "aced90bea6a4e025abef4cf6db7d8cc316a7d20a2b963f809852a37f2b9dbc03"
   }
+  flux = {
+    url      = "https://github.com/fluxcd/flux2/releases/download/v2.10.2/flux_2.10.2_linux_arm64.tar.gz"
+    sha256   = "08465ab8689552fa14cf595e83ce643f2a8576eb8b01251d7d7e5604302a82c6"
+    repo_url = "https://github.com/roshanoommenreji/thalam"
+  }
 }
 
 data "azurerm_resource_group" "thalam" {
@@ -100,7 +105,8 @@ resource "azurerm_linux_virtual_machine" "staging" {
   admin_username                  = "thalam"
   disable_password_authentication = true
   network_interface_ids           = [azurerm_network_interface.staging.id]
-  tags                            = local.tags
+  # `cluster` says which environment this session is, so one is not silently replaced by the other.
+  tags = merge(local.tags, { cluster = var.cluster })
 
   admin_ssh_key {
     username   = "thalam"
@@ -133,8 +139,12 @@ resource "azurerm_linux_virtual_machine" "staging" {
       secrets    = jsondecode(file("${path.module}/secrets.json"))
       k3s_url    = local.k3s.url
       k3s_sha256 = local.k3s.sha256
+      # Flux installs the app from this public repository (SPEC-015). No credential.
+      flux_url    = local.flux.url
+      flux_sha256 = local.flux.sha256
+      repo_url    = local.flux.repo_url
+      cluster     = var.cluster
     }))
-    chart     = base64encode(var.manifests)
     max_hours = local.h.max_hours
   }))
 

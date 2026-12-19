@@ -31,8 +31,9 @@ variable "ssh_public_key" {
   type = string
 }
 
-variable "manifests" {
-  type = string
+variable "cluster" {
+  type    = string
+  default = "staging"
 }
 
 module "staging" {
@@ -40,7 +41,7 @@ module "staging" {
   key_vault_name = var.key_vault_name
   ssh_from       = var.ssh_from
   ssh_public_key = var.ssh_public_key
-  manifests      = var.manifests
+  cluster        = var.cluster
 }
 
 output "public_ip" {

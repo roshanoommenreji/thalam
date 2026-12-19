@@ -3,7 +3,8 @@
 {{- $image := printf "%s@%s" .Values.image.repository (required "image.digest is required" .Values.image.digest) }}
 apiVersion: batch/v1
 kind: Job
-metadata: {name: seed}
+# Named after the image: a Job cannot be changed in place, so a new digest needs a new Job.
+metadata: {name: seed-{{ .Values.image.digest | trimPrefix "sha256:" | trunc 8 }}}
 spec:
   backoffLimit: 20
   template:

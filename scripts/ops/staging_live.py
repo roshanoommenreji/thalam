@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 import time
@@ -16,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import azure_cli
+import staging
 import tf
 import vault_push
 from azure_cli import Runner
@@ -117,6 +119,11 @@ def main(argv: list[str] | None = None, run: tf.Run = tf.real_run, ssh: Ssh = re
     missing = [k for k in vault_push.write_wanted() if not values.get(k)]
     if missing:
         print("FAIL  set in .env first: " + ", ".join(missing))
+        return 1
+    running = staging.vm_cluster(run, dict(os.environ))
+    if running not in ("", "staging"):
+        print("REFUSED  the executor goes live on staging only; prod stays dry-run (SPEC-015)"
+              if running else "REFUSED  could not tell which environment the VM is")
         return 1
     vm = connect(values, run, ssh)
     if vm is None:

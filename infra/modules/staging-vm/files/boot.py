@@ -1,4 +1,5 @@
-"""Runs once on the staging VM (cloud-init): install k3s, fetch the secrets, apply the chart.
+"""Runs once on the staging VM (cloud-init): install k3s, fetch the secrets, then install Flux,
+which installs the app from git (SPEC-015).
 
 Standard library only. Secret values go from Key Vault to `kubectl apply` on standard input: they
 are never written to disk and never printed. The VM's own identity reads the vault (SPEC-012-R8).
@@ -7,8 +8,10 @@ are never written to disk and never printed. The VM's own identity reads the vau
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import subprocess
+import tarfile
 import time
 import urllib.request
 from collections.abc import Callable
@@ -19,6 +22,8 @@ HERE = Path(__file__).resolve().parent
 IMDS = "http://169.254.169.254/metadata"
 K3S = Path("/usr/local/bin/k3s")
 UNIT = Path("/etc/systemd/system/k3s.service")
+FLUX = Path("/usr/local/bin/flux")
+KUBECONFIG = "/etc/rancher/k3s/k3s.yaml"
 TRIES, PAUSE = 30, 10  # a new role assignment can take a few minutes to reach the vault
 
 Get = Callable[[str, dict[str, str]], bytes]
@@ -59,6 +64,47 @@ def install_k3s(url: str, sha256: str, get: Get = http_get, binary: Path = K3S,
     run(["systemctl", "enable", "--now", "k3s"], check=True)
 
 
+def install_flux(url: str, sha256: str, get: Get = http_get, binary: Path = FLUX,
+                 run: Run = subprocess.run) -> None:
+    """Flux's controllers only (`install`, not `bootstrap`): it gets no git write access
+    (SPEC-015-R2). Its own network rules allow all egress, so they are left out and
+    `sync_manifests` brings ours."""
+    body = get(url, {})
+    if hashlib.sha256(body).hexdigest() != sha256:
+        raise RuntimeError("flux does not match its pinned SHA-256")
+    with tarfile.open(fileobj=io.BytesIO(body), mode="r:gz") as tar:
+        member = tar.extractfile("flux")
+        assert member is not None
+        binary.write_bytes(member.read())
+    binary.chmod(0o755)
+    run([binary.as_posix(), "install",
+         "--components=source-controller,kustomize-controller,helm-controller",
+         "--network-policy=false", f"--kubeconfig={KUBECONFIG}"], check=True)
+
+
+def sync_manifests(repo_url: str, cluster: str) -> str:
+    """What Flux watches: `deploy/clusters/<cluster>` on main of the public repository, and the
+    rule that keeps Flux's pods away from the VM's identity."""
+    meta = {"name": "thalam", "namespace": "flux-system"}
+    items = [
+        {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy",
+         "metadata": {"name": "no-vm-identity", "namespace": "flux-system"},
+         "spec": {"podSelector": {}, "policyTypes": ["Ingress", "Egress"],
+                  "ingress": [{"from": [{"podSelector": {}}]}],
+                  "egress": [{"to": [{"namespaceSelector": {}},
+                                     {"ipBlock": {"cidr": "0.0.0.0/0",
+                                                  "except": ["169.254.169.254/32",
+                                                             "168.63.129.16/32"]}}]}]}},
+        {"apiVersion": "source.toolkit.fluxcd.io/v1", "kind": "GitRepository", "metadata": meta,
+         "spec": {"interval": "1m", "url": repo_url, "ref": {"branch": "main"}}},
+        {"apiVersion": "kustomize.toolkit.fluxcd.io/v1", "kind": "Kustomization",
+         "metadata": meta,
+         "spec": {"interval": "10m", "path": f"./deploy/clusters/{cluster}", "prune": True,
+                  "sourceRef": {"kind": "GitRepository", "name": "thalam"}}},
+    ]
+    return json.dumps({"apiVersion": "v1", "kind": "List", "items": items})
+
+
 def secret_manifests(vault: str, wanted: dict[str, list[str]], get: Get = http_get,
                      sleep: Callable[[float], None] = time.sleep) -> str:
     """One Kubernetes Secret per pod, as a JSON list for `kubectl apply -f -`."""
@@ -85,7 +131,9 @@ def main() -> None:
     apply = [K3S.as_posix(), "kubectl", "apply", "-f"]
     retry("the cluster", lambda: subprocess.run([*apply, "-"], input=manifests, text=True,
                                                 check=True, capture_output=True))
-    retry("the chart", lambda: subprocess.run([*apply, str(HERE / "chart.yaml")], check=True))
+    retry("the flux install", lambda: install_flux(config["flux_url"], config["flux_sha256"]))
+    sync = sync_manifests(config["repo_url"], config["cluster"])
+    retry("the sync", lambda: subprocess.run([*apply, "-"], input=sync, text=True, check=True))
 
 
 if __name__ == "__main__":

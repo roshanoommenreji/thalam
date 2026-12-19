@@ -1,8 +1,12 @@
 # Lab 13: a signed image with a parts list
 
-> **Status 2026-12-19: built, not yet run.** The scan, signing and attestations run for the first
-> time on the pull request and merge of SPEC-014. Checking an unsigned digest was tried: it is
-> refused.
+> **Status 2026-12-19: run.** The first signed image verifies (build record and SBOM) and an unsigned
+> one is refused. Not yet tried: `make staging-up` itself with either digest.
+>
+> The first scan stopped on 59 fixable findings (7 CRITICAL) in the base image's Debian packages,
+> although the base was the newest published. The second found 5: old `setuptools` and `wheel` in the
+> system Python, and two in OPA 1.23.2. Security updates in the build, removing the unused tools and
+> OPA 1.23.3 cleared them, with no exception.
 
 What you will see: a merge publishes an image that says where it was built and what is in it, and
 `make staging-up` refuses any other. Cost: ₹0. Design: [SPEC-014](../specs/SPEC-014-phase-7-signed-image-and-sbom.md),
@@ -17,7 +21,8 @@ What you will see: a merge publishes an image that says where it was built and w
 `.github/workflows/images.yml`: build → offline screen check → Trivy scan → SBOM → push → cosign
 sign → build record → SBOM record. A pull request stops after the SBOM.
 
-The digest is in the run's summary. Put it in `.env` as `STAGING_IMAGE_DIGEST`.
+The digest is in the run's summary. To run it, put it in `deploy/apps/staging/release.yaml` by a
+pull request ([Lab 14](14-flux-and-promotion.md); before SPEC-015 it went in `.env`).
 
 ## Check it by hand
 

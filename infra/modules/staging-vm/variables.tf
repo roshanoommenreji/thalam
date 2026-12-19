@@ -18,7 +18,13 @@ variable "ssh_public_key" {
   type = string
 }
 
-variable "manifests" {
-  description = "The rendered chart (`helm template`), applied on the VM."
+variable "cluster" {
+  description = "Which environment this session is: Flux applies deploy/clusters/<cluster>."
   type        = string
+  default     = "staging"
+
+  validation {
+    condition     = contains(["staging", "prod"], var.cluster)
+    error_message = "cluster must be staging or prod."
+  }
 }

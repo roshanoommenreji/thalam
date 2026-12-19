@@ -1,0 +1,24 @@
+# What staging runs (SPEC-015). The digest is the image the images workflow printed; changing it is
+# a pull request. `staging-up` refuses a digest that does not verify. No secret and no address here:
+# the pods read Secrets made on the VM from Key Vault.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: thalam
+  namespace: flux-system
+spec:
+  interval: 5m
+  releaseName: thalam
+  targetNamespace: default
+  chart:
+    spec:
+      chart: ./deploy/chart
+      # Every commit, not only a new chart version: the chart's version is never bumped.
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: thalam
+  values:
+    environment: staging
+    image:
+      digest: sha256:49b3fc0d28d64cd36f4745120fdd7213efa6e1d8d1b42f4ef7509c7c4609c2c0

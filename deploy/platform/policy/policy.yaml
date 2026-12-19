@@ -1,0 +1,43 @@
+# The app image must be signed by images.yml on main (SPEC-015). Third-party images are not judged
+# here: they stay pinned by digest in the chart. Audit only until the first staging boot has run.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: thalam-image-signed
+spec:
+  validationActions: [Audit]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "ghcr.io/roshanoommenreji/thalam:*"
+    - glob: "ghcr.io/roshanoommenreji/thalam@*"
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: false
+    required: true
+  attestors:
+    - name: images
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/roshanoommenreji/thalam/.github/workflows/images.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  variables:
+    - name: ours
+      expression: >-
+        (images.?containers.orValue([]) + images.?initContainers.orValue([]) +
+        images.?ephemeralContainers.orValue([])).filter(image,
+        image.startsWith('ghcr.io/roshanoommenreji/thalam:') ||
+        image.startsWith('ghcr.io/roshanoommenreji/thalam@'))
+  validations:
+    - expression: variables.ours.all(image, verifyImageSignatures(image, [attestors.images]) > 0)
+      message: the image is not signed by images.yml on main
