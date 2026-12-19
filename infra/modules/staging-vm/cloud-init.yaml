@@ -4,7 +4,6 @@ write_files:
   - {path: /opt/thalam/boot.py, encoding: b64, permissions: "0700", content: "${boot}"}
   - {path: /opt/thalam/deallocate.py, encoding: b64, permissions: "0700", content: "${deallocate}"}
   - {path: /opt/thalam/config.json, encoding: b64, permissions: "0600", content: "${config}"}
-  - {path: /opt/thalam/chart.yaml, encoding: b64, permissions: "0600", content: "${chart}"}
   - path: /etc/systemd/system/thalam-deallocate.service
     content: |
       [Service]

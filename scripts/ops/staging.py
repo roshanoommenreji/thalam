@@ -1,12 +1,13 @@
 """`make staging-up` and `make staging-down`: the session's VM (SPEC-012-R3).
 
-`up` refuses unless every guardrail holds, as `make foundry-up` does, then renders the chart and
-applies infra/envs/azure-staging. `down` destroys that root only: the guardrails and the vault are
-in another state file and are not touched. Both are safe to repeat. Nothing secret is printed; the
-VM's address is shown so you can reach it, and is never written to a file in git.
+`up` refuses unless every guardrail holds, as `make foundry-up` does, and the image that `main`
+names verifies, then applies infra/envs/azure-staging; Flux on the VM installs the app (SPEC-015).
+`down` destroys that root only: the guardrails and the vault are in another state file and are not
+touched. Both are safe to repeat. Nothing secret is printed; the VM's address is shown so you can
+reach it, and is never written to a file in git.
 
-From .env: KEY_VAULT_NAME, STAGING_SSH_FROM (your address as x.x.x.x/32), STAGING_IMAGE_DIGEST (the
-digest the images workflow printed) and STAGING_SSH_KEY (default ~/.ssh/thalam_staging).
+From .env: KEY_VAULT_NAME, STAGING_SSH_FROM (your address as x.x.x.x/32) and STAGING_SSH_KEY
+(default ~/.ssh/thalam_staging). The image digest is in deploy/apps/staging/release.yaml.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ import yaml
 from azure_cli import Runner
 
 CHDIR = "-chdir=infra/envs/azure-staging"
+RELEASE = "deploy/apps/staging/release.yaml"
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
@@ -64,10 +66,22 @@ def _verified(digest: str, run: tf.Run, base: dict[str, str]) -> bool:
     return code == 0
 
 
+def _digest_on_main(run: tf.Run, base: dict[str, str]) -> str:
+    """The digest Flux will install: the one on `main`, not the one in this folder (SPEC-015)."""
+    for args in (["git", "fetch", "--quiet", "origin", "main"],
+                 ["git", "show", f"origin/main:{RELEASE}"]):
+        code, out = run(args, base, True)
+        if code != 0:
+            return ""
+    try:
+        return str(yaml.safe_load(out)["spec"]["values"]["image"]["digest"])
+    except (KeyError, TypeError, yaml.YAMLError):
+        return ""
+
+
 def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -> int:
     vault = env.get("KEY_VAULT_NAME", "")
     source = env.get("STAGING_SSH_FROM", "")
-    digest = env.get("STAGING_IMAGE_DIGEST", "")
     key = _key(env)
     public = Path(f"{key}.pub")
     problems = []
@@ -75,8 +89,6 @@ def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -
         problems.append("KEY_VAULT_NAME")
     if not _one_address(source):
         problems.append("STAGING_SSH_FROM (your address, ending /32)")
-    if not DIGEST.match(digest):
-        problems.append("STAGING_IMAGE_DIGEST (sha256:...)")
     if problems:
         print("FAIL  set in .env: " + ", ".join(problems))
         return 1
@@ -89,19 +101,17 @@ def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -
     if not all(r.ok for r in results):
         print("REFUSED  no VM until every guardrail holds")
         return 1
+    digest = _digest_on_main(run, base)
+    if not DIGEST.match(digest):
+        print(f"FAIL  no sha256 digest in {RELEASE} on origin/main")
+        return 1
     if not _verified(digest, run, base):
         print("REFUSED  the image did not verify as built by images.yml on main. Check "
-              "STAGING_IMAGE_DIGEST and `gh auth status`; Lab 13 shows the check by hand")
+              f"{RELEASE} and `gh auth status`; Lab 13 shows the check by hand")
         return 1
     print("PASS  image: built by images.yml on main")
-    code, chart = run(["helm","template", "thalam", "deploy/chart", "--set",
-                       f"image.digest={digest}"], base, True)
-    if code != 0 or not chart.strip():
-        print("FAIL  the chart did not render")
-        return 1
     child = _child(run, base, {"key_vault_name": vault, "ssh_from": source,
-                               "ssh_public_key": public.read_text(encoding="utf-8").strip(),
-                               "manifests": chart})
+                               "ssh_public_key": public.read_text(encoding="utf-8").strip()})
     if child is None:
         return 1
     for step in (["init", "-input=false"], ["apply", "-input=false", "-auto-approve"]):
@@ -126,8 +136,7 @@ def down(env: dict[str, str], run: tf.Run, base: dict[str, str]) -> int:
         return 1
     child = _child(run, base, {"key_vault_name": env.get("KEY_VAULT_NAME", ""),
                                "ssh_from": "192.0.2.1/32",
-                               "ssh_public_key": public.read_text(encoding="utf-8").strip(),
-                               "manifests": ""})
+                               "ssh_public_key": public.read_text(encoding="utf-8").strip()})
     if child is None:
         return 1
     for step in (["init", "-input=false"], ["destroy", "-input=false", "-auto-approve"]):

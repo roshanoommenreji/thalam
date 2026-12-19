@@ -58,6 +58,15 @@ def test_kyverno_is_pinned_and_keeps_the_reports_an_audit_needs() -> None:
     assert values.get("reportsController", {}).get("enabled", True) is True
 
 
+def test_kyvernos_pods_cannot_reach_the_vms_identity() -> None:
+    # covers: SPEC-012-R9: a new namespace would otherwise be able to read the vault as the VM
+    docs = _folder(DEPLOY / "platform" / "kyverno")
+    (policy,) = [d for d in docs if d["kind"] == "NetworkPolicy"]
+    assert policy["metadata"]["namespace"] == "kyverno" and policy["spec"]["podSelector"] == {}
+    blocked = policy["spec"]["egress"][0]["to"][1]["ipBlock"]["except"]
+    assert blocked == ["169.254.169.254/32", "168.63.129.16/32"]
+
+
 def test_no_git_credential_is_asked_for() -> None:
     for path in DEPLOY.rglob("*.yaml"):
         if "chart" not in path.parts:

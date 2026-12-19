@@ -17,8 +17,3 @@ variable "ssh_from" {
 variable "ssh_public_key" {
   type = string
 }
-
-variable "manifests" {
-  description = "The rendered chart (`helm template`), applied on the VM."
-  type        = string
-}

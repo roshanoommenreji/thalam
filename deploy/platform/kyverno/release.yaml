@@ -5,6 +5,23 @@ kind: Namespace
 metadata:
   name: kyverno
 ---
+# As in the chart's own rule (SPEC-012-R9): no pod may reach the addresses that hand out the VM's
+# identity, which can read Key Vault.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: no-vm-identity
+  namespace: kyverno
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {}
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: ["169.254.169.254/32", "168.63.129.16/32"]
+---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:

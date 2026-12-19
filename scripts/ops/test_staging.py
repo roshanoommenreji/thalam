@@ -14,7 +14,12 @@ SUB = "00000000-0000-0000-0000-000000000000"
 DIGEST = "sha256:" + "0" * 64
 
 
+RELEASE = f"spec:\n  values:\n    image:\n      digest: {DIGEST}\n"
+
+
 class FakeRun:
+    release = RELEASE  # what `git show origin/main:...` prints
+
     def __init__(self) -> None:
         self.calls: list[tuple[list[str], dict[str, str]]] = []
 
@@ -22,8 +27,8 @@ class FakeRun:
         self.calls.append((args, env))
         if args[:3] == ["az", "account", "show"]:
             return 0, SUB + "\n"
-        if args[0] == "helm":
-            return 0, "kind: Deployment\n"
+        if args[:2] == ["git", "show"]:
+            return 0, self.release
         if args[2:3] == ["output"]:
             return 0, "192.0.2.10"
         return 0, ""
@@ -36,7 +41,7 @@ def _env(tmp_path: Path, **change: str) -> dict[str, str]:
     key = tmp_path / "key"
     Path(f"{key}.pub").write_text("ssh-ed25519 xxxx\n", encoding="utf-8")
     return {"KEY_VAULT_NAME": "xxxx-vault", "STAGING_SSH_FROM": "192.0.2.7/32",
-            "STAGING_IMAGE_DIGEST": DIGEST, "STAGING_SSH_KEY": str(key), **change}
+            "STAGING_SSH_KEY": str(key), **change}
 
 
 def _up(run: FakeRun, env: dict[str, str], runner: FakeAz | None = None) -> int:
@@ -44,14 +49,34 @@ def _up(run: FakeRun, env: dict[str, str], runner: FakeAz | None = None) -> int:
     return code
 
 
-def test_up_checks_renders_and_applies_the_session_root_only(tmp_path: Path) -> None:
+@pytest.mark.parametrize("release", ["", "spec: {}\n", RELEASE.replace(DIGEST, "latest")])
+def test_up_refuses_without_a_digest_on_main(tmp_path: Path, release: str) -> None:
+    # covers: SPEC-015-R1: Flux installs what main says, so main is what is checked
+    run = FakeRun()
+    run.release = release
+    assert _up(run, _env(tmp_path)) == 1
+    assert run.terraform() == []
+
+
+def test_up_reads_the_digest_from_a_freshly_fetched_main(tmp_path: Path) -> None:
+    # covers: SPEC-015-R1
+    run = FakeRun()
+    assert _up(run, _env(tmp_path)) == 0
+    calls = [a for a, _ in run.calls]
+    fetch = calls.index(["git", "fetch", "--quiet", "origin", "main"])
+    show = calls.index(["git", "show", "origin/main:deploy/apps/staging/release.yaml"])
+    assert fetch < show
+    assert not any(a[0] == "helm" for a in calls)
+
+
+def test_up_checks_and_applies_the_session_root_only(tmp_path: Path) -> None:
     run = FakeRun()
     assert _up(run, _env(tmp_path)) == 0
     steps = run.terraform()
     assert [a[2] for a in steps] == ["init", "apply", "output"]
     assert {a[1] for a in steps} == {"-chdir=infra/envs/azure-staging"}
     env = next(e for a, e in run.calls if a[2:3] == ["apply"])
-    assert env["TF_VAR_ssh_from"] == "192.0.2.7/32" and env["TF_VAR_manifests"]
+    assert env["TF_VAR_ssh_from"] == "192.0.2.7/32" and "TF_VAR_manifests" not in env
     assert not any("xxxx-vault" in " ".join(a) or "192.0.2.7" in " ".join(a) for a, _ in run.calls)
 
 
@@ -65,7 +90,7 @@ def test_up_refuses_while_a_guardrail_is_missing(tmp_path: Path) -> None:
 @pytest.mark.parametrize("change", [
     {"STAGING_SSH_FROM": "0.0.0.0/0"}, {"STAGING_SSH_FROM": "192.0.2.0/24"},
     {"STAGING_SSH_FROM": "192.0.2.7"}, {"STAGING_SSH_FROM": ""},
-    {"STAGING_IMAGE_DIGEST": "latest"}, {"KEY_VAULT_NAME": ""},
+    {"KEY_VAULT_NAME": ""},
 ], ids=str)
 def test_up_refuses_a_wide_open_door_or_a_missing_setting(tmp_path: Path,
                                                           change: dict[str, str]) -> None:

@@ -186,10 +186,10 @@ def test_k1_k2_and_k9_name_what_spec_010_added() -> None:
 
 
 def test_the_baseline_lock_is_arch_2_11_and_the_acrs_and_adrs_exist() -> None:
-    """SPEC-010-R16; SPEC-014 moved the lock on to 2.12 (ACR-015)."""
+    """SPEC-010-R16; SPEC-015 moved the lock on to 2.13 (ACR-016)."""
     lock = (ROOT / "blueprint" / "BASELINE.lock").read_text(encoding="utf-8")
-    assert lock.startswith('version = "ARCH-2.12"')
-    assert (ROOT / "blueprint" / "changes" / "ACR-015-phase-7-signed-image.md").is_file()
+    assert lock.startswith('version = "ARCH-2.13"')
+    assert (ROOT / "blueprint" / "changes" / "ACR-016-phase-7-flux.md").is_file()
     assert (ROOT / "docs" / "adr" / "0027-phase-7-signed-image-checked-before-the-vm.md").is_file()
     assert (ROOT / "blueprint" / "changes" / "ACR-014-phase-7-full-loop.md").is_file()
     assert (ROOT / "docs" / "adr" / "0026-phase-7-write-tokens-on-the-session-vm.md").is_file()
