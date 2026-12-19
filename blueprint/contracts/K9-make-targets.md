@@ -62,6 +62,7 @@
 | `staging-run` | `staging_run.py`: one Job on the VM (`JOB=check\|notes\|deploy\|watch`), its log and exit code (SPEC-013-R8) | the VM up, the SSH key | in Python |
 | `staging-degrade`, `staging-recover` | the VM's fake service, unhealthy and healthy again (SPEC-013-R9) | the VM up | in Python |
 | `staging-records` | `staging_records.py`: dumps the proposal, decision, execution, outcome and audit tables to a folder outside the repository (SPEC-013-R10) | the VM up | in Python |
+| `staging-verify` | `staging_verify.py`: checks Flux, the pods, the running digest and its signature, and writes `deploy/records/<digest>.json` only if all pass (SPEC-015-R6, ACR-016) | the VM up, `gh` login | in Python |
 | `staging-live` | `staging_live.py live`: **copies the write settings to the vault and makes the VM's executor live**; asks first (ADR-0026) | the VM up, az login | in Python |
 | `staging-dry` | `staging_live.py dry`: executor back to dry-run, write secret and vault entries deleted; safe to repeat | az login | in Python |
 | `dashboard` | `dashboard.py`: rebuild `docs/dashboard.html` | | no |

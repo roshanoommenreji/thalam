@@ -200,6 +200,10 @@ vault-push: ## Copy the VM's settings from .env to Key Vault; sends secrets to A
 staging-up: ## CREATES the billed staging VM, only if every guardrail holds (SPEC-012-R3)
 	uv run python scripts/ops/staging.py up
 
+.PHONY: staging-verify
+staging-verify: ## Check the running staging and record that its image passed (SPEC-015-R6)
+	uv run python scripts/ops/staging_verify.py
+
 .PHONY: staging-down
 staging-down: ## Delete the staging VM and everything it brought; guardrails stay (SPEC-012-R3)
 	uv run python scripts/ops/staging.py down
