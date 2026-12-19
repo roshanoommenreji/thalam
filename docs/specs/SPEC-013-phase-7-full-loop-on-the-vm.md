@@ -1,8 +1,8 @@
 # SPEC-013 — Phase 7, slice 2: the whole loop on the VM
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 7 · THL-8
-- **Approved by / date:** (not yet)
+- **Approved by / date:** Roshan, 2026-12-19
 
 > One page. `CLAUDE.md` wins over anything written here.
 
