@@ -26,6 +26,10 @@ OURS = "ghcr.io/roshanoommenreji/thalam@"
 REVISION = re.compile(r"^main@sha1:([0-9a-f]{40})$")
 STEPS = {"thalam", "kyverno", "policy", "app"}
 NEEDED = {"gateway", "approver", "executor"}
+# Every check, by name. A record is only a pass if it shows all of these (`make promote`).
+CHECKS = ("flux ready", "every step ran", "commit is on main", "chart is that commit",
+          "running the digest git names", "deployments available", "database seeded",
+          "signature rule installed", "chat answers", "signature verifies")
 HEALTH = ("python -c \"import urllib.request as u; "
           "u.urlopen('http://127.0.0.1:8000/healthz', timeout=10)\"")
 

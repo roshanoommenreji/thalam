@@ -7,6 +7,7 @@ on:
   pull_request:
     paths: &policy-paths
       - deploy/platform/**
+      - deploy/apps/prod/**
       - .github/workflows/signature-policy.yml
   push:
     branches: [main]
@@ -40,6 +41,16 @@ jobs:
           ./kyverno apply deploy/platform/policy/policy.yaml --resource deploy/platform/checks/signed.yaml \
             --registry --detailed-results 2>&1 | tee signed.txt || true
           grep -F "pass: 1, fail: 0, warn: 0, error: 0" signed.txt
+      # A promotion pull request: the image it moves to prod must pass the same rule (SPEC-015-R7).
+      - name: the image named for prod is admitted
+        run: |
+          [ -f deploy/apps/prod/release.yaml ] || { echo "nothing promoted yet"; exit 0; }
+          digest=$(sed -n 's/^ *digest: *\(sha256:[0-9a-f]\{64\}\)$/\1/p' deploy/apps/prod/release.yaml)
+          sed "s|@sha256:[0-9a-f]*|@${digest:?no digest in prod release}|" \
+            deploy/platform/checks/signed.yaml > prod.yaml
+          ./kyverno apply deploy/platform/policy/policy.yaml --resource prod.yaml \
+            --registry 2>&1 | tee prod.txt || true
+          grep -F "pass: 1, fail: 0, warn: 0, error: 0" prod.txt
       - name: the unsigned image is refused
         run: |
           ./kyverno apply deploy/platform/policy/policy.yaml --resource deploy/platform/checks/unsigned.yaml \

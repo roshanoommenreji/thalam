@@ -1,0 +1,7 @@
+# source.yaml is written by the first `make promote`. Until then prod cannot be built, on purpose:
+# nothing has passed staging.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - source.yaml
+  - steps.yaml

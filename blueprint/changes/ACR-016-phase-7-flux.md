@@ -17,6 +17,7 @@ Slice 3b of Phase 7: what runs is what git says, and promotion is a reviewed cha
 1. **K3:** `STAGING_IMAGE_DIGEST` is removed.
 2. **K9:** `staging-up` verifies the digest named on `origin/main`, not one from `.env`.
 3. **K9:** new target `staging-verify`; it reads the VM and writes a pass record, nothing else.
+4. **K9:** new target `promote`; it pushes a branch and opens a pull request, and never merges.
 
 ## What does not change
 

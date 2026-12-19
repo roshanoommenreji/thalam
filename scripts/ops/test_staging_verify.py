@@ -88,7 +88,7 @@ def test_a_pass_writes_a_record_with_no_name_or_address(tmp_path: Path) -> None:
     record = json.loads(file.read_text(encoding="utf-8"))
     assert set(record) == {"digest", "commit", "time", "checks"}
     assert record["digest"] == DIGEST and record["commit"] == COMMIT
-    assert record["checks"] and all(record["checks"].values())
+    assert tuple(record["checks"]) == staging_verify.CHECKS and all(record["checks"].values())
     assert "192.0.2.10" not in file.read_text(encoding="utf-8")
 
 

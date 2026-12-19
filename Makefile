@@ -204,6 +204,10 @@ staging-up: ## CREATES the billed staging VM, only if every guardrail holds (SPE
 staging-verify: ## Check the running staging and record that its image passed (SPEC-015-R6)
 	uv run python scripts/ops/staging_verify.py
 
+.PHONY: promote
+promote: ## Open the pull request that moves what passed staging to prod; never merges (SPEC-015-R7)
+	uv run python scripts/ops/promote.py
+
 .PHONY: staging-down
 staging-down: ## Delete the staging VM and everything it brought; guardrails stay (SPEC-012-R3)
 	uv run python scripts/ops/staging.py down
