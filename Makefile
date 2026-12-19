@@ -208,6 +208,10 @@ staging-verify: ## Check the running staging and record that its image passed (S
 promote: ## Open the pull request that moves what passed staging to prod; never merges (SPEC-015-R7)
 	uv run python scripts/ops/promote.py
 
+.PHONY: prod-up
+prod-up: ## CREATES the billed VM as prod, running what was promoted (SPEC-015-R9)
+	uv run python scripts/ops/staging.py prod-up
+
 .PHONY: staging-down
 staging-down: ## Delete the staging VM and everything it brought; guardrails stay (SPEC-012-R3)
 	uv run python scripts/ops/staging.py down

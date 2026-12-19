@@ -18,6 +18,9 @@ Slice 3b of Phase 7: what runs is what git says, and promotion is a reviewed cha
 2. **K9:** `staging-up` verifies the digest named on `origin/main`, not one from `.env`.
 3. **K9:** new target `staging-verify`; it reads the VM and writes a pass record, nothing else.
 4. **K9:** new target `promote`; it pushes a branch and opens a pull request, and never merges.
+5. **K9:** new target `prod-up`, billed like `staging-up`, each with its own go. The VM gets a
+   `cluster` tag; neither target replaces a VM of the other environment, and `staging-live` refuses
+   on prod.
 
 ## What does not change
 

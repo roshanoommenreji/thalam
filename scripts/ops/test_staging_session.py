@@ -19,6 +19,8 @@ DUMP = "-- PostgreSQL database dump\nCOPY x;\n-- PostgreSQL database dump comple
 
 
 def terraform(args: list[str], env: dict[str, str], capture: bool) -> tuple[int, str]:
+    if args[:3] == ["az", "vm", "list"]:
+        return 0, "staging\n"
     return 0, "192.0.2.10\n"
 
 
@@ -185,6 +187,16 @@ def test_dry_cleans_the_vault_even_when_the_vm_is_gone(tmp_path: Path) -> None:
 def test_dry_is_safe_to_repeat(tmp_path: Path) -> None:
     assert staging_live.main(["dry"], run=terraform, ssh=FakeSsh(), runner=FakeVault(),
                              env=env(tmp_path)) == 0
+
+
+def test_the_executor_is_never_switched_live_on_prod(tmp_path: Path) -> None:
+    # covers: SPEC-015-R9
+    def on_prod(args: list[str], env: dict[str, str], capture: bool) -> tuple[int, str]:
+        return (0, "prod\n") if args[:3] == ["az", "vm", "list"] else terraform(args, env, capture)
+
+    ssh, vault = FakeSsh(), FakeVault()
+    assert staging_live.main(["live"], run=on_prod, ssh=ssh, runner=vault, env=env(tmp_path)) == 1
+    assert ssh.calls == [] and vault.calls == []
 
 
 def test_live_needs_every_write_setting(tmp_path: Path) -> None:

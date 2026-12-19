@@ -17,3 +17,14 @@ variable "ssh_from" {
 variable "ssh_public_key" {
   type = string
 }
+
+variable "cluster" {
+  description = "Which environment this session is: Flux applies deploy/clusters/<cluster>."
+  type        = string
+  default     = "staging"
+
+  validation {
+    condition     = contains(["staging", "prod"], var.cluster)
+    error_message = "cluster must be staging or prod."
+  }
+}

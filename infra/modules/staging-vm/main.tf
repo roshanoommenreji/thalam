@@ -105,7 +105,8 @@ resource "azurerm_linux_virtual_machine" "staging" {
   admin_username                  = "thalam"
   disable_password_authentication = true
   network_interface_ids           = [azurerm_network_interface.staging.id]
-  tags                            = local.tags
+  # `cluster` says which environment this session is, so one is not silently replaced by the other.
+  tags = merge(local.tags, { cluster = var.cluster })
 
   admin_ssh_key {
     username   = "thalam"
@@ -142,7 +143,7 @@ resource "azurerm_linux_virtual_machine" "staging" {
       flux_url    = local.flux.url
       flux_sha256 = local.flux.sha256
       repo_url    = local.flux.repo_url
-      cluster     = "staging"
+      cluster     = var.cluster
     }))
     max_hours = local.h.max_hours
   }))

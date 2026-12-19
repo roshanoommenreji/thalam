@@ -31,11 +31,17 @@ variable "ssh_public_key" {
   type = string
 }
 
+variable "cluster" {
+  type    = string
+  default = "staging"
+}
+
 module "staging" {
   source         = "../../modules/staging-vm"
   key_vault_name = var.key_vault_name
   ssh_from       = var.ssh_from
   ssh_public_key = var.ssh_public_key
+  cluster        = var.cluster
 }
 
 output "public_ip" {

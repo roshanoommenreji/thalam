@@ -19,6 +19,7 @@ RELEASE = f"spec:\n  values:\n    image:\n      digest: {DIGEST}\n"
 
 class FakeRun:
     release = RELEASE  # what `git show origin/main:...` prints
+    vm = ""            # the running VM's `cluster` tag; empty when there is no VM
 
     def __init__(self) -> None:
         self.calls: list[tuple[list[str], dict[str, str]]] = []
@@ -27,6 +28,8 @@ class FakeRun:
         self.calls.append((args, env))
         if args[:3] == ["az", "account", "show"]:
             return 0, SUB + "\n"
+        if args[:3] == ["az", "vm", "list"]:
+            return 0, self.vm
         if args[:2] == ["git", "show"]:
             return 0, self.release
         if args[2:3] == ["output"]:
@@ -67,6 +70,37 @@ def test_up_reads_the_digest_from_a_freshly_fetched_main(tmp_path: Path) -> None
     show = calls.index(["git", "show", "origin/main:deploy/apps/staging/release.yaml"])
     assert fetch < show
     assert not any(a[0] == "helm" for a in calls)
+
+
+def test_prod_up_runs_what_was_promoted(tmp_path: Path) -> None:
+    # covers: SPEC-015-R9
+    run = FakeRun()
+    assert staging.main(["prod-up"], run=run, runner=FakeAz(), env=_env(tmp_path),
+                        base_env={}) == 0
+    calls = [a for a, _ in run.calls]
+    assert ["git", "show", "origin/main:deploy/apps/prod/release.yaml"] in calls
+    assert next(e for a, e in run.calls if a[2:3] == ["apply"])["TF_VAR_cluster"] == "prod"
+
+
+def test_prod_up_refuses_while_nothing_is_promoted(tmp_path: Path) -> None:
+    # covers: SPEC-015-R9
+    run = FakeRun()
+    run.release = ""
+    assert staging.main(["prod-up"], run=run, runner=FakeAz(), env=_env(tmp_path),
+                        base_env={}) == 1
+    assert run.terraform() == []
+
+
+@pytest.mark.parametrize("command,running", [("prod-up", "staging"), ("up", "prod"),
+                                             ("prod-up", "None")])
+def test_it_does_not_replace_a_vm_of_the_other_environment(tmp_path: Path, command: str,
+                                                           running: str) -> None:
+    # covers: SPEC-015-R9: one VM is allowed, and replacing it would delete its database
+    run = FakeRun()
+    run.vm = running
+    assert staging.main([command], run=run, runner=FakeAz(), env=_env(tmp_path),
+                        base_env={}) == 1
+    assert run.terraform() == []
 
 
 def test_up_checks_and_applies_the_session_root_only(tmp_path: Path) -> None:

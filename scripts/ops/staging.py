@@ -26,6 +26,7 @@ from azure_cli import Runner
 
 CHDIR = "-chdir=infra/envs/azure-staging"
 RELEASE = "deploy/apps/staging/release.yaml"
+PROD_RELEASE = "deploy/apps/prod/release.yaml"  # written by `make promote`
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
@@ -66,10 +67,22 @@ def _verified(digest: str, run: tf.Run, base: dict[str, str]) -> bool:
     return code == 0
 
 
-def _digest_on_main(run: tf.Run, base: dict[str, str]) -> str:
+def vm_cluster(run: tf.Run, base: dict[str, str]) -> str | None:
+    """Which environment the VM that exists is: "staging", "prod", "" for no VM, or None when
+    Azure cannot say. A VM from before the tag counts as staging."""
+    code, out = run(["az", "vm", "list", "--resource-group",
+                     azure_cli.load_numbers()["resource_group"], "--query", "[].tags.cluster",
+                     "-o", "tsv"], base, True)
+    if code != 0:
+        return None
+    found = out.split()
+    return ("staging" if found[0] == "None" else found[0]) if found else ""
+
+
+def _digest_on_main(run: tf.Run, base: dict[str, str], release: str) -> str:
     """The digest Flux will install: the one on `main`, not the one in this folder (SPEC-015)."""
     for args in (["git", "fetch", "--quiet", "origin", "main"],
-                 ["git", "show", f"origin/main:{RELEASE}"]):
+                 ["git", "show", f"origin/main:{release}"]):
         code, out = run(args, base, True)
         if code != 0:
             return ""
@@ -79,7 +92,9 @@ def _digest_on_main(run: tf.Run, base: dict[str, str]) -> str:
         return ""
 
 
-def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -> int:
+def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str],
+       cluster: str = "staging") -> int:
+    release = RELEASE if cluster == "staging" else PROD_RELEASE
     vault = env.get("KEY_VAULT_NAME", "")
     source = env.get("STAGING_SSH_FROM", "")
     key = _key(env)
@@ -101,16 +116,22 @@ def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str]) -
     if not all(r.ok for r in results):
         print("REFUSED  no VM until every guardrail holds")
         return 1
-    digest = _digest_on_main(run, base)
+    running = vm_cluster(run, base)
+    if running not in ("", cluster):
+        print(f"REFUSED  a {running} VM exists; delete it first (`make staging-down`)"
+              if running else "REFUSED  could not tell whether a VM exists")
+        return 1
+    digest = _digest_on_main(run, base, release)
     if not DIGEST.match(digest):
-        print(f"FAIL  no sha256 digest in {RELEASE} on origin/main")
+        print(f"FAIL  no sha256 digest in {release} on origin/main"
+              + (" (nothing promoted yet?)" if cluster == "prod" else ""))
         return 1
     if not _verified(digest, run, base):
         print("REFUSED  the image did not verify as built by images.yml on main. Check "
-              f"{RELEASE} and `gh auth status`; Lab 13 shows the check by hand")
+              f"{release} and `gh auth status`; Lab 13 shows the check by hand")
         return 1
     print("PASS  image: built by images.yml on main")
-    child = _child(run, base, {"key_vault_name": vault, "ssh_from": source,
+    child = _child(run, base, {"key_vault_name": vault, "ssh_from": source, "cluster": cluster,
                                "ssh_public_key": public.read_text(encoding="utf-8").strip()})
     if child is None:
         return 1
@@ -151,12 +172,12 @@ def main(argv: list[str] | None = None, run: tf.Run = tf.real_run,
          runner: Runner = azure_cli.real_az, env: dict[str, str] | None = None,
          base_env: dict[str, str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="The staging VM (SPEC-012).")
-    parser.add_argument("command", choices=["up", "down"])
+    parser.add_argument("command", choices=["up", "prod-up", "down"])
     args = parser.parse_args(argv)
     values = azure_cli.read_env() if env is None else env
     base = dict(os.environ) if base_env is None else base_env
-    if args.command == "up":
-        return up(values, run, runner, base)
+    if args.command != "down":
+        return up(values, run, runner, base, "prod" if args.command == "prod-up" else "staging")
     return down(values, run, base)
 
 
