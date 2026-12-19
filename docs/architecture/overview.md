@@ -348,6 +348,14 @@ vault. `make staging-records` copies the records off before the VM is deleted
 ([Lab 12](../labs/12-the-whole-loop-on-the-vm.md),
 [ADR-0026](../adr/0026-phase-7-write-tokens-on-the-session-vm.md)).
 
+## Built, not yet run: Phase 7, slice 3a, a signed image
+
+On `main`, the image build scans with Trivy, makes a CycloneDX parts list, pushes, signs the digest
+with cosign (keyless) and records provenance and the parts list in GitHub's attestation store.
+`make staging-up` creates nothing unless the digest was built that way
+([Lab 13](../labs/13-a-signed-image.md),
+[ADR-0027](../adr/0027-phase-7-signed-image-checked-before-the-vm.md)).
+
 ## Components: the full design (Phases 2 to 8; Phases 2 to 6 are built)
 
 The collector here reads Jira, Git, CI/CD and Prometheus. In Phase 1 it reads a folder of files.

@@ -79,7 +79,7 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 
 | | |
 |---|---|
-| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) booted on 2026-12-19 ([Lab 11](docs/labs/11-first-boot-on-azure.md)); the overnight-brake and self-shutdown proofs are open. Second slice ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.md): the whole loop on the VM) built, not yet run on Azure ([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
+| **Phase** | 0 to 6 done (DORA's metrics moved after Phase 7). Phase 7, Kubernetes and Azure: first slice ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md): image, Helm chart, VM, Key Vault) booted on 2026-12-19 ([Lab 11](docs/labs/11-first-boot-on-azure.md)); the overnight-brake and self-shutdown proofs are open. Second slice ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.md): the whole loop on the VM) built, not yet run on Azure ([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Third slice, first part ([SPEC-014](docs/specs/SPEC-014-phase-7-signed-image-and-sbom.md)): the image is scanned, signed and listed (SBOM), and the VM is created only for a verified one ([Lab 13](docs/labs/13-a-signed-image.md)); built, its first real build still to run. Specs are in [docs/specs](docs/specs/), labs in [docs/labs](docs/labs/) |
 | **Decided** | Name Thalam, key `THL`; budget at most ₹1,500 a month, the model ₹1,000 (ADR-0013); local + hosted model router, hosted on Claude in Microsoft Foundry; Azure, not AWS (ADR-0012); web chat + Slack; Jira Cloud and ServiceNow PDI sandboxes |
 | **Running cost** | About ₹1 so far in model tokens; the rest runs on the laptop, except the staging VM, about ₹14 an hour while it exists (about ₹10 so far, estimated). The Claude deployment is parked by default ([ADR-0014](docs/adr/0014-azure-cost-guardrails.md)) |
 
@@ -104,5 +104,5 @@ Architecture: [overview](docs/architecture/overview.md). What already exists:
 | `scripts/` | `dev/`, `ops/`, `tracking/` |
 | `docs/` | ADRs, specs ([ADR-0010](docs/adr/0010-ai-dlc-spec-driven-workflow.md)), labs, runbooks, journal, architecture, cost |
 | `blueprint/` | The as-is architecture, frozen contracts, change records and work packages |
-| `.github/` | CI and CodeQL workflows, Dependabot, the ruleset for `main` |
+| `.github/` | CI, CodeQL and image (scan, sign) workflows, Dependabot, the ruleset for `main` |
 | top level | `compose.yaml`, `Makefile` (`make help`), `alembic.ini`, `pyproject.toml`, `uv.lock`, `.env.example`, `melam.toml` |
