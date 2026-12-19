@@ -49,7 +49,7 @@ The write settings are a separate vault push, so an ordinary session has no writ
 | SPEC-013-R3 | The executor's mode is `dry-run` unless a session asks for `live` in one explicit command; no default, no file in git, can make it live | chart test; live |
 | SPEC-013-R4 | Write tokens are pushed only by their own command, never by `vault-push` or `staging-up`, and are removed from the vault after the proof | ops tests; live |
 | SPEC-013-R5 | The approver posts a card for a proposal filed in the web chat, and only an allow-listed click decides it | live |
-| SPEC-013-R6 | In dry-run, an approved proposal records `would_do` steps and the chat resumes | live |
+| SPEC-013-R6 | In dry-run, an approved proposal records `would_do` steps and no outcome; a denied one records `denied` and the chat resumes (amended 2026-12-19: the chat resumes only on an outcome, which a dry run never records) | live |
 | SPEC-013-R7 | Live, one approved proposal creates one Jira version and one ServiceNow change, and repeating it on a rebuilt database creates no duplicate | test against the fakes; live |
 | SPEC-013-R8 | The checker, noter and watcher each run from one laptop command and print their result | ops tests; live |
 | SPEC-013-R9 | The watcher gives `healthy` and `degraded` from the in-cluster Prometheus; neither it nor the fake service has a port open outside | chart test; live, both ways |

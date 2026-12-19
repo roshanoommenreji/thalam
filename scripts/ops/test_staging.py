@@ -89,8 +89,13 @@ def test_only_the_listed_settings_are_copied_to_the_vault() -> None:
     names = vault_push.wanted()
     assert "JIRA_READ_TOKEN" in names
     for name in names:
-        assert not any(bad in name for bad in ("_WRITE_", "SEED_", "SLACK", "ANTHROPIC",
+        assert not any(bad in name for bad in ("_WRITE_", "SEED_", "ANTHROPIC",
                                                "SEARCH_", "LANGFUSE", "ALERT")), name
+    # covers: SPEC-013-R4: the write settings have their own list and their own command
+    assert not set(names) & set(vault_push.write_wanted())
+    assert vault_push.write_wanted() == [
+        "JIRA_WRITE_EMAIL", "JIRA_WRITE_PROJECT", "JIRA_WRITE_TOKEN",
+        "SERVICENOW_WRITE_PASSWORD", "SERVICENOW_WRITE_USER"]
 
 
 def test_values_reach_az_in_a_file_and_are_never_printed(

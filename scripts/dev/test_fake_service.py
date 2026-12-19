@@ -73,6 +73,17 @@ def test_it_serves_metrics_and_takes_degrade_and_recover(address: str) -> None:
     assert _values(body, "promo-svc")["saturation_ratio"] < 0.9
 
 
+def test_it_listens_on_every_interface_only_when_asked() -> None:
+    # covers: SPEC-013-R9
+    for host, expected in ((None, "127.0.0.1"), ("0.0.0.0", "0.0.0.0")):
+        server = (fake_service.serve(fake_service.Service(), port=0) if host is None
+                  else fake_service.serve(fake_service.Service(), port=0, host=host))
+        try:
+            assert server.server_address[0] == expected
+        finally:
+            server.server_close()
+
+
 @pytest.mark.parametrize(("method", "path", "status"), [
     ("GET", "/", 404), ("POST", "/metrics", 404), ("GET", "/degrade", 404),
     ("POST", "/degrade?component=nope", 400)])

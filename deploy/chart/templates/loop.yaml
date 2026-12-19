@@ -1,0 +1,51 @@
+# The two services that wait for work (SPEC-013). One replica and `Recreate`: two approvers would
+# split Slack's clicks, two executors would race. The executor starts in dry-run, and its write
+# secret does not exist until `make staging-live` makes it on the VM.
+{{- $image := printf "%s@%s" .Values.image.repository (required "image.digest is required" .Values.image.digest) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: approver}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: approver}}
+  template:
+    metadata: {labels: {app: approver}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: approver
+          image: {{ $image }}
+          command: ["python", "-m", "thalam_approver"]
+          envFrom: [{secretRef: {name: thalam-approver}}]
+          env:
+            - {name: POSTGRES_HOST, value: postgres}
+            - {name: POSTGRES_PORT, value: "5432"}
+            - {name: THALAM_ENV, value: staging}
+          resources: {limits: {memory: 256Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: executor}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: executor}}
+  template:
+    metadata: {labels: {app: executor}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: executor
+          image: {{ $image }}
+          command: ["python", "-m", "thalam_executor", "--loop"]
+          envFrom:
+            - {secretRef: {name: thalam-executor}}
+            - {secretRef: {name: thalam-executor-write, optional: true}}
+          env:
+            - {name: POSTGRES_HOST, value: postgres}
+            - {name: POSTGRES_PORT, value: "5432"}
+            - {name: EXECUTOR_MODE, value: dry-run}
+          resources: {limits: {memory: 256Mi}}

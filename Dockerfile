@@ -31,6 +31,7 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 COPY policy ./policy
 COPY scripts/ops ./scripts/ops
+COPY scripts/dev/fake_service.py ./scripts/dev/
 COPY evals/company ./evals/company
 COPY infra/modules/azure-guardrails/guardrails.json ./infra/modules/azure-guardrails/
 COPY --from=web /web/dist ./web/dist

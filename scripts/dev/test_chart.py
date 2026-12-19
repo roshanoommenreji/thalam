@@ -49,8 +49,9 @@ def _secrets(pod: dict[str, Any]) -> set[str]:
     return {f["secretRef"]["name"] for c in _containers(pod) for f in c.get("envFrom", [])}
 
 
-def test_the_chart_has_the_five_workloads(docs: list[dict[str, Any]]) -> None:
-    assert sorted(_pods(docs)) == ["gateway", "ollama", "postgres", "pull-model", "seed"]
+def test_the_chart_has_its_nine_workloads(docs: list[dict[str, Any]]) -> None:
+    assert sorted(_pods(docs)) == ["approver", "executor", "fake-service", "gateway", "ollama",
+                                   "postgres", "prometheus", "pull-model", "seed"]
 
 
 def test_it_refuses_to_render_without_the_image_digest() -> None:
@@ -71,9 +72,12 @@ def test_no_pod_uses_the_host_network_or_a_cluster_token(docs: list[dict[str, An
 
 
 def test_each_pod_reads_only_its_own_secret(docs: list[dict[str, Any]]) -> None:
+    # covers: SPEC-013-R2
     assert {name: _secrets(pod) for name, pod in _pods(docs).items()} == {
         "gateway": {"thalam-gateway"}, "postgres": {"thalam-postgres"},
-        "seed": {"thalam-seed"}, "ollama": set(), "pull-model": set()}
+        "seed": {"thalam-seed"}, "ollama": set(), "pull-model": set(),
+        "approver": {"thalam-approver"}, "prometheus": set(), "fake-service": set(),
+        "executor": {"thalam-executor", "thalam-executor-write"}}
     for name, pod in _pods(docs).items():
         assert not any("valueFrom" in e for c in _containers(pod) for e in c.get("env", [])), name
 
@@ -94,6 +98,47 @@ def test_nothing_can_call_a_hosted_model(docs: list[dict[str, Any]]) -> None:
         assert env.get("LLM_HOSTED_ROUTES", "") == "", name
         assert not any(k.startswith(("ANTHROPIC", "SEARCH_", "SLACK_")) or "_WRITE_" in k
                        or "SEED" in k for k in env), name
+
+
+def test_the_executor_starts_in_dry_run_and_only_one_runs(docs: list[dict[str, Any]]) -> None:
+    # covers: SPEC-013-R3
+    pod = _pods(docs)["executor"]
+    assert _env(pod)["EXECUTOR_MODE"] == "dry-run"
+    assert pod["containers"][0]["command"] == ["python", "-m", "thalam_executor", "--loop"]
+    # The write secret is absent until `make staging-live` makes it, so it must be optional.
+    refs = {f["secretRef"]["name"]: f["secretRef"].get("optional", False)
+            for f in pod["containers"][0]["envFrom"]}
+    assert refs == {"thalam-executor": False, "thalam-executor-write": True}
+    for name in ("executor", "approver"):
+        (deployment,) = [d for d in docs
+                         if d["kind"] == "Deployment" and d["metadata"]["name"] == name]
+        assert deployment["spec"]["replicas"] == 1, name
+        assert deployment["spec"]["strategy"] == {"type": "Recreate"}, name  # never two at once
+
+
+def test_no_file_in_the_chart_can_make_the_executor_live() -> None:
+    # covers: SPEC-013-R3
+    for path in CHART.rglob("*.yaml"):
+        assert "value: live" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_the_seed_job_loads_what_the_checker_and_noter_read(docs: list[dict[str, Any]]) -> None:
+    command = " ".join(_pods(docs)["seed"]["containers"][0]["command"])
+    assert "thalam_checker.seed" in command and "thalam_noter.seed" in command
+
+
+def test_prometheus_watches_the_fake_service_inside_the_cluster(
+        docs: list[dict[str, Any]]) -> None:
+    # covers: SPEC-013-R9
+    services = {d["metadata"]["name"] for d in docs if d["kind"] == "Service"}
+    assert {"prometheus", "fake-service"} <= services
+    (config,) = [d for d in docs if d["kind"] == "ConfigMap"]
+    assert "fake-service:9100" in config["data"]["prometheus.yml"]
+    image = _pods(docs)["prometheus"]["containers"][0]["image"]
+    assert image in (ROOT / "compose.yaml").read_text(encoding="utf-8")  # the laptop's pin
+    for name in ("prometheus", "fake-service", "approver", "executor"):
+        for container in _containers(_pods(docs)[name]):
+            assert container["resources"]["limits"]["memory"], name
 
 
 def test_the_web_chat_is_probed_from_inside_the_pod(docs: list[dict[str, Any]]) -> None:

@@ -15,12 +15,22 @@ from pathlib import Path
 import azure_cli
 from azure_cli import Runner
 
-NAMES = azure_cli.ROOT / "infra" / "modules" / "staging-vm" / "secrets.json"
+VM = azure_cli.ROOT / "infra" / "modules" / "staging-vm"
+NAMES = VM / "secrets.json"
+WRITE_NAMES = VM / "write-secrets.json"  # only `make staging-live` copies these (SPEC-013-R4)
+
+
+def _keys(file: Path) -> list[str]:
+    groups: dict[str, list[str]] = json.loads(file.read_text(encoding="utf-8"))
+    return sorted({key for keys in groups.values() for key in keys})
 
 
 def wanted() -> list[str]:
-    groups: dict[str, list[str]] = json.loads(NAMES.read_text(encoding="utf-8"))
-    return sorted({key for keys in groups.values() for key in keys})
+    return _keys(NAMES)
+
+
+def write_wanted() -> list[str]:
+    return _keys(WRITE_NAMES)
 
 
 def main(runner: Runner = azure_cli.real_az, env: dict[str, str] | None = None) -> int:
