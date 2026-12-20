@@ -1,8 +1,8 @@
 # Lab 11: first boot on Azure
 
-> **Status 2026-12-19:** booted twice. Proven live: the chat's answer, the refused VM size, the port
-> scan, a safe second `staging-up`, the tunnel fix. Still open: the VM switching itself off, the
-> nightly brake deleting a forgotten VM, and a second teardown (see "Still to prove").
+> **Status 2026-12-20:** booted twice. Proven live: the chat's answer, the refused VM size, the port
+> scan, a safe second `staging-up`, the tunnel fix, the VM switching itself off and the nightly brake
+> deleting it. Still open: a second teardown (see "Still to prove").
 
 What you will see: one Arm VM is created from nothing, runs Thalam's web chat with a local model,
 and is deleted again. Cost: about ₹14 an hour while it exists. Design:
@@ -96,10 +96,17 @@ make azure-sweep          # must end CLEAN
 A fast port scan silently misses open ports. Scan at about 150 ports a second and mix in known-open
 checks of port 22; if the scan does not find 22, it proves nothing.
 
+## Proven with a VM left up (2026-12-19 to 20)
+
+| Check | Result |
+|---|---|
+| Self-shutdown after 6 hours (R5) | The VM's state was `VM deallocated`, with nobody touching it |
+| `make azure-sweep` with the VM still there (R6) | Exit 1: FAIL on the VM, disk, network card and public IP |
+| The 02:00 IST brake (R4) | Activity log: VM deleted 02:00, disk 02:01, by an Azure identity, not a person |
+| Sweep afterwards | CLEAN, 12 of 12 |
+
+A deallocated VM still bills its disk and IP until something deletes them.
+
 ## Still to prove
 
 - A second teardown with `staging-down` (R3 asks for two).
-- The VM deallocates itself after 6 hours (R5).
-- A VM left up overnight is gone after the 02:00 brake (R4), and the sweep fails on leftovers (R6).
-
-Until R4 and R5 are proven, delete the VM yourself and run the sweep.
