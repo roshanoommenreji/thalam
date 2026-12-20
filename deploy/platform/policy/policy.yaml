@@ -1,11 +1,11 @@
 # The app image must be signed by images.yml on main (SPEC-015). Third-party images are not judged
-# here: they stay pinned by digest in the chart. Audit only until the first staging boot has run.
+# here: they stay pinned by digest in the chart. Enforcing since 2026-12-20; turned off only by a PR.
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
 metadata:
   name: thalam-image-signed
 spec:
-  validationActions: [Audit]
+  validationActions: [Deny]
   failurePolicy: Fail
   webhookConfiguration:
     timeoutSeconds: 30

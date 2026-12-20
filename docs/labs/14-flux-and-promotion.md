@@ -1,7 +1,8 @@
 # Lab 14: Flux, a signature rule and promotion to prod
 
-> **Status 2026-12-19: built, not yet run on a cluster.** Only the signature rule has been tried,
-> with Kyverno's command-line tool in CI. Treat every "expected" below as unproven.
+> **Status 2026-12-20: steps 1 to 3 run on staging.** Flux installed Kyverno, the rule and the app
+> in that order, and audit showed no failure. Memory: Flux about 160 MiB, Kyverno about 200 MiB,
+> 2.7 of 15 GiB used in all. Steps 4 onwards are still unproven.
 
 What you will see: the VM installs the app from git, refuses an unsigned one, and prod receives only
 what passed staging. Cost: a VM session is about ₹14 an hour; staging and prod are two sessions.

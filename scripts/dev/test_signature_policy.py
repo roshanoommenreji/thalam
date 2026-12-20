@@ -47,11 +47,11 @@ def test_it_covers_our_image_by_tag_and_by_digest() -> None:
     assert f"'{IMAGE}:'" in ours and f"'{IMAGE}@'" in ours
 
 
-def test_a_check_that_cannot_be_made_is_a_refusal_and_the_first_rollout_only_watches() -> None:
+def test_an_unsigned_image_and_a_check_that_cannot_be_made_are_refused() -> None:
     assert SPEC["failurePolicy"] == "Fail"
     assert SPEC["validationConfigurations"]["required"] is True
-    # Becomes [Deny] by a pull request after the first staging boot (SPEC-015, Rollout).
-    assert SPEC["validationActions"] == ["Audit"]
+    # Enforcing since the first staging boot showed no failure in audit (SPEC-015, Rollout).
+    assert SPEC["validationActions"] == ["Deny"]
 
 
 def test_the_job_tries_one_signed_and_one_unsigned_image() -> None:

@@ -362,7 +362,7 @@ The VM boot installs Flux, which reads this repository and applies Kyverno, then
 app image must be signed by `images.yml` on `main`, then the chart. It holds no git credential.
 `make staging-verify` records that an image passed; `make promote` opens the pull request that moves
 that digest and commit to prod; `make prod-up` runs them in prod's own session, dry-run only. The
-rule is audit-only until the first staging boot
+rule ran in audit on the first staging boot and now refuses
 ([Lab 14](../labs/14-flux-and-promotion.md),
 [ADR-0028](../adr/0028-phase-7-flux-kyverno-and-promotion.md)).
 
