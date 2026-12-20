@@ -1,0 +1,11 @@
+# Written by `make promote` from a staging pass record. Do not edit by hand.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: thalam-release
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: https://github.com/roshanoommenreji/thalam
+  ref:
+    commit: af6c5d80c7612b99a9ec10fc17c9d7d35e98ef1e
