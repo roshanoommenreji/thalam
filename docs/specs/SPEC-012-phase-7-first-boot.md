@@ -98,6 +98,6 @@ forgotten VM deleted overnight). Phase 7's roadmap line stays open until slice 3
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?
 
-So far (the spec stays Approved until the open proofs in Lab 11 pass): first boot worked first time;
-2 defects found live (`staging-down` placeholder key; a dead tunnel holding the port). Hours, pages
-and tokens not yet counted.
+So far (the spec stays Approved until R3's second `staging-down` runs): first boot worked first time;
+2 defects found live (`staging-down` placeholder key; a dead tunnel holding the port). R4, R5 and R6
+proved live on 2026-12-19 and 20 (Lab 11). Hours, pages and tokens not yet counted.
