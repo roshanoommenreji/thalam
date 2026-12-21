@@ -61,9 +61,15 @@ use after an answer. No personal data.
 | SPEC-015-R9 | Prod runs the digest and commit that passed, and nothing newer on `main` | manifest test; live |
 | SPEC-015-R10 | No secret, address or resource name is in git | gitleaks; test |
 | SPEC-015-R11 | CI builds everything the clusters would apply and refuses an object that does not match its schema, a misspelt field or a kind with no schema included | test; CI job `manifests` |
+| SPEC-015-R12 | The app's HelmRelease allows a slow first install (a 15-minute limit) and retries a failed install or upgrade instead of giving up, the same on staging and prod | test; live |
 
 R11 was added after approval (Roshan, 2026-12-19): until it, a misspelt field in a Flux or Kyverno
 file would first have shown on a billed staging VM.
+
+R12 was added after prod's first boot (2026-12-20): the image pull took about 4.5 of Helm's default
+5 minutes, the install failed, and Flux does not retry by default. A forced reconcile fixed it by
+hand. The fix is `spec.timeout: 15m` and `RetryOnFailure` for install and upgrade (Flux helm-controller
+docs: it suits workloads with a long rollout that cannot tolerate rollback).
 
 ## Failure and safety
 

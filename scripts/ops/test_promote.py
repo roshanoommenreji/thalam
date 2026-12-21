@@ -65,6 +65,11 @@ def test_it_opens_a_pull_request_that_pins_digest_and_commit(tmp_path: Path) -> 
     release = yaml.safe_load(git.written["deploy/apps/prod/release.yaml"])["spec"]
     assert release["values"] == {"environment": "prod", "image": {"digest": DIGEST}}
     assert release["chart"]["spec"]["sourceRef"]["name"] == "thalam-release"
+    # covers: SPEC-015-R12 (a promotion must not drop the retries)
+    assert release["timeout"] == "15m"
+    assert release["install"]["strategy"] == {"name": "RetryOnFailure", "retryInterval": "2m"}
+    assert release["upgrade"]["strategy"] == {"name": "RetryOnFailure", "retryInterval": "2m"}
+    assert "&" not in git.written["deploy/apps/prod/release.yaml"]  # no YAML anchors or aliases
     source = yaml.safe_load(git.written["deploy/clusters/prod/source.yaml"])["spec"]
     assert source["ref"] == {"commit": COMMIT} and "secretRef" not in source
     assert any(a[:3] == ["gh", "pr", "create"] for a in git.calls)

@@ -49,6 +49,20 @@ def test_the_app_is_the_chart_from_git_at_a_digest() -> None:
     assert spec["values"]["environment"] == "staging"
 
 
+def test_a_slow_first_install_is_waited_for_and_retried() -> None:
+    # covers: SPEC-015-R12
+    """Prod's first install failed at Helm's 5-minute default and Flux never retried."""
+    staging = _docs(DEPLOY / "apps" / "staging" / "release.yaml")[0]["spec"]
+    prod = _docs(DEPLOY / "apps" / "prod" / "release.yaml")[0]["spec"]
+    for spec in (staging, prod):
+        assert spec["timeout"] == "15m"
+        for action in ("install", "upgrade"):
+            assert spec[action]["strategy"]["name"] == "RetryOnFailure"
+            assert spec[action]["strategy"]["retryInterval"] == "2m"
+    keys = ("timeout", "install", "upgrade")
+    assert {k: staging[k] for k in keys} == {k: prod[k] for k in keys}
+
+
 def test_kyverno_is_pinned_and_keeps_the_reports_an_audit_needs() -> None:
     (release,) = [d for d in _folder(DEPLOY / "platform" / "kyverno") if d["kind"] == "HelmRelease"]
     assert release["spec"]["chart"]["spec"]["version"] == "3.10.0"

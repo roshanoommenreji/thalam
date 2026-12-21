@@ -28,12 +28,21 @@ COMMIT = re.compile(r"^[0-9a-f]{40}$")
 HEADER = "# Written by `make promote` from a staging pass record. Do not edit by hand.\n"
 
 
+# SPEC-015-R12. The first install pulls images for minutes; Helm's default limit is 5 and Flux does
+# not retry by default. Staging's release.yaml carries the same three settings (a test compares).
+def _retry() -> dict[str, Any]:
+    """A fresh dict each time: a shared one would be written as a YAML alias."""
+    return {"strategy": {"name": "RetryOnFailure", "retryInterval": "2m"}}
+
+
 def prod_files(digest: str, commit: str) -> tuple[str, str]:
     """prod's HelmRelease (the digest) and its second git source (the commit that passed)."""
     release = {
         "apiVersion": "helm.toolkit.fluxcd.io/v2", "kind": "HelmRelease",
         "metadata": {"name": "thalam", "namespace": "flux-system"},
-        "spec": {"interval": "5m", "releaseName": "thalam", "targetNamespace": "default",
+        "spec": {"interval": "5m", "timeout": "15m", "releaseName": "thalam",
+                 "targetNamespace": "default",
+                 "install": _retry(), "upgrade": _retry(),
                  "chart": {"spec": {"chart": "./deploy/chart", "reconcileStrategy": "Revision",
                                     "sourceRef": {"kind": "GitRepository",
                                                   "name": "thalam-release"}}},

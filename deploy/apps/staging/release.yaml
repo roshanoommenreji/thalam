@@ -8,6 +8,17 @@ metadata:
   namespace: flux-system
 spec:
   interval: 5m
+  # The first install pulls images for minutes. Helm's default limit is 5 and Flux does not retry
+  # by default, so prod's first install failed once (SPEC-015-R12). Prod's file says the same.
+  timeout: 15m
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
   releaseName: thalam
   targetNamespace: default
   chart:
