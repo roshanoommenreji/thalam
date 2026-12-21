@@ -48,6 +48,7 @@ Nothing sources `.env` into a shell. The Makefile never exports it. A caller ask
 | `STAGING_SSH_FROM` | `scripts/ops/staging.py` | the one address (`x.x.x.x/32`) that may SSH to the staging VM; anything wider is refused |
 | `STAGING_SSH_KEY` | `scripts/ops/staging.py` | the SSH key pair's path (default `~/.ssh/thalam_staging`); the image digest is in `deploy/apps/staging/release.yaml`, not a setting (SPEC-015, ACR-016) |
 | `STAGING_RECORDS_DIR` | `scripts/ops/staging_records.py` | where the VM's records are copied (default `~/thalam-records`); a folder inside the repository is refused (SPEC-013) |
+| `STAGING_BACKUP_DIR` | `scripts/ops/staging_backup.py` | where `staging-down` saves the database (default `<repo>/backups/`, git-ignored); any other folder inside the repository is refused (SPEC-016) |
 | `THALAM_CHECKER_PASSWORD` | `db.py`, `db_roles.py` | the sixth role (K2), `thalam_checker`. Generated into the git-ignored `.env`, never printed |
 | `READINESS_MAX_AGE_MINUTES` | `thalam_shared/proposals.py`, `thalam_agent/__main__.py`, `thalam_gateway/__main__.py`, `thalam_executor/__main__.py` | how old a readiness run may be and still back a go: whole minutes, 5 to 1440, default 60. A value outside the range is refused, never widened. Judged by the database's clock (`proposal.at - check_run.at`) |
 | `EXECUTOR_WATCH_SECONDS` | `thalam_executor/__main__.py` | the pause between passes of `make executor-watch`: whole seconds 5 to 120, default 15 |

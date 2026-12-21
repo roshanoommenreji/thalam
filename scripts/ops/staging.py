@@ -18,11 +18,15 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import azure_cli
 import tf
 import yaml
 from azure_cli import Runner
+
+if TYPE_CHECKING:
+    from staging_ssh import Ssh
 
 CHDIR = "-chdir=infra/envs/azure-staging"
 RELEASE = "deploy/apps/staging/release.yaml"
@@ -149,7 +153,28 @@ def up(env: dict[str, str], run: tf.Run, runner: Runner, base: dict[str, str],
     return code
 
 
-def down(env: dict[str, str], run: tf.Run, base: dict[str, str]) -> int:
+def _saved(env: dict[str, str], run: tf.Run, base: dict[str, str], ssh: Ssh | None) -> bool:
+    """The database is on the laptop, or there is no VM to save (SPEC-016-R1, R2)."""
+    import staging_backup  # imported here: it needs staging_ssh, which needs this module
+    from staging_ssh import real_ssh
+
+    running = vm_cluster(run, base)
+    if running is None:
+        print("REFUSED  could not tell whether a VM exists, so nothing was saved or deleted. "
+              "Repeat, or `--no-dump` to delete anyway")
+        return False
+    if running == "":
+        return True
+    if staging_backup.dump(env, run, ssh or real_ssh, running):
+        return True
+    print("REFUSED  nothing was deleted and the VM is still billing (about Rs 14 an hour; the "
+          "6-hour limit and the 02:00 brake still apply). Fix the cause and repeat, or delete "
+          "without a copy: make staging-down FLAGS=--no-dump")
+    return False
+
+
+def down(env: dict[str, str], run: tf.Run, base: dict[str, str], ssh: Ssh | None = None,
+         dump: bool = True) -> int:
     # Destroy uses none of these, but the provider still validates them: the key must be a real one.
     public = Path(f"{_key(env)}.pub")
     if not public.is_file():
@@ -159,6 +184,10 @@ def down(env: dict[str, str], run: tf.Run, base: dict[str, str]) -> int:
                                "ssh_from": "192.0.2.1/32",
                                "ssh_public_key": public.read_text(encoding="utf-8").strip()})
     if child is None:
+        return 1
+    if not dump:
+        print("NO DUMP  --no-dump: the database is deleted with the VM and cannot be restored")
+    elif not _saved(env, run, base, ssh):
         return 1
     for step in (["init", "-input=false"], ["destroy", "-input=false", "-auto-approve"]):
         code, _ = run(["terraform", CHDIR, *step], child, False)
@@ -170,15 +199,17 @@ def down(env: dict[str, str], run: tf.Run, base: dict[str, str]) -> int:
 
 def main(argv: list[str] | None = None, run: tf.Run = tf.real_run,
          runner: Runner = azure_cli.real_az, env: dict[str, str] | None = None,
-         base_env: dict[str, str] | None = None) -> int:
+         base_env: dict[str, str] | None = None, ssh: Ssh | None = None) -> int:
     parser = argparse.ArgumentParser(description="The staging VM (SPEC-012).")
     parser.add_argument("command", choices=["up", "prod-up", "down"])
+    parser.add_argument("--no-dump", action="store_true",
+                        help="down: delete without saving the database first (SPEC-016-R3)")
     args = parser.parse_args(argv)
     values = azure_cli.read_env() if env is None else env
     base = dict(os.environ) if base_env is None else base_env
     if args.command != "down":
         return up(values, run, runner, base, "prod" if args.command == "prod-up" else "staging")
-    return down(values, run, base)
+    return down(values, run, base, ssh, dump=not args.no_dump)
 
 
 if __name__ == "__main__":
