@@ -348,6 +348,15 @@ vault. `make staging-records` copies the records off before the VM is deleted
 ([Lab 12](../labs/12-the-whole-loop-on-the-vm.md),
 [ADR-0026](../adr/0026-phase-7-write-tokens-on-the-session-vm.md)).
 
+## Built, not yet run on Azure: Phase 7, slice 3c, the restore drill
+
+`make staging-down` first dumps the VM's Postgres (data only, inside the database container as its
+own admin role) over SSH to `backups/` on the laptop, with a record of row counts and a hash, and
+refuses to delete when the dump fails; `--no-dump` is the one way past. `make staging-restore` loads
+a dump into the next VM after checking the hash, and compares the counts afterwards. No Azure
+resource is added ([Lab 15](../labs/15-restore-drill.md),
+[ADR-0029](../adr/0029-phase-7-database-dump-to-the-laptop.md)).
+
 ## Built, not yet run: Phase 7, slice 3a, a signed image
 
 On `main`, the image build scans with Trivy, makes a CycloneDX parts list, pushes, signs the digest

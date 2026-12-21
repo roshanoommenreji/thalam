@@ -74,5 +74,7 @@ proof, Lab 12, is tracked separately).
 
 ## Measured (filled in at the end)
 
+**2026-12-21:** R1 to R9 built and tested with a fake VM (15 tests); R10, the live proof, not yet run.
+
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?
