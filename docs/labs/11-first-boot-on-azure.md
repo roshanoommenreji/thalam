@@ -2,7 +2,7 @@
 
 > **Status 2026-12-20:** booted twice. Proven live: the chat's answer, the refused VM size, the port
 > scan, a safe second `staging-up`, the tunnel fix, the VM switching itself off and the nightly brake
-> deleting it. Still open: a second teardown (see "Still to prove").
+> deleting it. The second teardown ran too: every proof is done.
 
 What you will see: one Arm VM is created from nothing, runs Thalam's web chat with a local model,
 and is deleted again. Cost: about ₹14 an hour while it exists. Design:
@@ -71,6 +71,10 @@ make azure-sweep          # must end CLEAN
 | Disk used | 17 of 61 GB |
 | VM lifetime | about 40 minutes, about ₹10 (estimate, not the invoice) |
 
+SPEC-012-R11 (a signed-in question about the fixture company got a correct answer, with the input
+screen loaded) and SPEC-012-R12 (these measurements: boot time, time per answer, memory) were both
+proved by this boot.
+
 16 GB leaves room for slice 2's services. An 8 GB VM would also have held this slice.
 
 ## When it goes wrong
@@ -109,4 +113,5 @@ A deallocated VM still bills its disk and IP until something deletes them.
 
 ## Still to prove
 
-- A second teardown with `staging-down` (R3 asks for two).
+Nothing. The second teardown (R3 asks for two) ran on 2026-12-20 and the sweep was clean; two more
+teardowns followed that day (a staging and a prod session).

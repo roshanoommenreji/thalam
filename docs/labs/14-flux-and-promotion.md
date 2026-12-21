@@ -1,8 +1,12 @@
 # Lab 14: Flux, a signature rule and promotion to prod
 
-> **Status 2026-12-20: steps 1 to 3 run on staging.** Flux installed Kyverno, the rule and the app
-> in that order, and audit showed no failure. Memory: Flux about 160 MiB, Kyverno about 200 MiB,
-> 2.7 of 15 GiB used in all. Steps 4 onwards are still unproven.
+> **Status 2026-12-20: every step run once, staging and prod.** Flux installed Kyverno, the rule and
+> the app in that order. The rule was turned to `Deny`: an unsigned pod was refused ("the image is
+> not signed by images.yml on main"), a signed one admitted. `make staging-verify` passed 10 of 10
+> and wrote a record; `make promote` opened the prod PR (#84); a prod session ran the same digest
+> and commit. Memory: Flux about 160 MiB, Kyverno about 200 MiB, 2.7 of 15 GiB used in all.
+> **Found:** prod's first install failed at Helm's 5-minute limit and was not retried. Fixed in
+> the files (15 minutes, `RetryOnFailure`; see the table below); the fix is not yet run on a VM.
 
 What you will see: the VM installs the app from git, refuses an unsigned one, and prod receives only
 what passed staging. Cost: a VM session is about ₹14 an hour; staging and prod are two sessions.
@@ -61,6 +65,7 @@ It catches a wrong field or type, not wrong behaviour.
 | `chart is that commit` fails | The check expects Flux to label the chart `+<commit>`; confirm with `flux get helmreleases -A` |
 | `prod-up` says nothing is promoted | No `deploy/apps/prod/release.yaml` on `main` yet |
 | An up command says the other VM exists | Delete it first; one VM is allowed |
+| `thalam` HelmRelease says "install failed ... timeout waiting for Job" | The images were still pulling. The file now waits 15 minutes and retries every 2; if an old file is on the VM, force one retry: `flux reconcile helmrelease thalam -n flux-system --force` |
 
 **Roll back prod:** a pull request that restores the previous `release.yaml` and `source.yaml`; their
 record is still in `deploy/records/`.

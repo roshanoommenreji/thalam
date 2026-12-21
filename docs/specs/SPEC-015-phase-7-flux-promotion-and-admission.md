@@ -91,3 +91,12 @@ watch-only for the first staging boot, then enforcing.
 
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?
+
+Run live on 2026-12-20 (Lab 14): R1 and R2 (Kyverno, then the rule, then the app, in that order),
+R3 (unsigned pod refused, signed admitted), R4 to R7 (`staging-verify` 10 of 10, a record, `make
+promote` opened PR #84), R8 and R9 (prod ran the digest and commit that passed, nothing newer;
+chart `0.1.0+af6c5d80c761`). Memory: Flux about 160 MiB, Kyverno about 200 MiB.
+**One defect found live:** prod's first Helm install failed at the 5-minute default (the image pull
+took about 4.5 minutes) and Flux does not retry; fixed by hand with one forced reconcile, then by R12.
+R12 is not yet proved on a cluster: that waits for the next session. Hours, pages and tokens were not
+counted.
