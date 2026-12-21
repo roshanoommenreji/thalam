@@ -48,3 +48,18 @@ Not now: Thalam's fixture company has no Microsoft 365 tenant, and Work IQ's lic
 Copilot licence or Copilot Credits) was unclear on 2026-11-22. **Fabric IQ** (governed business
 data in Fabric) needs Fabric capacity, so it is noted only. **Web IQ** (web grounding) has no
 release use yet.
+
+## FS-6 — Load balancing, replicas and autoscaling
+
+Added 2026-12-21. What real companies do: a load balancer (an ingress controller, Azure Application
+Gateway or Front Door) in front of several replicas, health checks that take a sick one out, and a
+horizontal autoscaler that adds replicas under load. Thalam does none of it, on purpose: Phase 7 is
+one Arm VM with k3s, created for a session and deleted ([ADR-0025](adr/0025-phase-7-one-vm-and-its-brake.md)),
+because nothing that runs all month fits under ₹1,500. Application Gateway, Front Door and
+always-on node pools are on the "never without a conversation" cost list (CLAUDE.md, constraint 1).
+
+When it would matter: more than a handful of users at once, or a release freeze week when the
+chat is busy. Then the order is: two replicas of the gateway behind k3s's built-in service
+balancing (free), a PodDisruptionBudget (not in the chart yet; readiness probes are), then an
+autoscaler. A managed balancer comes last, with its monthly cost stated first and a new ADR.
+The agent and the executor stay single-instance: the executor's write path must not run twice.
