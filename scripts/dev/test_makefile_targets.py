@@ -30,13 +30,13 @@ K9_TARGETS = (
     "fake-service", "watch-up", "deploy", "watch",
     "vault-push", "staging-up", "staging-down",
     "staging-run", "staging-degrade", "staging-recover", "staging-records", "staging-live",
-    "staging-dry", "staging-verify", "promote", "prod-up",
+    "staging-dry", "staging-verify", "promote", "prod-up", "staging-restore",
 )
 # ACR-008 added the last six, with SPEC-007; ACR-009 adds `approver` (and `executor-watch`);
 # ACR-010 adds `seed-evidence` and `check`; ACR-011 adds `seed-notes-sources`, `notes` and
 # `calendar`; ACR-012 adds `fake-service`, `watch-up`, `deploy` and `watch`; ACR-013 adds
 # `vault-push`, `staging-up` and `staging-down`; ACR-014 the six session commands; ACR-016
-# `staging-verify`.
+# `staging-verify`; ACR-017 `staging-restore`.
 # `load` joined K9 with ACR-001 (ARCH-1.1), `ask` with ACR-002 (ARCH-1.2), `chat` and `evals` with
 # ACR-004. A new target is free
 # to add (K9's change rule) but must be added to K9 and to K9_TARGETS in the same PR.
@@ -75,8 +75,8 @@ def test_phony_targets_match_the_documented_list() -> None:
     assert unexpected == set(), f"new target(s) {sorted(unexpected)}: add to K9 and K9_TARGETS"
 
 
-def test_k9_lists_sixty_two_distinct_targets() -> None:
-    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 62
+def test_k9_lists_sixty_three_distinct_targets() -> None:
+    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 63
 
 
 def test_every_phony_target_has_a_rule_and_every_rule_is_phony() -> None:

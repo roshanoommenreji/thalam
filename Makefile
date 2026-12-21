@@ -213,8 +213,12 @@ prod-up: ## CREATES the billed VM as prod, running what was promoted (SPEC-015-R
 	uv run python scripts/ops/staging.py prod-up
 
 .PHONY: staging-down
-staging-down: ## Delete the staging VM and everything it brought; guardrails stay (SPEC-012-R3)
-	uv run python scripts/ops/staging.py down
+staging-down: ## Save the database to backups/, then delete the VM; FLAGS=--no-dump skips the save (SPEC-012-R3, SPEC-016)
+	uv run python scripts/ops/staging.py down $(FLAGS)
+
+.PHONY: staging-restore
+staging-restore: ## Put the newest saved database on the running VM; FLAGS="--name X --replace" (SPEC-016-R5)
+	uv run python scripts/ops/staging_backup.py restore $(FLAGS)
 
 # Like `check`, the values reach the recipe as environment variables, quoted.
 .PHONY: staging-run

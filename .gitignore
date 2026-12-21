@@ -93,5 +93,8 @@ docs/azure-snapshot.json
 # ─── pinned tools fetched by `make opa-install` (SPEC-007-R4) ───
 .tools/
 
+# Database dumps `make staging-down` saves: proposals, audit rows, chat text (SPEC-016-R7)
+/backups/
+
 # The release calendar feed `make calendar` writes (SPEC-010)
 thalam-calendar.ics

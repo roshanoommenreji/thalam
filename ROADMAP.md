@@ -182,7 +182,9 @@ Azure, [Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)), then delivery: a sig
 [Lab 13](docs/labs/13-a-signed-image.md)), then Flux, a signature rule and promotion
 ([SPEC-015](docs/specs/SPEC-015-phase-7-flux-promotion-and-admission.md): run on staging and prod
 2026-12-20, one timeout defect found and fixed in the files,
-[Lab 14](docs/labs/14-flux-and-promotion.md)), then the restore drill.
+[Lab 14](docs/labs/14-flux-and-promotion.md)), then the restore drill
+([SPEC-016](docs/specs/SPEC-016-phase-7-restore-drill.md): built and tested with no VM, live proof
+not yet run, [Lab 15](docs/labs/15-restore-drill.md)).
 
 Then, before Phase 8:
 

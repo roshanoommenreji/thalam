@@ -110,6 +110,11 @@ At about ₹4,700 a month, neither fits under ₹1,500 if left running. Phase 7 
 and parks them when idle, like Kaval, or stays on local k3d. Its prices are checked again on the
 day (ADR-0013).
 
+## The restore drill (SPEC-016)
+
+No new resource: the dump is a file on the laptop, taken over the SSH the session already has. The
+live proof (Lab 15) is two short staging sessions at about ₹14 an hour, under an hour each.
+
 ## Spend so far
 
 | Month | Azure | Claude | Note |
