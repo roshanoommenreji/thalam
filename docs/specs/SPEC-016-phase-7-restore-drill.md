@@ -1,8 +1,8 @@
 # SPEC-016 — Phase 7, slice 3c: the restore drill
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 7 · THL-8
-- **Approved by / date:** (not yet; Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-21 (with the defaults in questions 5 and 6)
 
 > One page. `CLAUDE.md` wins over anything written here.
 
@@ -38,8 +38,8 @@ database (Key Vault holds them).
 | 2 | Where does the backup go? | A dump to Roshan's laptop | 2026-12-21 |
 | 3 | When does the dump run? | In `staging-down`, before the delete | 2026-12-21 |
 | 4 | What proves it? | Restore into a fresh VM and compare | 2026-12-21 |
-| 5 | If the dump fails, does `staging-down` still delete? **Default: it refuses, and `--no-dump` deletes anyway.** A VM that cannot be deleted bills ₹14 an hour, so the override must be one flag, and the 6-hour and 02:00 limits still apply. | | |
-| 6 | Keep how many dumps? **Default: the last 5, in a gitignored folder.** | | |
+| 5 | If the dump fails, does `staging-down` still delete? **Default: it refuses, and `--no-dump` deletes anyway.** A VM that cannot be deleted bills ₹14 an hour, so the override must be one flag, and the 6-hour and 02:00 limits still apply. | Default accepted: refuse, `--no-dump` overrides | 2026-12-21 |
+| 6 | Keep how many dumps? | Default accepted: the last 5, in a gitignored folder | 2026-12-21 |
 
 ## Requirements
 
