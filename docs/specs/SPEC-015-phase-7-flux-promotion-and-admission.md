@@ -61,9 +61,15 @@ use after an answer. No personal data.
 | SPEC-015-R9 | Prod runs the digest and commit that passed, and nothing newer on `main` | manifest test; live |
 | SPEC-015-R10 | No secret, address or resource name is in git | gitleaks; test |
 | SPEC-015-R11 | CI builds everything the clusters would apply and refuses an object that does not match its schema, a misspelt field or a kind with no schema included | test; CI job `manifests` |
+| SPEC-015-R12 | The app's HelmRelease allows a slow first install (a 15-minute limit) and retries a failed install or upgrade instead of giving up, the same on staging and prod | test; live |
 
 R11 was added after approval (Roshan, 2026-12-19): until it, a misspelt field in a Flux or Kyverno
 file would first have shown on a billed staging VM.
+
+R12 was added after prod's first boot (2026-12-20): the image pull took about 4.5 of Helm's default
+5 minutes, the install failed, and Flux does not retry by default. A forced reconcile fixed it by
+hand. The fix is `spec.timeout: 15m` and `RetryOnFailure` for install and upgrade (Flux helm-controller
+docs: it suits workloads with a long rollout that cannot tolerate rollback).
 
 ## Failure and safety
 
@@ -85,3 +91,12 @@ watch-only for the first staging boot, then enforcing.
 
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?
+
+Run live on 2026-12-20 (Lab 14): R1 and R2 (Kyverno, then the rule, then the app, in that order),
+R3 (unsigned pod refused, signed admitted), R4 to R7 (`staging-verify` 10 of 10, a record, `make
+promote` opened PR #84), R8 and R9 (prod ran the digest and commit that passed, nothing newer;
+chart `0.1.0+af6c5d80c761`). Memory: Flux about 160 MiB, Kyverno about 200 MiB.
+**One defect found live:** prod's first Helm install failed at the 5-minute default (the image pull
+took about 4.5 minutes) and Flux does not retry; fixed by hand with one forced reconcile, then by R12.
+R12 is not yet proved on a cluster: that waits for the next session. Hours, pages and tokens were not
+counted.

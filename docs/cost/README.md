@@ -56,7 +56,9 @@ SPEC-013 (the whole loop on the same VM) adds **₹0** beyond the VM's hours: no
 hosted model call.
 SPEC-015 (Flux, Kyverno, a prod session) adds **no resource**. A prod session is billed like a staging
 one and only one VM exists at a time, so a promotion costs two sessions' hours. Flux and Kyverno use
-some of the VM's memory, not yet measured.
+some of the VM's memory (about 360 MiB of 15 GiB, measured). 2026-12-20: one staging session and one
+prod session, each about an hour and each deleted by hand afterwards: about ₹30 together (estimate,
+not the invoice). The month's VM total so far is about ₹135 (estimate).
 
 **What the guardrails cost:** about ₹0 a month.
 - Azure Policy, budgets and roles are free.

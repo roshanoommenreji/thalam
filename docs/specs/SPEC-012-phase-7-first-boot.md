@@ -1,6 +1,6 @@
 # SPEC-012 — Phase 7, slice 1: first boot on Azure
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 7 · THL-8
 - **Approved by / date:** Roshan, 2026-12-18
 
@@ -71,8 +71,8 @@ sees `http://localhost:8000`.
 | SPEC-012-R8 | Secrets are in Key Vault and read by the VM's own identity. `.env` is never copied to the VM. Only the gateway's and the database's secrets are there: no write token | test on the secret list; live |
 | SPEC-012-R9 | A pod that does not need a secret cannot read it (`agent` stays read-only, CLAUDE.md rule 3) | chart test |
 | SPEC-012-R10 | No hosted model call: `LLM_HOSTED_ROUTES` is empty and no Foundry key is on the VM | chart test |
-| SPEC-012-R11 | A signed-in question about the fixture company gets a correct answer, and the input screen is loaded | live, Lab 11 |
-| SPEC-012-R12 | Lab 11 records time to boot, time per answer and memory used, so the VM size is checked by measurement | live, Lab 11 |
+| SPEC-012-R11 | A signed-in question about the fixture company gets a correct answer, and the input screen is loaded | live: `docs/labs/11-first-boot-on-azure.md` |
+| SPEC-012-R12 | Lab 11 records time to boot, time per answer and memory used, so the VM size is checked by measurement | live: `docs/labs/11-first-boot-on-azure.md` |
 
 ## Failure and safety
 
@@ -98,6 +98,8 @@ forgotten VM deleted overnight). Phase 7's roadmap line stays open until slice 3
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?
 
-So far (the spec stays Approved until R3's second `staging-down` runs): first boot worked first time;
-2 defects found live (`staging-down` placeholder key; a dead tunnel holding the port). R4, R5 and R6
-proved live on 2026-12-19 and 20 (Lab 11). Hours, pages and tokens not yet counted.
+All live proofs are done (2026-12-20). First boot worked first time; 2 defects found live
+(`staging-down` placeholder key; a dead tunnel holding the port). R4, R5 and R6 proved live on
+2026-12-19 and 20 (Lab 11); R3's second teardown ran on 2026-12-20 and the sweep was clean. Since
+then the same teardown has deleted two more VMs (a staging and a prod session). Hours, pages and
+tokens were not counted.

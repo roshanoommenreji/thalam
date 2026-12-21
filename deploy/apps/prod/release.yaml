@@ -6,8 +6,17 @@ metadata:
   namespace: flux-system
 spec:
   interval: 5m
+  timeout: 15m
   releaseName: thalam
   targetNamespace: default
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
   chart:
     spec:
       chart: ./deploy/chart
