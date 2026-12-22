@@ -1,6 +1,6 @@
 # SPEC-016 — Phase 7, slice 3c: the restore drill
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 7 · THL-8
 - **Approved by / date:** Roshan, 2026-12-21 (with the defaults in questions 5 and 6)
 
@@ -54,7 +54,7 @@ database (Key Vault holds them).
 | SPEC-016-R7 | The dump folder is in `.gitignore`, and nothing from it can be committed (gitleaks and a test) | test; gitleaks |
 | SPEC-016-R8 | Only the last N dumps are kept; older ones are deleted by the command, never anything else | same |
 | SPEC-016-R9 | The restore runs as the database's own admin role on the VM, never from the agent role, and the agent's read-only role is unchanged (K9 still passes) | existing keys test; test |
-| SPEC-016-R10 | Live: session A has data, `staging-down` dumps it; session B is restored; the per-table row counts and the hash of one proposal's row match the record | live, Lab 15 |
+| SPEC-016-R10 | Live: session A has data, `staging-down` dumps it; session B is restored; the per-table row counts and the hash of one proposal's row match the record | live: `docs/labs/15-restore-drill.md` |
 
 ## Failure and safety
 
@@ -78,8 +78,9 @@ proof, Lab 12, is tracked separately).
 the tests could not: the first dump included the `agent` schema, and a fresh VM's own
 `checkpoint_migrations` row made the load fail (rolled back whole). Fixed (tables named
 `schema.table`, `public` and `agent` saved, each VM's version tables left out). On a VM after the
-fix: 204 rows in 27 tables, counts and row hashes identical. Not yet run: a dump restored into a
-different, fresh VM (the strict R10); the spec stays Approved until then.
+fix: 204 rows in 27 tables, counts and row hashes identical. Then the strict R10, in a third session: the dump saved from the second VM was restored into a
+different, fresh VM, `--replace`: 204 rows in 27 tables matched the record, and the row hashes of
+`check_run` and `check_result` equal those the first VM held. 
 
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?

@@ -113,7 +113,7 @@ day (ADR-0013).
 ## The restore drill (SPEC-016)
 
 No new resource: the dump is a file on the laptop, taken over the SSH the session already has. The
-live proof (Lab 15) is two short staging sessions at about ₹14 an hour, under an hour each.
+live proof (Lab 15) was three short staging sessions at about ₹14 an hour, under an hour each, about ₹45 in all (estimate).
 
 ## Spend so far
 
