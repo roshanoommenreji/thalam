@@ -74,7 +74,12 @@ proof, Lab 12, is tracked separately).
 
 ## Measured (filled in at the end)
 
-**2026-12-21:** R1 to R9 built and tested with a fake VM (15 tests); R10, the live proof, not yet run.
+**2026-12-22:** R1 to R9 built and tested with a fake VM (16 tests). The live proof found one defect
+the tests could not: the first dump included the `agent` schema, and a fresh VM's own
+`checkpoint_migrations` row made the load fail (rolled back whole). Fixed (tables named
+`schema.table`, `public` and `agent` saved, each VM's version tables left out). On a VM after the
+fix: 204 rows in 27 tables, counts and row hashes identical. Not yet run: a dump restored into a
+different, fresh VM (the strict R10); the spec stays Approved until then.
 
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?

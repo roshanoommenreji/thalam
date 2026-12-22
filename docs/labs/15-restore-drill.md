@@ -1,8 +1,20 @@
 # Lab 15: save the database before the VM goes, and put it back
 
-> **Status 2026-12-21: built and tested with no VM; not yet run on Azure.** SPEC-016-R1 to R9 are
-> proved by `scripts/ops/test_staging_backup.py`. R10, the live proof, is the steps below and has
-> not been run.
+> **Status 2026-12-22: run on Azure, in part.** SPEC-016-R1 to R9 are proved by
+> `scripts/ops/test_staging_backup.py`. R10, the live proof, ran as two sessions:
+> - **Session A** made data and `make staging-down` saved it (204 rows) before deleting.
+> - **Session B** (a fresh VM) refused a plain restore because the VM had seeded rows (as designed),
+>   then **failed on `--replace`**: the dump also held the chat-state tables (`agent` schema), and a
+>   fresh VM already has a row in `agent.checkpoint_migrations`, so the load hit a duplicate key and
+>   rolled back, leaving nothing half-loaded. **Fixed:** tables are named `schema.table`, `public`
+>   and `agent` are both saved, and each VM's own version tables (`alembic_version`,
+>   `checkpoint_migrations`) are left out.
+> - **After the fix, on the same VM:** make data, save (204 rows in 27 tables), restore with
+>   `--replace`: counts match the record and the hashes of every `check_run` and `check_result` row
+>   are identical before and after.
+> - **Not yet run:** the strict version, a dump from one VM restored into a *different*, fresh VM
+>   with the fixed code. The dump made on 2026-12-21 (session A) predates the fix and cannot be
+>   restored by it; the one `make staging-down` saved at the end of session B can.
 
 What you will see: `make staging-down` saves the database to your laptop first and refuses to delete
 if it cannot; the next session's VM gets the data back, and the row counts match. Cost: ₹0 of new
@@ -55,4 +67,4 @@ resources; two short staging sessions at about ₹14 an hour. Design:
 |---|---|
 | `could not count the rows: is the database up?` | The pod is not ready yet (or SSH failed). `make staging-verify` shows pod state; wait, then repeat. |
 | `tables are missing (did the migration run?)` on restore | The VM is too new. Wait for the migration job to finish, then repeat. |
-| `the restore did not finish, or the row counts do not match` | psql stopped on an error and rolled everything back (one transaction). Nothing was half-loaded; read the VM's postgres log and repeat. |
+| `the restore did not finish, or the row counts do not match` (found live: a duplicate key on `checkpoint_migrations`, fixed) | psql stopped on an error and rolled everything back (one transaction). Nothing was half-loaded; read the VM's postgres log and repeat. |
