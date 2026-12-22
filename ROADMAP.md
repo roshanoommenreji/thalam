@@ -183,8 +183,8 @@ Azure, [Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)), then delivery: a sig
 ([SPEC-015](docs/specs/SPEC-015-phase-7-flux-promotion-and-admission.md): run on staging and prod
 2026-12-20, one timeout defect found and fixed in the files,
 [Lab 14](docs/labs/14-flux-and-promotion.md)), then the restore drill
-([SPEC-016](docs/specs/SPEC-016-phase-7-restore-drill.md): built and tested with no VM, live proof
-not yet run, [Lab 15](docs/labs/15-restore-drill.md)).
+([SPEC-016](docs/specs/SPEC-016-phase-7-restore-drill.md): built; live proof run in part on 2026-12-22,
+strict cross-VM restore still to run, [Lab 15](docs/labs/15-restore-drill.md)).
 
 Then, before Phase 8:
 

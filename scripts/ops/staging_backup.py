@@ -29,15 +29,20 @@ ROOT = azure_cli.ROOT
 KEEP = 5
 COMPLETE = "PostgreSQL database dump complete"
 NAME = re.compile(r"^thalam-\d{8}-\d{6}\.sql$")
-TABLE = re.compile(r"^[a-z_][a-z0-9_]*$")
+# schema.table: the app keeps chat state in `agent` as well as its tables in `public`.
+TABLE = re.compile(r"^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$")
+# Version bookkeeping that every VM sets for itself, so a dump must not carry it.
+SKIP = ("alembic_version", "checkpoint_migrations")
 PSQL = "psql -v ON_ERROR_STOP=1 -1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""
 # One count per table, exact, with no table list to keep in step with the models.
 COUNT_SQL = (
-    "select table_name || '|' || (xpath('/row/c/text()', query_to_xml("
+    "select table_schema || '.' || table_name || '|' || (xpath('/row/c/text()', query_to_xml("
     "format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))"
     "[1]::text "
-    "from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' "
-    "and table_name <> 'alembic_version' order by 1;\n")
+    "from information_schema.tables where table_schema in ('public', 'agent') "
+    "and table_type = 'BASE TABLE' "
+    "and table_name not in ('alembic_version', 'checkpoint_migrations') "
+    "order by 1;\n")
 
 
 def folder(env: dict[str, str]) -> Path | None:
@@ -63,7 +68,7 @@ def _counts(vm: Vm) -> dict[str, int] | None:
 
 def _complete(text: str, counts: dict[str, int]) -> bool:
     """The whole dump: it ends as pg_dump ends, and holds a COPY for every table with rows."""
-    return COMPLETE in text and all(f"COPY public.{t} " in text for t, n in counts.items() if n)
+    return COMPLETE in text and all(f"COPY {t} " in text for t, n in counts.items() if n)
 
 
 def _prune(where: Path) -> None:
@@ -85,7 +90,8 @@ def dump(env: dict[str, str], run: tf.Run, ssh: Ssh, cluster: str) -> bool:
         print("FAIL  could not count the rows: is the database up?")
         return False
     code, text = vm(f"{KUBECTL} exec deploy/postgres -- sh -c 'pg_dump --data-only "
-                    "--disable-triggers --exclude-table=alembic_version "
+                    "--disable-triggers -n public -n agent --exclude-table=public.alembic_version "
+                    "--exclude-table=agent.checkpoint_migrations "
                     "-U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'")
     if code != 0 or not _complete(text, counts):
         print("FAIL  the dump failed, was cut off or is missing a table; nothing was written")
@@ -140,7 +146,7 @@ def restore(env: dict[str, str], run: tf.Run, ssh: Ssh, name: str | None, replac
         return 1
     sql = file.read_text(encoding="utf-8")
     if replace:
-        tables = ", ".join(f"public.{t}" for t in here)
+        tables = ", ".join(here)
         sql = f"TRUNCATE TABLE {tables} CASCADE;\n{sql}"
     code, _ = vm(f"{KUBECTL} exec -i deploy/postgres -- sh -c '{PSQL}'", sql)
     after = _counts(vm)
