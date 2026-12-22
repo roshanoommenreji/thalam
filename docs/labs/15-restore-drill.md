@@ -1,7 +1,7 @@
 # Lab 15: save the database before the VM goes, and put it back
 
-> **Status 2026-12-22: run on Azure, in part.** SPEC-016-R1 to R9 are proved by
-> `scripts/ops/test_staging_backup.py`. R10, the live proof, ran as two sessions:
+> **Status 2026-12-22: every proof is done.** SPEC-016-R1 to R9 are proved by
+> `scripts/ops/test_staging_backup.py`, and SPEC-016-R10 by three sessions on Azure:
 > - **Session A** made data and `make staging-down` saved it (204 rows) before deleting.
 > - **Session B** (a fresh VM) refused a plain restore because the VM had seeded rows (as designed),
 >   then **failed on `--replace`**: the dump also held the chat-state tables (`agent` schema), and a
@@ -12,9 +12,10 @@
 > - **After the fix, on the same VM:** make data, save (204 rows in 27 tables), restore with
 >   `--replace`: counts match the record and the hashes of every `check_run` and `check_result` row
 >   are identical before and after.
-> - **Not yet run:** the strict version, a dump from one VM restored into a *different*, fresh VM
->   with the fixed code. The dump made on 2026-12-21 (session A) predates the fix and cannot be
->   restored by it; the one `make staging-down` saved at the end of session B can.
+> - **Session C (a different fresh VM), SPEC-016-R10:** `make staging-restore FLAGS="--replace --name
+>   thalam-<time>.sql"` with the dump `staging-down` saved at the end of session B: 204 rows in 27
+>   tables matched the record, and the row hashes equal those session B held. The dump from session A
+>   predates the fix and cannot be restored by the fixed code.
 
 What you will see: `make staging-down` saves the database to your laptop first and refuses to delete
 if it cannot; the next session's VM gets the data back, and the row counts match. Cost: ₹0 of new
