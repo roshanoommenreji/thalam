@@ -12,13 +12,13 @@ import pytest
 import staging
 import staging_backup
 
-COUNTS = "proposal|2\ndecision|1\naudit_event|0\n"
+COUNTS = "public.proposal|2\npublic.decision|1\npublic.audit_event|0\n"
 DUMP = ("-- PostgreSQL database dump\nCOPY public.proposal (id, title) FROM stdin;\n"
         "1\tpayments-gw 3.3.0 secret-row-text\n2\tledger-svc 1.0.0\n\\.\n"
         "COPY public.decision (id) FROM stdin;\n1\n\\.\n"
         "COPY public.audit_event (id) FROM stdin;\n\\.\n"
         "-- PostgreSQL database dump complete\n")
-EMPTY = "proposal|0\ndecision|0\naudit_event|0\n"
+EMPTY = "public.proposal|0\npublic.decision|0\npublic.audit_event|0\n"
 
 
 class World:
@@ -94,7 +94,7 @@ def make_dump(tmp_path: Path, name: str, text: str = DUMP) -> Path:
     file.write_text(text, encoding="utf-8")
     digest = hashlib.sha256(file.read_bytes()).hexdigest()
     record = {"time": name, "cluster": "staging", "sha256": digest,
-              "tables": {"proposal": 2, "decision": 1, "audit_event": 0}}
+              "tables": {"public.proposal": 2, "public.decision": 1, "public.audit_event": 0}}
     file.with_suffix(".json").write_text(json.dumps(record), encoding="utf-8")
     return file
 
@@ -157,7 +157,8 @@ def test_each_dump_has_a_record_of_counts_and_a_hash_and_no_rows(tmp_path: Path)
     (file,) = saved(tmp_path)
     text = file.with_suffix(".json").read_text(encoding="utf-8")
     record = json.loads(text)
-    assert record["tables"] == {"proposal": 2, "decision": 1, "audit_event": 0}
+    assert record["tables"] == {"public.proposal": 2, "public.decision": 1,
+                                "public.audit_event": 0}
     assert record["sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
     assert record["cluster"] == "staging" and record["time"]
     assert "secret-row-text" not in text and "payments-gw" not in text
@@ -223,7 +224,8 @@ def test_replace_empties_the_tables_in_the_same_transaction_then_loads(tmp_path:
 def test_restore_fails_when_the_counts_afterwards_do_not_match_the_record(tmp_path: Path) -> None:
     make_dump(tmp_path, "20261221-100000")
     world = World()
-    world.before, world.after = EMPTY, "proposal|1\ndecision|1\naudit_event|0\n"
+    world.before = EMPTY
+    world.after = "public.proposal|1\npublic.decision|1\npublic.audit_event|0\n"
     assert restore(world, tmp_path) == 1
 
 
@@ -246,3 +248,15 @@ def test_only_the_newest_five_are_kept_and_nothing_else_is_touched(tmp_path: Pat
     assert "thalam-20261210-100000.sql" not in kept and "thalam-20261211-100000.sql" not in kept
     assert not (tmp_path / "backups" / "thalam-20261210-100000.json").exists()
     assert other.read_text(encoding="utf-8") == "mine"
+
+
+def test_the_dump_covers_chat_state_and_leaves_out_each_vms_own_version_tables(
+    tmp_path: Path,
+) -> None:
+    """Found live: a fresh VM already has a row in agent.checkpoint_migrations (SPEC-016-R5)."""
+    world = World()
+    assert down(world, tmp_path) == 0
+    (command,) = [c for c in world.commands() if "pg_dump" in c]
+    assert "-n public" in command and "-n agent" in command
+    assert "--exclude-table=public.alembic_version" in command
+    assert "--exclude-table=agent.checkpoint_migrations" in command
