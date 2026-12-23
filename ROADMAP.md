@@ -176,8 +176,8 @@ Kaval's path, moved to Azure ([ADR-0012](docs/adr/0012-microsoft-foundry-and-azu
 
 Three slices: first boot on one Arm VM with k3s ([SPEC-012](docs/specs/SPEC-012-phase-7-first-boot.md),
 Built, every live proof done by 2026-12-20, [Lab 11](docs/labs/11-first-boot-on-azure.md)), then
-the other services ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.md): run on Azure 2026-12-23,
-one proof left (no duplicate on a rebuilt database), [Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)), then delivery: a signed image with an SBOM
+the other services ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.md): Built, every proof done on Azure 2026-12-23,
+[Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)), then delivery: a signed image with an SBOM
 ([SPEC-014](docs/specs/SPEC-014-phase-7-signed-image-and-sbom.md): built,
 [Lab 13](docs/labs/13-a-signed-image.md)), then Flux, a signature rule and promotion
 ([SPEC-015](docs/specs/SPEC-015-phase-7-flux-promotion-and-admission.md): run on staging and prod
