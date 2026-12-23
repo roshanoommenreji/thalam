@@ -74,7 +74,13 @@ From nothing: `staging-up`; check, propose, approve in Slack and see dry-run ste
 both ways; one live proof with a go; records copied; VM deleted; write tokens gone from the vault;
 `make azure-sweep` clean. Phase 7's roadmap line stays open until slice 3.
 
-## Measured (filled in at the end)
+## Measured (partial, 2026-12-23)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+R5, R6, R7 (one write), R8, R9, R10 and R11 are proved live, in [Lab 12](../labs/12-the-whole-loop-on-the-vm.md).
+Still to prove live: R7's second half, the same approval on a rebuilt database making no duplicate.
+The status stays Approved until it is.
+
+Did the spec catch anything the old way would have missed? The live run did, not the tests: the VM's
+watch job set an address the watcher refused (fixed, ACR-018), and a dry-run approval leaves the web
+chat paused, so a second release needs a second thread name. Two sessions, about 5 hours of VM time.
+Memory with every pod up: 2.7 GiB of 15. Click to executor step about 7 s; click to outcome about 4 s.

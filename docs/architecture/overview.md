@@ -337,7 +337,7 @@ can reach the VM's identity endpoint. The only way in is SSH from one address, t
 The VM is deleted after the session; the guardrails and the vault stay. Booted once, 2026-12-19
 ([Lab 11](../labs/11-first-boot-on-azure.md), [ADR-0025](../adr/0025-phase-7-one-vm-and-its-brake.md)).
 
-## Built, not yet run on Azure: Phase 7, slice 2, the whole loop on the VM
+## Built and run on Azure: Phase 7, slice 2, the whole loop on the VM
 
 The same chart adds the approver and the executor (one replica each, waiting for work), and
 Prometheus with the fake service, reachable only inside the cluster. The checker, noter, deploy
@@ -346,7 +346,9 @@ process has its own database role and Secret. The executor starts in dry-run; `m
 adds the write settings for one session and `make staging-dry` removes them from the VM and the
 vault. `make staging-records` copies the records off before the VM is deleted
 ([Lab 12](../labs/12-the-whole-loop-on-the-vm.md),
-[ADR-0026](../adr/0026-phase-7-write-tokens-on-the-session-vm.md)).
+[ADR-0026](../adr/0026-phase-7-write-tokens-on-the-session-vm.md)). Run on 2026-12-23; the watch
+job reaches Prometheus by its Service name, `prometheus`, which the watcher accepts beside loopback
+(ACR-018).
 
 ## Built, not yet run on Azure: Phase 7, slice 3c, the restore drill
 
