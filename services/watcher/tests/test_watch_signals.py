@@ -68,7 +68,20 @@ def test_a_name_that_is_not_a_component_is_refused_before_any_request(name: str)
 
 
 @pytest.mark.parametrize("address", ["http://example.com:9090", "https://127.0.0.1:9090",
-                                     "http://127.0.0.1.evil.test", "file:///etc/passwd"])
+                                     "http://127.0.0.1.evil.test", "file:///etc/passwd",
+                                     "https://prometheus:9090", "http://prometheus.evil.test",
+                                     "http://prometheus.evil.test:9090", "http://xprometheus:9090",
+                                     "http://user@prometheus.evil.test:9090"])
 def test_only_a_local_prometheus_is_read(address: str) -> None:
     with pytest.raises(ValueError):
         PrometheusClient(address)
+
+
+def test_the_cluster_service_name_is_read_and_nothing_else_beside_loopback() -> None:
+    # covers: SPEC-013-R9
+    # The VM's watch job runs in a pod and reaches Prometheus by the Service the chart creates.
+    # That one name is allowed beside loopback; any other host stays refused.
+    fake = Fake(_vector("0.02"))
+    PrometheusClient("http://prometheus:9090", fake).period("payments-gw", END, 120)
+    base = "http://prometheus:9090/api/v1/query?"
+    assert fake.urls and all(u.startswith(base) for u in fake.urls)

@@ -1,7 +1,10 @@
 # Lab 12: the whole loop on the VM
 
-> **Status 2026-12-19: not yet run.** The code and tests exist; no step below has run on a real VM.
-> Expected results are what the tests and the code say should happen.
+> **Status 2026-12-23: run once on a real VM, part proved.** Proved live: the card, the four-eyes
+> refusal, an approval that leaves `would do` steps and no outcome, a deny that resumes its chat,
+> and the records copy (R5, R6, R10, R11). Not yet proved: the watch both ways (R9, blocked by a
+> defect found here, fixed in ACR-018, to be run on the next VM) and the live write (R7, one session
+> still to run). The lab says what happened where it differs from what was expected.
 
 What you will see: a release is checked, proposed, approved in Slack, acted on and watched, with no
 Thalam process running on your laptop. Cost: the VM of Lab 11, about ₹14 an hour. No new Azure
@@ -19,6 +22,10 @@ resource and no hosted model call. Design: [SPEC-013](../specs/SPEC-013-phase-7-
   ([Lab 14](14-flux-and-promotion.md)).
 - **The laptop's approver is off.** Both would share one Slack app, and a click could reach either.
 - `make vault-push` run again: it now sends the Slack tokens and the ServiceNow read password.
+
+**Sign-in for the test user.** The tenant enforces MFA, so a new test user must enrol an
+authenticator on first sign-in. "Set up a different authentication app" shows a plain setup key,
+which any authenticator, or a few lines of Python, can turn into the six-digit codes.
 
 **Who can approve.** On the VM, four-eyes is always on: whoever files a proposal cannot approve it.
 `SLACK_APPROVERS` must name your Entra object id (`<Slack ID>=<OS login>+<object id>`), or the
@@ -54,7 +61,10 @@ Expected: a Slack card within seconds.
    (`sudo k3s kubectl logs deploy/executor`) shows `would do jira.create_version` and
    `would do servicenow.create_change`. Nothing appears in either sandbox. A dry run records no
    outcome, so the chat stays paused.
-3. File a second release and click **Deny**: outcome `denied`, and that chat resumes.
+3. File a second release and click **Deny**: outcome `denied`, and that chat resumes. The web chat
+   keeps one thread per person, and a dry-run approval leaves it paused, so the web page cannot file
+   again. The test posted to `/api/ask` with a second thread name instead, as the page does (with
+   its CSRF token); the notice for that thread then read "denied: nothing was created".
 
 ## Watch, both ways
 
@@ -111,14 +121,15 @@ path inside it.
 
 ## Measured
 
-Not yet run.
+First run 2026-12-23, dry run only.
 
 | What | Value |
 |---|---|
-| Memory in use with every pod up (`free -h` on the VM) | |
-| Click to the executor's `would do` step (dry run) | |
-| Click to the outcome (live) | |
-| `staging-up` and first boot, with the four new pods | |
+| Memory in use with every pod up (`free -h` on the VM) | 2.7 GiB of 15 |
+| Click to the executor's `would do` step (dry run) | about 7 s |
+| Click to the `denied` outcome | about 5 s |
+| Click to the outcome (live) | not yet run |
+| `staging-up` and first boot, with the four new pods | all pods running about 6 minutes after the VM was up; the first `staging-verify` failed all ten checks until then |
 
 ## When it goes wrong
 
@@ -128,4 +139,7 @@ Not yet run.
 | The filer's own click is accepted | `SLACK_APPROVERS` lacks the filer's object id. Fix, `vault-push`, rebuild the VM |
 | `unknown` from a watch | Prometheus has less than one window of history. Wait and watch again |
 | `FAIL could not read the VM's image` | No VM, or the gateway is not deployed yet |
+| `PROMETHEUS_URL must be an http address on ...` from `watch` | Fixed by ACR-018 (the job's `prometheus` name was refused). An older image still has it |
+| The tunnel dies after a few minutes, or "address already in use" on the VM | `kubectl port-forward` drops; a left-over one holds the port. Run it in a retry loop and `pkill -f 'port-forward deploy/gateway'` first |
+| `check` shows UNKNOWN for `scope_done` and `in_window` | Not explained yet: the Jira tokens work from the laptop. Look at the checker pod's reach to Jira on the next VM |
 | The sweep fails on "no write setting is stored" | A live session was not closed: `make staging-dry` |

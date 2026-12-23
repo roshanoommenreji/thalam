@@ -12,6 +12,7 @@ import staging_live
 import staging_records
 import staging_run
 import vault_push
+from thalam_watcher.signals import PrometheusClient
 
 SUB = "00000000-0000-0000-0000-000000000000"
 IMAGE = "ghcr.io/x/thalam@sha256:" + "0" * 64
@@ -204,3 +205,10 @@ def test_live_needs_every_write_setting(tmp_path: Path) -> None:
     values = env(tmp_path) | {"JIRA_WRITE_TOKEN": ""}
     assert staging_live.main(["live"], run=terraform, ssh=ssh, runner=vault, env=values) == 1
     assert ssh.calls == [] and vault.calls == []
+
+
+def test_the_address_the_vm_watch_job_sets_is_one_the_watcher_reads() -> None:
+    # Found live 2026-12-23: the job set http://prometheus:9090 and the watcher refused it, and
+    # nothing tied the two together. Now the job's own value is handed to the watcher's own check.
+    values = {e["name"]: e["value"] for e in staging_run._environment("watch", "2")}
+    PrometheusClient(values["PROMETHEUS_URL"])
