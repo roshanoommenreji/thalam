@@ -1,6 +1,6 @@
 # SPEC-013 — Phase 7, slice 2: the whole loop on the VM
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 7 · THL-8
 - **Approved by / date:** Roshan, 2026-12-19
 
@@ -44,17 +44,17 @@ The write settings are a separate vault push, so an ordinary session has no writ
 
 | ID | Requirement | Proved by (test or live check) |
 |---|---|---|
-| SPEC-013-R1 | An ADR amends ADR-0025 before any write token reaches the vault: which tokens, who reads them, for how long | ADR; test on the secret list |
+| SPEC-013-R1 | An ADR amends ADR-0025 before any write token reaches the vault: which tokens, who reads them, for how long | ADR; test on the secret list; live: `docs/labs/12-the-whole-loop-on-the-vm.md` |
 | SPEC-013-R2 | Each process gets only its own database password and tokens. No other pod, and never `agent` or the gateway, gets a write or Slack setting | chart test |
 | SPEC-013-R3 | The executor's mode is `dry-run` unless a session asks for `live` in one explicit command; no default, no file in git, can make it live | chart test; live |
 | SPEC-013-R4 | Write tokens are pushed only by their own command, never by `vault-push` or `staging-up`, and are removed from the vault after the proof | ops tests; live |
-| SPEC-013-R5 | The approver posts a card for a proposal filed in the web chat, and only an allow-listed click decides it | live |
-| SPEC-013-R6 | In dry-run, an approved proposal records `would_do` steps and no outcome; a denied one records `denied` and the chat resumes (amended 2026-12-19: the chat resumes only on an outcome, which a dry run never records) | live |
+| SPEC-013-R5 | The approver posts a card for a proposal filed in the web chat, and only an allow-listed click decides it | live: `docs/labs/12-the-whole-loop-on-the-vm.md` |
+| SPEC-013-R6 | In dry-run, an approved proposal records `would_do` steps and no outcome; a denied one records `denied` and the chat resumes (amended 2026-12-19: the chat resumes only on an outcome, which a dry run never records) | live: `docs/labs/12-the-whole-loop-on-the-vm.md` |
 | SPEC-013-R7 | Live, one approved proposal creates one Jira version and one ServiceNow change, and repeating it on a rebuilt database creates no duplicate | test against the fakes; live |
 | SPEC-013-R8 | The checker, noter and watcher each run from one laptop command and print their result | ops tests; live |
 | SPEC-013-R9 | The watcher gives `healthy` and `degraded` from the in-cluster Prometheus; neither it nor the fake service has a port open outside (amended 2026-12-23: the watcher also accepts the one host name `prometheus`, the chart's Service, because the job is a pod and cannot reach loopback) | chart test; ops test that the job's address is one the watcher reads; live, both ways |
 | SPEC-013-R10 | One command copies proposals, decisions, executions, outcomes and audit events to a path outside the repository | ops test; live |
-| SPEC-013-R11 | Lab 12 records memory with every pod up and the time from a click to the executor's outcome | live, Lab 12 |
+| SPEC-013-R11 | Lab 12 records memory with every pod up and the time from a click to the executor's outcome | live: `docs/labs/12-the-whole-loop-on-the-vm.md` |
 
 ## Failure and safety
 
@@ -74,11 +74,15 @@ From nothing: `staging-up`; check, propose, approve in Slack and see dry-run ste
 both ways; one live proof with a go; records copied; VM deleted; write tokens gone from the vault;
 `make azure-sweep` clean. Phase 7's roadmap line stays open until slice 3.
 
-## Measured (partial, 2026-12-23)
+## Measured (2026-12-23)
 
-R5, R6, R7 (one write), R8, R9, R10 and R11 are proved live, in [Lab 12](../labs/12-the-whole-loop-on-the-vm.md).
-Still to prove live: R7's second half, the same approval on a rebuilt database making no duplicate.
-The status stays Approved until it is.
+R5 to R11 are proved live, in [Lab 12](../labs/12-the-whole-loop-on-the-vm.md), over three sessions.
+R7's second half was proved in the third: the saved database was restored onto a fresh VM (267 rows in
+27 tables matched), a new proposal (4) for `ledger-svc 4.3.0` was approved in Slack, and the executor
+reported `already_done` for both steps ("version exists", "change exists"). Afterwards Jira still
+held one version (10037) and ServiceNow one change (CHG0030015). The executor decides this by asking
+the sandboxes, not by its own tables, so the proof holds even on an empty database. `staging-dry` ran
+at once, and the sweep was CLEAN 12 of 12 after `make staging-down`.
 
 Did the spec catch anything the old way would have missed? The live run did, not the tests: the VM's
 watch job set an address the watcher refused (fixed, ACR-018), and a dry-run approval leaves the web

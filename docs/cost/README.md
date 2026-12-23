@@ -53,7 +53,7 @@ A second session the same day, from 11:51 IST, was left up to prove the 6 h self
 about ₹85 (estimate). Its disk and IP then billed until the 02:00 brake deleted them, about ₹9 more
 (estimate).
 SPEC-013 (the whole loop on the same VM) adds **₹0** beyond the VM's hours: no new resource and no
-hosted model call. Run 2026-12-23 in two sessions of about 2 to 3 hours each, about ₹70 (estimate).
+hosted model call. Run 2026-12-23 in three sessions: the first two about ₹70 (estimate), the third (restore and the no-duplicate proof, about 2 hours) about ₹30 more (estimate).
 SPEC-015 (Flux, Kyverno, a prod session) adds **no resource**. A prod session is billed like a staging
 one and only one VM exists at a time, so a promotion costs two sessions' hours. Flux and Kyverno use
 some of the VM's memory (about 360 MiB of 15 GiB, measured). 2026-12-20: one staging session and one

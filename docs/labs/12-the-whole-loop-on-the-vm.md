@@ -1,11 +1,11 @@
 # Lab 12: the whole loop on the VM
 
-> **Status 2026-12-23: run on a real VM in two sessions; one proof left.** Proved live: the card, the
+> **Status 2026-12-23: run on a real VM in three sessions; every proof done.** Proved live: the card, the
 > four-eyes refusal, an approval that leaves `would do` steps and no outcome, a deny that resumes its
 > chat, the records copy (R5, R6, R10, R11), the watch both ways on the image that carries the
 > ACR-018 fix (R9), and one live write that made one Jira version and one ServiceNow change (R7).
-> Not yet proved: the same approval on a rebuilt database making no second copy. The lab says what
-> happened where it differs from what was expected.
+> And the same release approved again on a rebuilt database: `already_done` twice, no second copy (R7).
+> The lab says what happened where it differs from what was expected.
 
 What you will see: a release is checked, proposed, approved in Slack, acted on and watched, with no
 Thalam process running on your laptop. Cost: the VM of Lab 11, about ₹14 an hour. No new Azure
@@ -101,9 +101,11 @@ make staging-live     # write settings to the vault and the VM; executor restart
 File the proposal, approve it from the other identity. Expected, and seen on 2026-12-23: one Jira version
 (`ledger-svc 4.3.0`) and one ServiceNow change with correlation id `ledger-svc@4.3.0`, and the
 outcome `done` about 4 s after the click. Both sandboxes were read first (none existed) and again
-afterwards (exactly one each). To show there is no duplicate (R7), approve the same
-release again on a rebuilt database (the next session's VM): the executor should report
-`already_done`. Then, at once:
+afterwards (exactly one each). To show there is no duplicate (R7), restore the saved
+database onto a new VM (`make staging-restore`), run `staging-live` again, file the same release as
+a new proposal and approve it. Seen on 2026-12-23 (third session): the executor reported
+`already_done` for both steps, and the sandboxes still held exactly one version (10037) and one
+change (CHG0030015). Then, at once:
 
 ```
 make staging-dry      # executor back to dry-run; write settings gone from the VM and the vault
@@ -125,7 +127,7 @@ path inside it.
 
 ## Measured
 
-Two sessions on 2026-12-23: dry run, then the watch and one live write.
+Three sessions on 2026-12-23: dry run, then the watch and one live write, then the restore and the repeat.
 
 | What | Value |
 |---|---|
@@ -134,6 +136,15 @@ Two sessions on 2026-12-23: dry run, then the watch and one live write.
 | Click to the `denied` outcome | about 5 s |
 | Click to the outcome (live) | about 4 s (Jira version and ServiceNow change both done) |
 | `staging-up` and first boot, with the four new pods | all pods running about 6 minutes after the VM was up; the first `staging-verify` failed all ten checks until then |
+
+## What proves which requirement
+
+| Requirement | Proved by | Seen on 2026-12-23 |
+|---|---|---|
+| SPEC-013-R1 | ADR-0025 amended before any write token reached the vault | `staging-live` pushed only the named write settings; `staging-dry` removed them |
+| SPEC-013-R5 | A card for a web-chat proposal; only an allow-listed click decides | the filer's own click was refused (`four-eyes`); the approver's click decided |
+| SPEC-013-R6 | Dry-run approval records `would do` steps and no outcome; a deny records `denied` | `would do` about 7 s after the click, no outcome; `denied` about 5 s after |
+| SPEC-013-R11 | Memory and click-to-outcome timings recorded | the Measured table above |
 
 ## When it goes wrong
 
