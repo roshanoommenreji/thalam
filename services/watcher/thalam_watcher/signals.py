@@ -1,7 +1,8 @@
 """Read the four golden signals from a local Prometheus (SPEC-011-R3, R5).
 
 Every query is a template in this file with one hole, the component name, which must match the
-same strict pattern the database holds. Only instant queries, only GET, only a loopback address.
+same strict pattern the database holds. Only instant queries, only GET, only a loopback address
+or the one in-cluster Service name.
 What comes back is read as a finite, non-negative number or not at all: no label, message or other
 text from the metrics system is kept or shown (CLAUDE.md rule 4).
 """
@@ -21,7 +22,9 @@ from thalam_watcher.verdict import Period
 
 SCRAPE_SECONDS = 5  # deploy/prometheus.yml
 TIMEOUT_SECONDS = 10
-LOCAL = ("127.0.0.1", "localhost")
+# Loopback, and the name of the Service the chart gives Prometheus. The VM's watch job is a pod and
+# reaches it by that name (SPEC-013-R9). Nothing else: not a suffix, not another port-forward host.
+LOCAL = ("127.0.0.1", "localhost", "prometheus")
 
 QUERIES = {
     "errors": 'sum(increase(http_errors_total{{component="{c}"}}[{w}s]))'
@@ -44,7 +47,8 @@ class PrometheusClient:
     def __init__(self, base_url: str, get: Get = _get) -> None:
         parts = urlsplit(base_url)
         if parts.scheme != "http" or parts.hostname not in LOCAL:
-            raise ValueError("PROMETHEUS_URL must be an http address on 127.0.0.1 or localhost")
+            raise ValueError("PROMETHEUS_URL must be an http address on 127.0.0.1, localhost"
+                             " or prometheus")
         self._base = f"http://{parts.hostname}:{parts.port or 9090}/api/v1/query"
         self._get = get
 

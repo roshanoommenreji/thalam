@@ -52,7 +52,7 @@ The write settings are a separate vault push, so an ordinary session has no writ
 | SPEC-013-R6 | In dry-run, an approved proposal records `would_do` steps and no outcome; a denied one records `denied` and the chat resumes (amended 2026-12-19: the chat resumes only on an outcome, which a dry run never records) | live |
 | SPEC-013-R7 | Live, one approved proposal creates one Jira version and one ServiceNow change, and repeating it on a rebuilt database creates no duplicate | test against the fakes; live |
 | SPEC-013-R8 | The checker, noter and watcher each run from one laptop command and print their result | ops tests; live |
-| SPEC-013-R9 | The watcher gives `healthy` and `degraded` from the in-cluster Prometheus; neither it nor the fake service has a port open outside | chart test; live, both ways |
+| SPEC-013-R9 | The watcher gives `healthy` and `degraded` from the in-cluster Prometheus; neither it nor the fake service has a port open outside (amended 2026-12-23: the watcher also accepts the one host name `prometheus`, the chart's Service, because the job is a pod and cannot reach loopback) | chart test; ops test that the job's address is one the watcher reads; live, both ways |
 | SPEC-013-R10 | One command copies proposals, decisions, executions, outcomes and audit events to a path outside the repository | ops test; live |
 | SPEC-013-R11 | Lab 12 records memory with every pod up and the time from a click to the executor's outcome | live, Lab 12 |
 

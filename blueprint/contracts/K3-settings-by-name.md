@@ -42,7 +42,7 @@ Nothing sources `.env` into a shell. The Makefile never exports it. A caller ask
 | `NOTES_MAX_AGE_MINUTES` | `thalam_shared/notes_age.py`, `thalam_agent/__main__.py`, `thalam_gateway/__main__.py` | how old a release-notes draft may be before it is shown as stale: whole minutes, 5 to 10080, default 1440. A value outside the range is refused, never widened. Judged by the database's clock |
 | `THALAM_NOTER_PASSWORD` | `db.py`, `db_roles.py` | the seventh role (K2), `thalam_noter`. Generated into the git-ignored `.env`, never printed |
 | `THALAM_WATCHER_PASSWORD` | `db.py`, `db_roles.py` | the eighth role (K2), `thalam_watcher`. Generated into the git-ignored `.env`, never printed |
-| `PROMETHEUS_URL` | `thalam_watcher/__main__.py`, `signals.py` | where the watch reads metrics; default `http://127.0.0.1:9090`. Only a loopback `http` address is accepted |
+| `PROMETHEUS_URL` | `thalam_watcher/__main__.py`, `signals.py` | where the watch reads metrics; default `http://127.0.0.1:9090`. Only an `http` address on loopback, or on the chart's `prometheus` Service name (the VM's watch job), is accepted |
 | `WATCH_WINDOW_MINUTES` | `thalam_watcher/__main__.py` | the minutes compared before and after a deployment: whole minutes, 2 to 1440, default 15. A value outside the range is refused |
 | `KEY_VAULT_NAME` | `scripts/ops/tf.py`, `vault_push.py`, `staging.py` | the Key Vault's name, which is its address, so it stays in `.env` (SPEC-012) |
 | `STAGING_SSH_FROM` | `scripts/ops/staging.py` | the one address (`x.x.x.x/32`) that may SSH to the staging VM; anything wider is refused |
