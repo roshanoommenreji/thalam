@@ -49,9 +49,10 @@ laptop, against Jira and ServiceNow sandboxes, Thalam can today:
 
 The latest work, 2026-12-19: the web chat ran on one Arm VM in Azure, answered a signed-in question
 correctly with the local model, and was deleted again ([Lab 11](docs/labs/11-first-boot-on-azure.md)).
-It is up only while a session needs it. The code to run the whole loop there (check, propose, approve,
-act, watch) is written and tested, and has not yet run on Azure
-([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md)). Also written and not yet run there: Flux
+It is up only while a session needs it. The whole loop (check, propose, approve in Slack, act, watch) ran there on 2026-12-23: a
+four-eyes refusal, an approved proposal that made one Jira version and one ServiceNow change, a
+healthy and a degraded watch ([Lab 12](docs/labs/12-the-whole-loop-on-the-vm.md); one repeat on a
+rebuilt database is still to run). Also written and not yet run there: Flux
 installs the app from git, the cluster checks the image's signature, and what passes staging is
 promoted to prod by a pull request ([Lab 14](docs/labs/14-flux-and-promotion.md)). Deployments and
 metrics still come from a stand-in service, and CI and scan evidence is seeded. CI checks what

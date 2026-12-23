@@ -1,10 +1,11 @@
 # Lab 12: the whole loop on the VM
 
-> **Status 2026-12-23: run once on a real VM, part proved.** Proved live: the card, the four-eyes
-> refusal, an approval that leaves `would do` steps and no outcome, a deny that resumes its chat,
-> and the records copy (R5, R6, R10, R11). Not yet proved: the watch both ways (R9, blocked by a
-> defect found here, fixed in ACR-018, to be run on the next VM) and the live write (R7, one session
-> still to run). The lab says what happened where it differs from what was expected.
+> **Status 2026-12-23: run on a real VM in two sessions; one proof left.** Proved live: the card, the
+> four-eyes refusal, an approval that leaves `would do` steps and no outcome, a deny that resumes its
+> chat, the records copy (R5, R6, R10, R11), the watch both ways on the image that carries the
+> ACR-018 fix (R9), and one live write that made one Jira version and one ServiceNow change (R7).
+> Not yet proved: the same approval on a rebuilt database making no second copy. The lab says what
+> happened where it differs from what was expected.
 
 What you will see: a release is checked, proposed, approved in Slack, acted on and watched, with no
 Thalam process running on your laptop. Cost: the VM of Lab 11, about ₹14 an hour. No new Azure
@@ -73,8 +74,8 @@ make staging-run JOB=deploy COMPONENT=payments-gw VERSION=3.3.0
 make staging-run JOB=watch COMPONENT=payments-gw VERSION=3.3.0 WINDOW=2
 ```
 
-The change in ServiceNow must be in **Implement** or **Review** first (Lab 10, step 1). Expected:
-`healthy`. Then:
+The change in ServiceNow must be in **Implement** or **Review** first (Lab 10, step 1). Expected, and seen:
+`healthy`, all four signals passing. Then:
 
 ```
 make staging-run JOB=deploy COMPONENT=pricing-svc VERSION=1.8.0
@@ -83,7 +84,8 @@ make staging-run JOB=watch COMPONENT=pricing-svc VERSION=1.8.0 WINDOW=2
 make staging-recover
 ```
 
-Expected: `degraded`, and the command exits 1. Wait at least two minutes after `staging-up`, or
+Expected, and seen: `degraded` (errors 0.01 to 0.106, latency 0.2 to 0.46, both failing), and the
+command exits non-zero, with a rollback proposal filed. Wait at least two minutes after `staging-up`, or
 Prometheus has too little history and the verdict is `unknown`.
 
 Release notes run the same way: `make staging-run JOB=notes COMPONENT=.. VERSION=..`.
@@ -96,8 +98,10 @@ Check first that neither sandbox already holds records for the release you pick.
 make staging-live     # write settings to the vault and the VM; executor restarts live
 ```
 
-File the proposal, approve it from the other identity. Expected: one Jira version and one ServiceNow
-change with correlation id `ledger-svc@4.3.0`. To show there is no duplicate (R7), approve the same
+File the proposal, approve it from the other identity. Expected, and seen on 2026-12-23: one Jira version
+(`ledger-svc 4.3.0`) and one ServiceNow change with correlation id `ledger-svc@4.3.0`, and the
+outcome `done` about 4 s after the click. Both sandboxes were read first (none existed) and again
+afterwards (exactly one each). To show there is no duplicate (R7), approve the same
 release again on a rebuilt database (the next session's VM): the executor should report
 `already_done`. Then, at once:
 
@@ -121,14 +125,14 @@ path inside it.
 
 ## Measured
 
-First run 2026-12-23, dry run only.
+Two sessions on 2026-12-23: dry run, then the watch and one live write.
 
 | What | Value |
 |---|---|
 | Memory in use with every pod up (`free -h` on the VM) | 2.7 GiB of 15 |
 | Click to the executor's `would do` step (dry run) | about 7 s |
 | Click to the `denied` outcome | about 5 s |
-| Click to the outcome (live) | not yet run |
+| Click to the outcome (live) | about 4 s (Jira version and ServiceNow change both done) |
 | `staging-up` and first boot, with the four new pods | all pods running about 6 minutes after the VM was up; the first `staging-verify` failed all ten checks until then |
 
 ## When it goes wrong
@@ -141,5 +145,5 @@ First run 2026-12-23, dry run only.
 | `FAIL could not read the VM's image` | No VM, or the gateway is not deployed yet |
 | `PROMETHEUS_URL must be an http address on ...` from `watch` | Fixed by ACR-018 (the job's `prometheus` name was refused). An older image still has it |
 | The tunnel dies after a few minutes, or "address already in use" on the VM | `kubectl port-forward` drops; a left-over one holds the port. Run it in a retry loop and `pkill -f 'port-forward deploy/gateway'` first |
-| `check` shows UNKNOWN for `scope_done` and `in_window` | Not explained yet: the Jira tokens work from the laptop. Look at the checker pod's reach to Jira on the next VM |
+| `check` shows UNKNOWN for `scope_done` and `in_window` | Known since the earlier slices, not a VM problem: the seeded releases name issues the sandbox Jira does not hold. The VM's checker has every setting it needs |
 | The sweep fails on "no write setting is stored" | A live session was not closed: `make staging-dry` |
