@@ -59,7 +59,7 @@ Cost: none (no new resource; the approver process gains a loop).
 | SPEC-019-R6 | The purge replaces chat question text and deletes chat state older than the setting, and deletes audit, proposal, decision and execution rows older than theirs, in one transaction per table; younger rows are untouched | `services/shared/tests/test_retention.py::test_old_text_is_purged_and_young_rows_stay` |
 | SPEC-019-R7 | The purge has its own database role that can update the question column and delete from only the named tables; the agent's read-only role and the executor's role gain nothing | `services/shared/tests/test_retention.py::test_the_purge_role_is_narrow` |
 | SPEC-019-R8 | `make retention` is a dry run that prints counts and changes nothing; the job writes one audit row of counts when it purges | `services/shared/tests/test_retention.py::test_dry_run_changes_nothing_and_a_real_run_leaves_one_audit_row` |
-| SPEC-019-R9 | A restore of a dump older than the retention is purged again by the next run, and a dump taken after a purge holds no purged text | `scripts/ops/test_staging_backup.py::test_a_restore_is_purged_again` |
+| SPEC-019-R9 | A restore of a dump older than the retention is purged again by the next run, and a dump taken after a purge holds no purged text | `scripts/ops/test_restore_purge.py::test_a_restore_is_purged_again` |
 | SPEC-019-R10 | On the staging VM: a burst of refused questions (a loop of injection text) raises the refusals alert in Slack once, and clears it when the burst ends | live: `docs/labs/18-app-alerting-and-retention.md` |
 | SPEC-019-R11 | On the staging VM: the purge job runs, and a seeded old question is replaced while a young one stays | live: `docs/labs/18-app-alerting-and-retention.md` |
 
