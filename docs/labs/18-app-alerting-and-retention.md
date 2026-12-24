@@ -38,11 +38,11 @@ Each needs `ALERT_MIN_TURNS` (5) turns in `ALERT_WINDOW_MINUTES` (15). Put a lin
 Run 2026-12-24 on a fresh staging VM running the signed image of `2ee9a91` (digest pinned by #99).
 `make vault-push`, `make staging-up`, `make staging-verify` (all checks, including "alerts running").
 
-**R11, the purge.** As the database owner, inserted two `audit_event` rows: one 40 days old, one new.
+**SPEC-019-R11, the purge.** As the database owner, inserted two `audit_event` rows: one 40 days old, one new.
 `make staging-run JOB=retention` printed `purged questions 1`; the old row's question was `[purged]`,
 the young row's text stayed.
 
-**R10, the refusals alert.** Inserted six `audit_event` rows with `outcome = 'refused'` and a verdict
+**SPEC-019-R10, the refusals alert.** Inserted six `audit_event` rows with `outcome = 'refused'` and a verdict
 starting `blocked`. Rows were written directly, not through a signed-in chat, so this proves the alert
 loop and its Slack post, not the screen that writes those rows (SPEC-005/018 prove that). Within one
 5-minute round the approver logged `alert refusals: raised` (one message in Slack); a second round
