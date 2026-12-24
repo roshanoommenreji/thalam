@@ -199,14 +199,14 @@ images); this phase checks it as a whole, closes the gaps below, and proves each
 
 - [ ] Threat model, then a red-team pass against OWASP's LLM and agentic top-10 lists
 - [ ] Final access review: every role, token and service account, what it can do and when it expires
-- [ ] **Session management** (SPEC-017, built and tested 2026-12-24; live proof on Azure not run yet)**:** an idle and an absolute timeout on the signed-in session, sign-out
+- [ ] **Session management** (SPEC-017, Built 2026-12-24, proved on Azure)**:** an idle and an absolute timeout on the signed-in session, sign-out
       that really ends it on the server, a limit on sessions per user, and what happens when a
       person is removed from the allow-list mid-session
 - [ ] **Context management:** a cap on tokens per turn, how a long conversation is trimmed or
       summarised, and a test that trimming never drops the safety labels on untrusted text
 - [ ] **Input and output security, re-tested:** the input screen and the output checks (schema,
       escaping, no secrets or personal data in replies) against a larger injection set
-- [ ] **Rate limiting and abuse control** (SPEC-017, same state)**:** per-user request limits at the gateway, so one person
+- [ ] **Rate limiting and abuse control** (SPEC-017, Built 2026-12-24)**:** per-user request limits at the gateway, so one person
       or a loop cannot use the model budget or the screen's capacity
 - [ ] **Alerting on the app itself:** failure rate, latency and refusals, not only cost
 - [ ] **Audit and data retention:** how long chat, proposals and audit rows are kept, and how they

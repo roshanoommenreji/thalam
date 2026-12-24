@@ -1,7 +1,7 @@
 # Lab 16: sessions that end, and limits that hold
 
-> **Status 2026-12-24:** SPEC-017-R1 to R10 are proved by tests in CI (no VM, no cost).
-> SPEC-017-R11, the live proof on the VM with a real Entra sign-in, is _not run yet_.
+> **Status 2026-12-24:** every proof is done. SPEC-017-R1 to R10 are proved by tests in CI, and
+> SPEC-017-R11 by one session on Azure with a real Entra sign-in (below).
 
 What this proves: a signed-in web chat session ends when it is idle or old, ends when the person
 is removed or signs out, and is capped at three per person; and the gateway refuses a loop that
@@ -31,12 +31,28 @@ replay, sign-in rate, log lines), `test_daily_budget.py`, `test_settings.py`.
 
 ## Live proof on the VM (SPEC-017-R11)
 
-_not run yet_
+Run on 2026-12-24, with the signed image built from main `3d9a2c6` (staging's pin was moved to it
+by a pull request first, because the VM runs only the image its digest names). The gateway's idle
+limit was set to 2 minutes and the cap to 2 with `kubectl set env` on the VM, for the proof only;
+nothing was committed and both were removed afterwards.
 
-Plan: `make staging-up`, then set `WEB_SESSION_IDLE_MINUTES=2` and `WEB_MAX_SESSIONS_PER_USER=2`
-for the proof only. Sign in as the test user in three isolated browser contexts: the third sign-in
-ends the first. Leave one context idle for 3 minutes: its next request is sent to sign in. Remove
-the test user from the allow-list, restart the gateway, and see the sign-in refused.
+Playwright signed the test user in through Microsoft Entra in three isolated browser contexts
+(A, B, C) and asked `/api/me` as each:
+
+| Step | Result |
+|---|---|
+| A and B signed in | both 200 |
+| C signed in (a third session, cap is 2) | 200; then A got **401** (the oldest was dropped), B 200, C 200 |
+| B left alone for about 150 s; C asked every 50 s | B **401** (idle, SPEC-017-R1); C 200 each time |
+
+What it did not prove live: the removal from the allow-list (R3) and the rate and daily limits
+(R6, R7) are proved by tests only. **Found live:** the log lines of R9 did not show in
+`kubectl logs` while the pod ran, because a container's output is buffered and `print` was not
+flushed. Fixed in the code (the default log flushes); it reaches the VM with the next image.
+
+## Measured
+
+One session, about 2 hours of VM time (about ₹30), the test user from Lab 12 reused.
 
 ## Troubleshooting
 

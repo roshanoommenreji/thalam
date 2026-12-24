@@ -38,6 +38,12 @@ class AskBody(BaseModel):
     thread: str = "web"
 
 
+def say(text: str) -> None:
+    """The default log: flushed, because a container's stdout is block-buffered and an unflushed
+    line never reaches `kubectl logs` while the pod runs (found live, SPEC-017-R9)."""
+    print(text, flush=True)
+
+
 def sse(kind: str, payload: dict[str, Any]) -> str:
     return f"event: {kind}\ndata: {json.dumps(payload)}\n\n"
 
@@ -77,7 +83,7 @@ ReadNotice = Callable[[str, str], str]
 
 
 def create_app(settings: Settings, oidc: Oidc, sessions: Sessions, run_turn: RunTurn,
-               static_dir: Path | None = None, log: Callable[[str], None] = print,
+               static_dir: Path | None = None, log: Callable[[str], None] = say,
                read_notice: ReadNotice | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     limit = RateLimit(settings.per_minute)
