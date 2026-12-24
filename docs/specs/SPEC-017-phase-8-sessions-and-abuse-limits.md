@@ -59,7 +59,7 @@ data; log lines carry the object id, never a name or token.
 | SPEC-017-R8 | The table of sign-ins in progress holds at most `WEB_MAX_PENDING_LOGINS` entries: expired ones are purged first, then the oldest is evicted | `services/gateway/tests/test_sessions.py::test_pending_table_is_capped` |
 | SPEC-017-R9 | Every refusal and forced sign-out (idle, removed, evicted, rate, daily) writes one log line with a reason and the object id, and never a cookie, token or name | `services/gateway/tests/test_session_limits.py::test_refusals_are_logged_without_secrets` |
 | SPEC-017-R10 | The new settings are documented in `.env.example` with the defaults above, and a bad value falls back to the default | `services/gateway/tests/test_settings.py::test_new_limits_default` |
-| SPEC-017-R11 | On the staging VM, with a real Entra sign-in: an idle session is refused after the idle time, and a second browser's fourth sign-in ends the first. The idle and cap values are shortened by `.env` for the proof only | live: `docs/labs/13-sessions-and-abuse-limits.md` |
+| SPEC-017-R11 | On the staging VM, with a real Entra sign-in: an idle session is refused after the idle time, and a second browser's fourth sign-in ends the first. The idle and cap values are shortened by `.env` for the proof only | live: `docs/labs/16-sessions-and-abuse-limits.md` |
 
 ## Failure and safety
 
@@ -79,7 +79,7 @@ data; log lines carry the object id, never a name or token.
 ## Done when
 
 The Phase 8 lines for session management and rate limiting are ticked in `ROADMAP.md`; R1 to R10
-pass in CI; R11 is proved on the VM and recorded in Lab 13; ADR, journal, README and dashboard
+pass in CI; R11 is proved on the VM and recorded in Lab 16; ADR, journal, README and dashboard
 are updated.
 
 ## Measured (filled in at the end)
