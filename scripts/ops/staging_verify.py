@@ -30,6 +30,11 @@ NEEDED = {"gateway", "approver", "executor"}
 CHECKS = ("flux ready", "every step ran", "commit is on main", "chart is that commit",
           "running the digest git names", "deployments available", "database seeded",
           "signature rule installed", "chat answers", "signature verifies")
+# The alert loop writes a heartbeat row every round (SPEC-019-R5): a broken loop would look like a
+# quiet app, so an old or missing row fails the check. Run as the database's own admin.
+HEARTBEAT = (f"{KUBECTL} exec deploy/postgres -- sh -c 'psql -At -U \"$POSTGRES_USER\" "
+             "-d \"$POSTGRES_DB\" -c \"SELECT count(*) FROM alert_state WHERE rule = "
+             "$$heartbeat$$ AND at > now() - interval $$15 minutes$$\"'")
 HEALTH = ("python -c \"import urllib.request as u; "
           "u.urlopen('http://127.0.0.1:8000/healthz', timeout=10)\"")
 
@@ -79,6 +84,11 @@ def _images(work: list[dict[str, Any]]) -> set[str]:
     return {c["image"] for c in containers if c["image"].startswith(OURS)}
 
 
+def _fresh(vm: Vm) -> bool:
+    code, out = vm(HEARTBEAT)
+    return code == 0 and out.strip() == "1"
+
+
 def checks(vm: Vm, run: tf.Run, base: dict[str, str]) -> tuple[str, str, dict[str, bool]]:
     flux = _items(vm, "gitrepositories,kustomizations,helmreleases -n flux-system")
     work = _items(vm, "deploy,job -n default")
@@ -120,9 +130,12 @@ def main(run: tf.Run = tf.real_run, ssh: Ssh = real_ssh, env: dict[str, str] | N
     if vm is None:
         return 1
     commit, digest, results = checks(vm, run, dict(os.environ))
-    for name, passed in results.items():
+    # Checked and printed like the others, but not in the record: `make promote` reads a record for
+    # its CHECKS, and a new name would make every earlier record look incomplete.
+    live = {"alerts running": _fresh(vm)}
+    for name, passed in {**results, **live}.items():
         print(f"{'PASS' if passed else 'FAIL'}  {name}")
-    if not all(results.values()):
+    if not (all(results.values()) and all(live.values())):
         print("NOT PASSED  no record written")
         return 1
     folder.mkdir(parents=True, exist_ok=True)

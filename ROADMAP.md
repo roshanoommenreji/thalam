@@ -208,8 +208,8 @@ images); this phase checks it as a whole, closes the gaps below, and proves each
       escaping, no secrets or personal data in replies) against a larger injection set
 - [ ] **Rate limiting and abuse control** (SPEC-017, Built 2026-12-24)**:** per-user request limits at the gateway, so one person
       or a loop cannot use the model budget or the screen's capacity
-- [ ] **Alerting on the app itself:** failure rate, latency and refusals, not only cost
-- [ ] **Audit and data retention:** how long chat, proposals and audit rows are kept, and how they
+- [ ] **Alerting on the app itself** (SPEC-019, built; live check pending)**:** failure rate, latency and refusals, not only cost
+- [ ] **Audit and data retention** (SPEC-019, built; live check pending)**:** how long chat, proposals and audit rows are kept, and how they
       are deleted
 - [ ] Restore drill (SPEC-012's slice 3c) counted here if it is not done in Phase 7
 

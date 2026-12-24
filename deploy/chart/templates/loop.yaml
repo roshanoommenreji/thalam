@@ -49,3 +49,32 @@ spec:
             - {name: POSTGRES_PORT, value: "5432"}
             - {name: EXECUTOR_MODE, value: dry-run}
           resources: {limits: {memory: 256Mi}}
+---
+# The purge (SPEC-019-R6, R11): once a day, as its own role with its own secret. A VM that lives six
+# hours may never see this fire, so `staging-up` and `staging-down` also run it by hand
+# (`make staging-run retention`), and a restored dump is purged again before anything reads it.
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: retention}
+spec:
+  schedule: "30 21 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: {runAsNonRoot: true, runAsUser: 10001}
+          containers:
+            - name: retention
+              image: {{ $image }}
+              command: ["python", "-m", "thalam_shared.retention", "--apply"]
+              envFrom: [{secretRef: {name: thalam-purger}}]
+              env:
+                - {name: POSTGRES_HOST, value: postgres}
+                - {name: POSTGRES_PORT, value: "5432"}
+              resources: {limits: {memory: 256Mi}}

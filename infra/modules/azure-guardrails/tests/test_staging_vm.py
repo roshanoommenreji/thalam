@@ -151,6 +151,7 @@ def test_each_process_holds_only_what_it_reads() -> None:
                            "SERVICENOW_READ_USER", "SERVICENOW_READ_PASSWORD", *jira},
         "thalam-noter": {"POSTGRES_DB", "THALAM_NOTER_PASSWORD", *jira},
         "thalam-watcher": {"POSTGRES_DB", "THALAM_WATCHER_PASSWORD"},
+        "thalam-purger": {"POSTGRES_DB", "THALAM_PURGER_PASSWORD"},
         "thalam-deploy": {"POSTGRES_DB", "THALAM_LOADER_PASSWORD"},
     }
     assert {name: set(SECRETS[name]) for name in expected} == expected

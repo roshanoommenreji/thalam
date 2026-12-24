@@ -35,7 +35,7 @@ DECLARE
   who text;
 BEGIN
   FOREACH who IN ARRAY ARRAY['loader', 'reader', 'agent', 'approver', 'executor', 'checker',
-                            'noter', 'watcher'] LOOP
+                            'noter', 'watcher', 'purger'] LOOP
     BEGIN
       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'thalam_' || who) THEN
         EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', 'thalam_' || who,
@@ -53,13 +53,13 @@ BEGIN
   IF EXISTS (SELECT FROM pg_roles
              WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',
                                  'thalam_executor', 'thalam_checker', 'thalam_noter',
-                                 'thalam_watcher')
+                                 'thalam_watcher', 'thalam_purger')
                AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))
      OR EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
                 WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent',
                                     'thalam_approver', 'thalam_executor',
                                     'thalam_checker', 'thalam_noter',
-                                 'thalam_watcher')) THEN
+                                 'thalam_watcher', 'thalam_purger')) THEN
     RAISE EXCEPTION 'an application role holds a privilege or membership it must not';
   END IF;
 END $$;
@@ -73,19 +73,19 @@ BEGIN
   EXECUTE format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO thalam_loader, thalam_reader, thalam_agent,
                  thalam_approver, thalam_executor, thalam_checker, thalam_noter,
-  thalam_watcher',
+  thalam_watcher, thalam_purger',
                  current_database());
 END $$;
 
 GRANT USAGE ON SCHEMA public TO thalam_loader, thalam_reader, thalam_agent, thalam_approver,
   thalam_executor, thalam_checker, thalam_noter,
-  thalam_watcher;
+  thalam_watcher, thalam_purger;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
   thalam_approver, thalam_executor, thalam_checker, thalam_noter,
-  thalam_watcher;
+  thalam_watcher, thalam_purger;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM thalam_loader, thalam_reader, thalam_agent,
   thalam_approver, thalam_executor, thalam_checker, thalam_noter,
-  thalam_watcher;
+  thalam_watcher, thalam_purger;
 
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO thalam_reader;
 
@@ -183,3 +183,21 @@ GRANT SELECT ON watch_run TO thalam_executor;
 GRANT INSERT ON release_event TO thalam_executor;
 -- release_event's id is a serial, not an identity column, so this one INSERT needs its counter.
 GRANT USAGE ON SEQUENCE release_event_id_seq TO thalam_executor;
+
+-- Alerts on the app and data retention (SPEC-019). The approver's alert loop reads five columns of the
+-- audit trail (when, kind, outcome, verdict, how long): never the question, the actor or the thread, so a
+-- person's words cannot reach Slack from here. It keeps its own state in alert_state.
+GRANT SELECT (at, lookup, outcome, verdict, ms) ON audit_event TO thalam_approver;
+GRANT SELECT, INSERT, UPDATE ON alert_state TO thalam_approver;
+-- The purge job (`make retention`) is the only role that may delete, and only from the named tables.
+-- It may replace the question text and delete old rows; it may not read a proposal's reason or a
+-- decision's words, and it cannot insert or update anything but the audit question (R7).
+GRANT SELECT (at, actor, thread, question), UPDATE (question), DELETE ON audit_event
+  TO thalam_purger;
+GRANT INSERT ON audit_event TO thalam_purger;  -- the one row of counts a purge leaves
+GRANT SELECT (id, at), DELETE ON proposal TO thalam_purger;
+GRANT SELECT (proposal_id), DELETE ON decision, execution, outcome, approval_notice
+  TO thalam_purger;
+GRANT USAGE ON SCHEMA agent TO thalam_purger;
+GRANT SELECT (thread_id), DELETE ON agent.checkpoints, agent.checkpoint_blobs,
+  agent.checkpoint_writes TO thalam_purger;

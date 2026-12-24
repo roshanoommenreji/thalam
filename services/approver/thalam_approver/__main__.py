@@ -25,6 +25,7 @@ from thalam_shared.db import engine
 from thalam_shared.env import MissingSetting, setting
 from thalam_shared.proposals import expiry_minutes
 
+from thalam_approver.alerts import AlertLoop, lines_from_settings
 from thalam_approver.clicks import Clicker
 from thalam_approver.listener import make_listener
 from thalam_approver.loop import Loop
@@ -68,6 +69,7 @@ def main() -> int:
         clicker = Clicker(begin, slack, approvers, minutes,
                           four_eyes=four_eyes_on(setting=wanted, env=where), channel=channel)
         loop = Loop(begin, slack, channel, timings, minutes)
+        alerts = AlertLoop(begin, slack, channel, lines_from_settings())
         socket = SocketModeClient(app_token=app, web_client=web)
         socket.socket_mode_request_listeners.append(make_listener(clicker))
         print(f"approver: reminder {timings.reminder} min, louder {timings.escalate} min, "
@@ -82,6 +84,12 @@ def main() -> int:
             while True:
                 for line in loop.step():
                     print(line, flush=True)
+                try:  # alerts on the app never stop an approval card (SPEC-019-R5)
+                    for line in alerts.step():
+                        print(line, flush=True)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"alerts: round failed ({type(exc).__name__}); will try again",
+                          flush=True)
                 time.sleep(PAUSE_SECONDS)
         except KeyboardInterrupt:
             print("approver: stopped", flush=True)

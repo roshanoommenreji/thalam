@@ -71,6 +71,10 @@ calendar: ## Write thalam-calendar.ics (iCal) and print this week's digest (SPEC
 approver: ## Run the Slack approver: cards, reminders, clicks. Ask Roshan first (SPEC-008-R1)
 	uv run python -m thalam_approver
 
+.PHONY: retention
+retention: ## A dry run of the purge: what would go, nothing changed (SPEC-019-R8)
+	uv run python -m thalam_shared.retention
+
 .PHONY: opa-install
 opa-install: ## Fetch the pinned OPA binary into .tools/, checksum-verified (SPEC-007-R4)
 	uv run python scripts/ops/opa_install.py
@@ -223,7 +227,8 @@ staging-restore: ## Put the newest saved database on the running VM; FLAGS="--na
 # Like `check`, the values reach the recipe as environment variables, quoted.
 .PHONY: staging-run
 staging-run: ## A job on the VM: make staging-run JOB=check COMPONENT=payments-gw VERSION=3.3.0 (SPEC-013-R8)
-	@test -n "$$JOB" -a -n "$$COMPONENT" -a -n "$$VERSION" || { echo 'usage: make staging-run JOB=check|notes|deploy|watch COMPONENT=.. VERSION=.. [WINDOW=2]'; exit 2; }
+	@test -n "$$JOB" || { echo 'usage: make staging-run JOB=check|notes|deploy|watch COMPONENT=.. VERSION=.. [WINDOW=2], or JOB=retention'; exit 2; }
+	@test "$$JOB" = retention -o \( -n "$$COMPONENT" -a -n "$$VERSION" \) || { echo 'usage: make staging-run JOB=check|notes|deploy|watch COMPONENT=.. VERSION=.. [WINDOW=2]'; exit 2; }
 	@uv run python scripts/ops/staging_run.py "$$JOB" "$$COMPONENT" "$$VERSION" --window "$$WINDOW"
 
 .PHONY: staging-degrade
