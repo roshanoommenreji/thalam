@@ -53,7 +53,9 @@ def main() -> int:
                   "will be refused", file=sys.stderr)
         else:
             print(f"input screen ready in {time.monotonic() - started:.0f} s", flush=True)
-        sessions = Sessions(settings.session_minutes)
+        sessions = Sessions(settings.session_minutes, idle_minutes=settings.idle_minutes,
+                            max_per_user=settings.max_sessions,
+                            max_pending=settings.max_pending)
         with store.checkpointer() as saver, httpx.Client(timeout=10) as http:
             deps = Deps(phrase_model, store.read_graph, store.release_keys, jira, date.today(),
                         pick_model=pick_model, snow=servicenow_from(setting),

@@ -17,6 +17,11 @@ class Settings:
     session_minutes: int = 480
     max_question: int = 1000
     per_minute: int = 10
+    idle_minutes: int = 30
+    max_sessions: int = 3
+    per_day: int = 200
+    auth_per_minute: int = 20
+    max_pending: int = 1000
 
     @property
     def secure_cookie(self) -> bool:
@@ -45,4 +50,7 @@ def from_env(read: Callable[[str], str]) -> Settings:
         origin = "http://localhost:8000"
     return Settings(read("ENTRA_TENANT_ID"), read("ENTRA_CLIENT_ID"), read("ENTRA_CLIENT_SECRET"),
                     origin, allowed, number("WEB_SESSION_MINUTES", 480),
-                    number("WEB_MAX_QUESTION", 1000), number("WEB_QUESTIONS_PER_MINUTE", 10))
+                    number("WEB_MAX_QUESTION", 1000), number("WEB_QUESTIONS_PER_MINUTE", 10),
+                    number("WEB_SESSION_IDLE_MINUTES", 30), number("WEB_MAX_SESSIONS_PER_USER", 3),
+                    number("WEB_QUESTIONS_PER_DAY", 200), number("WEB_AUTH_PER_MINUTE", 20),
+                    number("WEB_MAX_PENDING_LOGINS", 1000))

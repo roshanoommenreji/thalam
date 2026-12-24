@@ -1,8 +1,8 @@
 # SPEC-017 — Sessions and abuse limits at the gateway
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 8 (slice A of four) · Jira key to be created
-- **Approved by / date:** (not yet. Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-24
 
 > One page. `CLAUDE.md` wins over anything written here.
 > Phase 8 is split into four specs: **A** this one (sessions, rate limits), **B** context management and
@@ -51,13 +51,13 @@ data; log lines carry the object id, never a name or token.
 |---|---|---|
 | SPEC-017-R1 | A session unused for `WEB_SESSION_IDLE_MINUTES` is gone: the next request gets 401 and the session is deleted. Each accepted request moves the idle clock | `services/gateway/tests/test_sessions.py::test_idle_session_expires` |
 | SPEC-017-R2 | The absolute limit is not extended by use: a session that is used constantly still ends at `WEB_SESSION_MINUTES` after sign-in | `services/gateway/tests/test_sessions.py::test_absolute_limit_holds_under_use` |
-| SPEC-017-R3 | The allow-list is checked on every request, not only at sign-in. A user no longer on it gets 403 on the next request and every session of theirs is deleted | `services/gateway/tests/test_app.py::test_removed_user_loses_the_session` |
-| SPEC-017-R4 | Sign-out deletes the session on the server: replaying the old cookie after `/logout` gets 401 | `services/gateway/tests/test_app.py::test_logout_ends_the_session_for_a_replayed_cookie` |
+| SPEC-017-R3 | The allow-list is checked on every request, not only at sign-in. A user no longer on it gets 403 on the next request and every session of theirs is deleted | `services/gateway/tests/test_session_limits.py::test_removed_user_loses_the_session` |
+| SPEC-017-R4 | Sign-out deletes the session on the server: replaying the old cookie after `/logout` gets 401 | `services/gateway/tests/test_session_limits.py::test_logout_ends_the_session_for_a_replayed_cookie` |
 | SPEC-017-R5 | At most `WEB_MAX_SESSIONS_PER_USER` sessions per user. A further sign-in deletes the oldest session | `services/gateway/tests/test_sessions.py::test_fourth_sign_in_drops_the_oldest` |
 | SPEC-017-R6 | A user may ask at most `WEB_QUESTIONS_PER_DAY` questions in a rolling 24 hours. Past it: 429 with a plain message and `Retry-After`. The per-minute limit (SPEC-005-R5) still applies | `services/gateway/tests/test_daily_budget.py::test_daily_budget` |
-| SPEC-017-R7 | `/auth/login` and `/auth/callback` are limited to `WEB_AUTH_PER_MINUTE` per client address (the socket peer, never a header). Past it: 429 with `Retry-After` | `services/gateway/tests/test_app.py::test_sign_in_endpoints_are_rate_limited` |
+| SPEC-017-R7 | `/auth/login` and `/auth/callback` are limited to `WEB_AUTH_PER_MINUTE` per client address (the socket peer, never a header). Past it: 429 with `Retry-After` | `services/gateway/tests/test_session_limits.py::test_sign_in_endpoints_are_rate_limited` |
 | SPEC-017-R8 | The table of sign-ins in progress holds at most `WEB_MAX_PENDING_LOGINS` entries: expired ones are purged first, then the oldest is evicted | `services/gateway/tests/test_sessions.py::test_pending_table_is_capped` |
-| SPEC-017-R9 | Every refusal and forced sign-out (idle, removed, evicted, rate, daily) writes one log line with a reason and the object id, and never a cookie, token or name | `services/gateway/tests/test_app.py::test_refusals_are_logged_without_secrets` |
+| SPEC-017-R9 | Every refusal and forced sign-out (idle, removed, evicted, rate, daily) writes one log line with a reason and the object id, and never a cookie, token or name | `services/gateway/tests/test_session_limits.py::test_refusals_are_logged_without_secrets` |
 | SPEC-017-R10 | The new settings are documented in `.env.example` with the defaults above, and a bad value falls back to the default | `services/gateway/tests/test_settings.py::test_new_limits_default` |
 | SPEC-017-R11 | On the staging VM, with a real Entra sign-in: an idle session is refused after the idle time, and a second browser's fourth sign-in ends the first. The idle and cap values are shortened by `.env` for the proof only | live: `docs/labs/13-sessions-and-abuse-limits.md` |
 
