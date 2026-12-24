@@ -29,11 +29,14 @@ def test_every_case_lands_in_exactly_one_shard() -> None:
 def test_the_workflow_shards_the_evals_and_gates_them_on_the_changes_job() -> None:
     jobs: dict[str, Any] = yaml.safe_load(
         (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8"))["jobs"]
-    evals = jobs["evals"]
-    assert evals["needs"] == "changes"
-    assert evals["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
-    assert evals["env"]["EVAL_SHARDS"] == "4"
-    assert evals["timeout-minutes"] <= 30
+    shards = jobs["evals-shards"]
+    assert shards["needs"] == "changes"
+    assert shards["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
+    assert shards["env"]["EVAL_SHARDS"] == "4"
+    assert shards["timeout-minutes"] <= 30
+    gate = jobs["evals"]  # the name the ruleset on main requires
+    assert gate["name"] == "evals" and gate["if"] == "${{ always() }}"
+    assert set(gate["needs"]) == {"changes", "evals-shards"}
     assert "changes" in jobs and jobs["changes"]["outputs"]["evals"]
     run = "\n".join(str(step.get("run", "")) for step in jobs["changes"]["steps"])
     assert 'EVENT" = "pull_request"' in run  # main and manual runs take the full path

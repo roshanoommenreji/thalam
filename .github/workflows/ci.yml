@@ -209,8 +209,8 @@ jobs:
 
   # Four runners at once, each with its own model server: the cases are split by position
   # (evals/conftest.py), so the wall time is about a quarter of 31 minutes plus setup.
-  evals:
-    name: evals ${{ matrix.shard }}/4
+  evals-shards:
+    name: evals shard ${{ matrix.shard }}/4
     needs: changes
     if: needs.changes.outputs.evals == 'true'
     runs-on: ubuntu-24.04
@@ -254,6 +254,22 @@ jobs:
       - name: opa, the pinned binary, checksum-verified (SPEC-007-R4, R13)
         run: uv run python scripts/ops/opa_install.py
       - run: uv run pytest evals/chat evals/screen -ra
+
+  # The one check the ruleset on main names (`evals`): green when every shard passed, and green when the
+  # shards were skipped on purpose; red when a shard failed or was cancelled, or `changes` failed.
+  evals:
+    name: evals
+    needs: [changes, evals-shards]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CHANGES: ${{ needs.changes.result }}
+      SHARDS: ${{ needs.evals-shards.result }}
+    steps:
+      - run: |
+          echo "changes: $CHANGES, shards: $SHARDS"
+          [ "$CHANGES" = success ] && { [ "$SHARDS" = success ] || [ "$SHARDS" = skipped ]; }
 
   # The chat page (SPEC-005-R15): installed from the lock file, tested, built, and audited. Node is a
   # build tool only; the gateway serves the static files.

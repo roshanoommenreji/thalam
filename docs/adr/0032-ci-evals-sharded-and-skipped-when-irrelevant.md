@@ -29,9 +29,11 @@ case. The larger screen sets added about 30 seconds. Setup is 1.5 minutes. Docum
    unknown file runs the evals.
 2. **Four shards** (option 2) by case position (`evals/conftest.py`), with no new dependency. Unset, the
    suite runs whole, as it does on a laptop.
-3. **Nothing weakened:** the same cases and the same bars run on every code change; the timeout falls
-   from 50 to 30 minutes because a shard is about a quarter of the work. The ruleset on `main` requires
-   `lint`, `test` and `secrets` only, so no required check changes name.
+3. **The required check keeps its name.** The ruleset on `main` requires a check called `evals`. The
+   shards are named `evals shard N/4`, and a small job still named `evals` passes when every shard
+   passed or was skipped on purpose, and fails when a shard failed or was cancelled, or `changes`
+   failed. Nothing is weakened: the same cases and bars run on every code change; the timeout falls
+   from 50 to 30 minutes because a shard is about a quarter of the work.
 
 ## Consequences
 
