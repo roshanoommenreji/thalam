@@ -1,6 +1,6 @@
 # SPEC-019 — Alerting on the app, and how long the data is kept
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 8 (slice C of four) · Jira key to be created
 - **Approved by / date:** Roshan, 2026-12-24
 
