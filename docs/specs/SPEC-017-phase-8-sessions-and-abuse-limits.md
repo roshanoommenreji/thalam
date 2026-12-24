@@ -1,6 +1,6 @@
 # SPEC-017 — Sessions and abuse limits at the gateway
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 8 (slice A of four) · Jira key to be created
 - **Approved by / date:** Roshan, 2026-12-24
 
@@ -84,5 +84,6 @@ are updated.
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Hours: about 4 (spec, build, one VM session). Defects found live: 1 (the log lines were buffered and
+not visible in `kubectl logs`; fixed with a flushed default log). The spec caught the gap that the
+allow-list was checked only at sign-in, which the old code never tested.
