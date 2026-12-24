@@ -16,6 +16,12 @@ LIMIT = 600
 _LINK = re.compile(
     r"(?i)://|www\.|@|\b[\w-]+\.[^\W\d_]{2,}\b|(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])")
 _ANY_KEY = re.compile(KEY.pattern, re.IGNORECASE)
+# What a credential looks like (SPEC-018-R6): the well-known prefixes, a bearer header, a JWT, and
+# any long unbroken run of letters and digits. Dropping a good sentence costs wording only.
+_SECRET = re.compile(
+    r"(?i)\b(?:ghp|gho|ghu|ghs|ghr)_\w{16,}|github_pat_\w{16,}|\bsk-[\w-]{12,}|\bxox[abprs]-[\w-]{8,}"
+    r"|\bAKIA[0-9A-Z]{12,}|\beyJ[\w-]{8,}\.|\bbearer\s+\S{12,}"
+    r"|(?=[\w+/=~-]*\d)(?=[\w+/=~-]*[a-z])[\w+/=~-]{32,}")
 
 
 def _keys(text: str) -> set[str]:
@@ -36,6 +42,8 @@ def check(summary: str, facts: str, components: Iterable[str]) -> str | None:
         return "empty"
     if len(summary) > LIMIT:
         return "too long"
+    if _SECRET.search(summary):
+        return "contains a secret-shaped string"
     if _LINK.search(summary):
         return "contains a link"
     if _keys(summary) - _keys(facts):

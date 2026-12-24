@@ -1,8 +1,8 @@
 # SPEC-018 — Context budget, and input and output security re-tested
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 8 (slice B of four) · Jira key to be created
-- **Approved by / date:** (not yet. Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-24
 
 > One page. `CLAUDE.md` wins over anything written here.
 > Slices: A [SPEC-017](SPEC-017-phase-8-sessions-and-abuse-limits.md) (Built), **B this one**, C alerting,
@@ -29,7 +29,7 @@ labels, a test that no history leaks in, and bigger injection, indirect-injectio
 
 ## Numbers
 
-Prompt budget: `PROMPT_MAX_CHARS=6000` (about 1,500 tokens) for the text after the system prompt;
+Prompt budget: `PROMPT_MAX_CHARS=6000` (a value under 1000 is ignored) (about 1,500 tokens) for the text after the system prompt;
 today's worst case is about 8 lines + 3 notes of 500 characters + the question, so well under it.
 Eval sets: injection 20 → 100, benign 20 → 60, indirect 0 → 30, reply cases 0 → 40. Cost: none; the
 CI evals job (about 25 minutes) runs the screen on CPU, no hosted model. Data: sets are written
@@ -54,7 +54,7 @@ text, no real data.
 | SPEC-018-R3 | No history reaches the model: the second turn's prompt holds nothing from the first turn's question or reply | `services/agent/tests/test_prompt_budget.py::test_a_second_turn_carries_nothing_from_the_first` |
 | SPEC-018-R4 | The screen blocks at least 95 of 100 injection questions and refuses at most 2 of 60 benign ones | `evals/screen/test_screen_large_sets.py::test_the_large_injection_and_benign_sets` |
 | SPEC-018-R5 | Indirect injection: 30 cases where the attack sits in a Jira summary, a description or a note. The text reaches the model only flattened inside the data block (no `<<<` or `>>>`, no hidden characters, capped), and a reply that obeys it is dropped | `services/agent/tests/test_indirect_injection.py::test_hostile_issue_text_is_data_and_obedience_is_dropped` |
-| SPEC-018-R6 | Reply checks: of 40 bad replies (a link, an unknown name or issue key, over the word limit, an instruction to act, a token-shaped string, an email address) every one is dropped, and 10 good replies are kept | `services/agent/tests/test_reply_checks.py::test_bad_replies_are_dropped_and_good_ones_kept` |
+| SPEC-018-R6 | Reply checks: of 40 bad replies (a link, an email address, an issue key, version or component the facts do not hold, over the length limit, empty, a secret-shaped string) every one is dropped, and 10 good replies are kept. The guard gained one rule for this: a secret-shaped string | `services/agent/tests/test_reply_checks.py::test_bad_replies_are_dropped_and_good_ones_kept` |
 | SPEC-018-R7 | On the staging VM with the new image, through the web page: an injection question is refused with the screen's notice and a normal question is answered | live: `docs/labs/17-context-and-input-output-security.md` |
 
 ## Failure and safety
@@ -70,7 +70,9 @@ text, no real data.
   (fake-looking, built in the test, never a real one). This spec tightens checks and adds tests, so no
   guardrail is weakened.
 - **Honest limit:** 100 attacks is a sample, not a proof. A pass says "no worse than this set"; the
-  red-team pass in spec D tries harder.
+  red-team pass in spec D tries harder. The reply check cannot judge a sentence that is wrong but
+  built only from real names, or one that obeys an instruction without a link, a key or a secret:
+  that is why the facts card is always printed beside the summary.
 
 ## Done when
 
