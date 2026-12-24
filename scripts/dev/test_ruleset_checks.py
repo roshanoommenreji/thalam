@@ -37,7 +37,10 @@ def _job_names(workflow: dict[str, Any]) -> set[str]:
     names: set[str] = set()
     for key, job in workflow["jobs"].items():
         name = str(job.get("name", key))
-        entries = job.get("strategy", {}).get("matrix", {}).get("include", [{}])
+        matrix = job.get("strategy", {}).get("matrix", {})
+        entries = matrix.get("include") or [
+            {axis: value} for axis, values in matrix.items() if axis != "include"
+            for value in values] or [{}]
         for entry in entries:
             names.add(_fill(name, entry))
     return names
@@ -73,7 +76,7 @@ def test_each_required_check_comes_from_the_workflow_k10_names() -> None:
 def test_the_workflow_job_names_are_the_short_names_not_the_job_keys_alone() -> None:
     # K10: "Job names are short on purpose". ci.yml gives each job an explicit `name`.
     for key, job in _workflow("ci.yml")["jobs"].items():
-        assert job["name"] == key, key
+        assert job["name"] == key or "${{ matrix." in job["name"], key  # a matrix names its legs
 
 
 def test_every_required_check_comes_from_github_actions() -> None:

@@ -177,13 +177,50 @@ jobs:
           tar -xzf gitleaks.tgz gitleaks && rm gitleaks.tgz
       - run: ./gitleaks git --config .gitleaks.toml --redact --no-banner .
 
-  evals:
-    name: evals
+  # Which heavy jobs a pull request needs (ADR-0032). The evals run a 3B model on a CPU, about 80 s
+  # a case and 31 minutes in all, and cannot change when only documents, deploy files, infra or the
+  # web page changed. A push to main and a manual run always take the full path, so a skipped
+  # pull-request run is never the last word.
+  changes:
+    name: changes
     runs-on: ubuntu-24.04
-    # 30 -> 50 (SPEC-009-R13): three golden questions, one injection case and two more lookups in the
-    # pick menu took the laptop run from 25-28 min to 44 min (24 cases passed). A run that is killed
-    # at the limit proves nothing, so the limit moves, not the bars.
-    timeout-minutes: 50
+    timeout-minutes: 5
+    outputs:
+      evals: ${{ steps.diff.outputs.evals }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = "pull_request" ]; then
+            other=$(git diff --name-only "$BASE" "$HEAD" \
+              | grep -Ev '^(docs/|deploy/|infra/|web/)|\.md$|^(\.env\.example|thalam-calendar\.ics)$' || true)
+            [ -n "$other" ] || run=false
+          fi
+          echo "evals=$run" >> "$GITHUB_OUTPUT"
+          echo "evals needed: $run"
+
+  # Four runners at once, each with its own model server: the cases are split by position
+  # (evals/conftest.py), so the wall time is about a quarter of 31 minutes plus setup.
+  evals-shards:
+    name: evals shard ${{ matrix.shard }}/4
+    needs: changes
+    if: needs.changes.outputs.evals == 'true'
+    runs-on: ubuntu-24.04
+    # 30 -> 50 (SPEC-009-R13) for one 44-minute run; sharded in four, a run is about 10 minutes. A
+    # run that is killed at the limit proves nothing, so the limit moves, not the bars.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       ollama:
         image: ollama/ollama:0.23.3@sha256:9b519ed11930ba9a3c6123f8546b8f553e247ea6ce58739a4878f913996e7a67 # the version the laptop runs (SPEC-003-R14)
@@ -192,6 +229,8 @@ jobs:
       LLM_LOCAL_BASE_URL: http://127.0.0.1:11434
       LLM_LOCAL_MODEL: granite4:3b
       THALAM_REQUIRE_MODEL: "1" # no model is a failure here, never a skip
+      EVAL_SHARD: ${{ matrix.shard }}
+      EVAL_SHARDS: "4"
       THALAM_REQUIRE_OPA: "1" # the proposal evals file a proposal through the policy; no opa fails, never skips (SPEC-007-R4)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -215,6 +254,22 @@ jobs:
       - name: opa, the pinned binary, checksum-verified (SPEC-007-R4, R13)
         run: uv run python scripts/ops/opa_install.py
       - run: uv run pytest evals/chat evals/screen -ra
+
+  # The one check the ruleset on main names (`evals`): green when every shard passed, and green when the
+  # shards were skipped on purpose; red when a shard failed or was cancelled, or `changes` failed.
+  evals:
+    name: evals
+    needs: [changes, evals-shards]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CHANGES: ${{ needs.changes.result }}
+      SHARDS: ${{ needs.evals-shards.result }}
+    steps:
+      - run: |
+          echo "changes: $CHANGES, shards: $SHARDS"
+          [ "$CHANGES" = success ] && { [ "$SHARDS" = success ] || [ "$SHARDS" = skipped ]; }
 
   # The chat page (SPEC-005-R15): installed from the lock file, tested, built, and audited. Node is a
   # build tool only; the gateway serves the static files.
