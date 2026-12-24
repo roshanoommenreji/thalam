@@ -1,5 +1,5 @@
 """`make staging-verify`: a pass record only when everything running is what git says."""
-# covers: SPEC-015-R6
+# covers: SPEC-015-R6, SPEC-019-R5
 
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ class Cluster:
         self.work = [_deploy("gateway"), _deploy("approver"), _deploy("executor"),
                      _deploy("ollama", "ollama/ollama@sha256:x"), _job("seed-bbbbbbbb")]
         self.policy, self.health, self.signed = 0, 0, 0
+        self.beat = "1"  # what the heartbeat query prints: one fresh row
         self.on_main, self.released = 0, DIGEST
 
     def ssh(self, args: list[str], stdin: str | None, capture: bool) -> tuple[int, str]:
@@ -61,6 +62,8 @@ class Cluster:
             return 0, json.dumps({"items": self.work})
         if "imagevalidatingpolicy" in command:
             return self.policy, ""
+        if "alert_state" in command:
+            return 0, self.beat + "\n"
         assert "healthz" in command
         return self.health, ""
 
@@ -111,6 +114,8 @@ def _break(cluster: Cluster, what: str) -> None:
         cluster.policy = 1
     elif what == "chat not answering":
         cluster.health = 1
+    elif what == "alerts silent":
+        cluster.beat = "0"  # SPEC-019-R5: no heartbeat in 15 minutes
     elif what == "commit not on main":
         cluster.on_main = 1
     elif what == "git names another digest":
@@ -122,7 +127,8 @@ def _break(cluster: Cluster, what: str) -> None:
 @pytest.mark.parametrize("what", [
     "flux not ready", "a step on an older commit", "the chart on an older commit",
     "another image running", "a pod not available", "no executor", "seed not finished",
-    "no policy", "chat not answering", "commit not on main", "git names another digest",
+    "no policy", "chat not answering", "alerts silent", "commit not on main",
+    "git names another digest",
     "signature does not verify",
 ])
 def test_one_failed_check_writes_nothing(tmp_path: Path, what: str) -> None:

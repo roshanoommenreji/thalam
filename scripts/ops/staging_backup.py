@@ -45,6 +45,22 @@ COUNT_SQL = (
     "order by 1;\n")
 
 
+# The purge (SPEC-019-R9): a Job made from the chart's retention CronJob, so it runs as its own role
+# with its own secret. Before a dump, so the saved copy holds no purged text; after a restore, so a
+# dump older than the retention does not bring old text back.
+PURGE = ("N=purge-$(date +%s); {kubectl} create job $N --from=cronjob/retention && "
+         "{kubectl} wait --for=condition=complete --timeout=180s job/$N && "
+         "{kubectl} logs job/$N")
+
+
+def purge(vm: Vm) -> bool:
+    code, out = vm(PURGE.format(kubectl=KUBECTL))
+    if code != 0:
+        return False
+    print(out.strip().splitlines()[-1] if out.strip() else "ok  purge ran")
+    return True
+
+
 def folder(env: dict[str, str]) -> Path | None:
     """The dump folder, or None when it would sit inside the repository outside `backups/`."""
     path = Path(env.get("STAGING_BACKUP_DIR") or ROOT / "backups").expanduser().resolve()
@@ -85,6 +101,9 @@ def dump(env: dict[str, str], run: tf.Run, ssh: Ssh, cluster: str) -> bool:
     vm = connect(env, run, ssh)
     if where is None or vm is None:
         return False
+    if not purge(vm):  # the copy is the safety net, so a failed purge does not stop it
+        print("WARN  the purge did not run: this dump may hold text past its retention; a restore "
+              "purges it again")
     counts = _counts(vm)
     if counts is None:
         print("FAIL  could not count the rows: is the database up?")
@@ -154,6 +173,10 @@ def restore(env: dict[str, str], run: tf.Run, ssh: Ssh, name: str | None, replac
         print("FAIL  the restore did not finish, or the row counts do not match the record")
         return 1
     print(f"ok  restored {file.name}: {sum(wanted.values())} rows in {len(wanted)} tables match")
+    if not purge(vm):
+        print("FAIL  restored, but the purge did not run: old text may be back. Run "
+              "`make staging-run retention` before anyone reads it")
+        return 1
     return 0
 
 

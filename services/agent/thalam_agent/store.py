@@ -33,6 +33,7 @@ class AuditRow:
     verdict: str
     model: str
     screen: str = ""  # the input screen's verdicts: names, scores and counts (SPEC-005-R9)
+    ms: int | None = None  # time since the turn began, in milliseconds (SPEC-019-R1)
 
 
 def read_graph() -> Graph:

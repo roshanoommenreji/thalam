@@ -26,7 +26,8 @@ LOADER, READER, AGENT = "thalam_loader", "thalam_reader", "thalam_agent"
 APPROVER, EXECUTOR = "thalam_approver", "thalam_executor"
 CHECKER, NOTER = "thalam_checker", "thalam_noter"
 WATCHER = "thalam_watcher"
-ROLE_NAMES = (LOADER, READER, AGENT, APPROVER, EXECUTOR, CHECKER, NOTER, WATCHER)
+PURGER = "thalam_purger"
+ROLE_NAMES = (LOADER, READER, AGENT, APPROVER, EXECUTOR, CHECKER, NOTER, WATCHER, PURGER)
 CHAIN = ("proposal", "decision", "execution", "outcome",  # the append-only tables (SPEC-007-R1)
          "approval_notice",  # and the approver's memory of what it said (SPEC-008-R1)
          "check_run", "check_result", "release_evidence",  # the readiness gate (SPEC-009-R1)
@@ -101,6 +102,15 @@ def test_the_loader_may_update_only_five_columns_of_component(as_role: Switch) -
     db = as_role(None)
     expected = {(LOADER, "component", column, "UPDATE")
                 for column in LOADER_COMPONENT_UPDATE_COLUMNS}
+    # SPEC-019: the alert loop reads four audit columns and the purge reads and edits a few more
+    approver_reads = ("at", "lookup", "outcome", "verdict", "ms")
+    purger_reads = ("at", "actor", "thread", "question")
+    expected |= {(APPROVER, "audit_event", c, "SELECT") for c in approver_reads}
+    expected |= {(PURGER, "audit_event", c, "SELECT") for c in purger_reads}
+    expected |= {(PURGER, "audit_event", "question", "UPDATE"),
+                 (PURGER, "proposal", "id", "SELECT"), (PURGER, "proposal", "at", "SELECT")}
+    expected |= {(PURGER, t, "proposal_id", "SELECT")
+                 for t in ("decision", "execution", "outcome", "approval_notice")}
     assert _column_grants(db) == expected  # no other column ACL for either role, or for anyone
     for column in ("id", "name"):
         allowed = db.execute(text(
@@ -180,7 +190,8 @@ def test_no_role_has_a_special_attribute_or_belongs_to_another_role(as_role: Swi
         "SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication,"
         " rolcanlogin FROM pg_roles"
         " WHERE rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',"
-        " 'thalam_executor', 'thalam_checker', 'thalam_noter', 'thalam_watcher')"
+        " 'thalam_executor', 'thalam_checker', 'thalam_noter', 'thalam_watcher',"
+        " 'thalam_purger')"
     )).all()
     assert {row.rolname for row in rows} == set(ROLE_NAMES)
     for row in rows:
@@ -190,7 +201,8 @@ def test_no_role_has_a_special_attribute_or_belongs_to_another_role(as_role: Swi
     members = db.execute(text(
         "SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member"
         " WHERE r.rolname IN ('thalam_loader', 'thalam_reader', 'thalam_agent', 'thalam_approver',"
-        " 'thalam_executor', 'thalam_checker', 'thalam_noter', 'thalam_watcher')")).all()
+        " 'thalam_executor', 'thalam_checker', 'thalam_noter', 'thalam_watcher',"
+        " 'thalam_purger')")).all()
     assert members == []
 
 
@@ -250,6 +262,7 @@ def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch
                                            "execution": {"SELECT"},
                                            "approval_notice": {"SELECT", "INSERT"},
                                            "audit_event": {"INSERT"},  # refused clicks (R3)
+                                               "alert_state": {"SELECT", "INSERT", "UPDATE"},
                                            "check_run": {"SELECT"},  # the card cites the run
                                            "check_result": {"SELECT"},  # and counts its failures
                                            "watch_run": {"SELECT"},  # the close card
@@ -272,12 +285,18 @@ def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch
 
 
 def test_nobody_may_change_or_remove_a_row_in_the_proposal_chain(as_role: Switch) -> None:
-    """SPEC-007-R2: append-only. Only INSERT and SELECT appear on these four tables, for anyone."""
+    """SPEC-007-R2: append-only. Only INSERT and SELECT appear on these four tables, for anyone.
+
+    The one exception is the retention purge (SPEC-019-R7, ADR-0033, ACR-019): `thalam_purger` may
+    DELETE, and nothing more, so a proposal can leave only when it is a year old."""
     db = as_role(None)
     for role in ROLE_NAMES:
         grants = _table_grants(db, role)
+        allowed = {"SELECT", "INSERT"} | ({"DELETE"} if role == PURGER else set())
         for table in CHAIN:
-            assert not grants.get(table, set()) - {"SELECT", "INSERT"}, (role, table)
+            assert not grants.get(table, set()) - allowed, (role, table)
+    for table in CHAIN:  # and it cannot add or change a row
+        assert not _table_grants(db, PURGER).get(table, set()) & {"INSERT", "UPDATE"}, table
 
 
 def test_only_the_right_role_may_write_each_table_of_the_chain(as_role: Switch) -> None:

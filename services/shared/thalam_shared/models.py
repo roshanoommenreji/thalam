@@ -32,6 +32,7 @@ from sqlalchemy import (
     Numeric,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -163,6 +164,7 @@ class AuditEvent(Base):
     __tablename__ = "audit_event"
     __table_args__ = (
         CheckConstraint("outcome IN ('answered', 'refused', 'unavailable')", name="outcome"),
+        CheckConstraint("ms IS NULL OR ms >= 0", name="ms"),
     )
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -177,6 +179,7 @@ class AuditEvent(Base):
     model: Mapped[str] = mapped_column(Text)
     # each input-screen layer's verdict: names, scores and counts, never a value (SPEC-005-R9)
     screen: Mapped[str] = mapped_column(Text, server_default="")
+    ms: Mapped[int | None] = mapped_column(Integer)  # how long the turn took; null = unknown
 
 
 class ModelCall(Base):
@@ -501,3 +504,16 @@ class WatchSignal(Base):
     observed: Mapped[float | None] = mapped_column(Double)
     result: Mapped[str] = mapped_column(Text)
 
+
+class AlertState(Base):
+    """One row per app alert rule: is it firing now? Plus `heartbeat`, touched every round
+    (SPEC-019-R3, R5). Written by the approver, which already posts to Slack."""
+
+    __tablename__ = "alert_state"
+    __table_args__ = (
+        CheckConstraint("rule IN ('failure', 'refusals', 'dropped', 'slow', 'heartbeat')",
+                        name="rule"),
+    )
+    rule: Mapped[str] = mapped_column(Text, primary_key=True)
+    firing: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

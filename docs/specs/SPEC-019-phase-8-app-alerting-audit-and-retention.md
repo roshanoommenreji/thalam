@@ -1,8 +1,8 @@
 # SPEC-019 — Alerting on the app, and how long the data is kept
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 8 (slice C of four) · Jira key to be created
-- **Approved by / date:** (not yet. Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-24
 
 > One page. `CLAUDE.md` wins over anything written here.
 > Slices: A [SPEC-017](SPEC-017-phase-8-sessions-and-abuse-limits.md) and B

@@ -1,7 +1,7 @@
 # K2: database roles and grants
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); `thalam_agent` added by ACR-004
-> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5), given the approver's Slack grants and the agent's `outcome` read by ACR-009 (ARCH-2.6), given a sixth role, `thalam_checker`, with read grants on the runs for the agent, approver and executor, by ACR-010 (ARCH-2.7), and given a seventh role, `thalam_noter`, with a read grant on the drafts for the agent, by ACR-011 (ARCH-2.8), and given an eighth role, `thalam_watcher`, with the executor's one `release_event` insert, by ACR-012 (ARCH-2.9). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
+> (ARCH-2.1), widened by ACR-005 (ARCH-2.2), given two more roles and a `proposal` grant by ACR-008 (ARCH-2.5), given the approver's Slack grants and the agent's `outcome` read by ACR-009 (ARCH-2.6), given a sixth role, `thalam_checker`, with read grants on the runs for the agent, approver and executor, by ACR-010 (ARCH-2.7), and given a seventh role, `thalam_noter`, with a read grant on the drafts for the agent, by ACR-011 (ARCH-2.8), and given an eighth role, `thalam_watcher`, with the executor's one `release_event` insert, by ACR-012 (ARCH-2.9), and given a ninth role, `thalam_purger`, and the approver's five audit columns and `alert_state`, by ACR-019 (ARCH-2.16). Provider: C02 `release-store`. Source: `scripts/ops/db-roles.sql` run as the owner by
 > `scripts/ops/db_roles.py` (`make db-roles`, and CI's "database roles" step) after every
 > `make migrate`. Confidence: high (read from the script and the grant tests; the grants were also
 > exercised live by `make chat`, Lab 02). This is the pilot's rule 3 ("the agent never gets write
@@ -18,6 +18,7 @@
 | `thalam_checker` | yes | see below |
 | `thalam_noter` | yes | see below |
 | `thalam_watcher` | yes | see below |
+| `thalam_purger` | yes | see below |
 
 `thalam_loader`, exactly:
 - `component`: `SELECT`, `INSERT`, and `UPDATE (owner, type, lifecycle, description, retired_at)`. No
@@ -119,12 +120,28 @@ No role can `UPDATE`, `DELETE` or `TRUNCATE` `deployment`, `watch_run` or `watch
 
 No role can `UPDATE`, `DELETE` or `TRUNCATE` any of the four proposal tables, `approval_notice`,
 `check_run`, `check_result`, `release_evidence`, `release_fact`, `release_notes`, `release_note_line` or
-`release_note_cite`.
+`release_note_cite`, **except `thalam_purger`'s `DELETE` on the proposal chain after the retention period**
+(below).
+
+Added by ACR-019 (SPEC-019):
+- `thalam_approver`: `SELECT` on only five columns of `audit_event`: `at`, `lookup`, `outcome`,
+  `verdict` and `ms`. Never `question`, `actor` or `thread`, so the alert loop cannot put a person's
+  words into Slack. And `SELECT`, `INSERT`, `UPDATE` on `alert_state`, its own memory of what it alerted.
+- `thalam_purger`, exactly (the retention purge, `make retention` and the chart's daily CronJob, R7):
+  - `audit_event`: `SELECT` on `at`, `actor`, `thread` and `question`; `UPDATE` on `question` only (it
+    replaces the words with a marker); `DELETE`; and `INSERT`, for the one row of counts a purge leaves.
+  - `proposal`: `SELECT` on `id` and `at`, and `DELETE`. `decision`, `execution`, `outcome` and
+    `approval_notice`: `SELECT` on `proposal_id`, and `DELETE`. It cannot read a proposal's reason or a
+    decision's words, and cannot insert or update any of them.
+  - `agent.checkpoints`, `agent.checkpoint_blobs`, `agent.checkpoint_writes`: `SELECT` on `thread_id`,
+    and `DELETE` (chat state past `RETENTION_TEXT_DAYS`).
+  - Nothing else: not the graph, `model_call`, `alert_state` or any other table; no sequence.
+- `thalam_loader`, `thalam_agent`, `thalam_executor`, `thalam_watcher`: nothing new.
 ## Rules that hold
 
-1. None of the eight roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
+1. None of the nine roles is superuser or holds `CREATEROLE`, `CREATEDB`, `BYPASSRLS`,
    `REPLICATION`, and none is a member of any role; the script raises if that is ever so.
-2. `PUBLIC` loses `CONNECT` and `TEMPORARY` on the database; only the eight roles (and the owner) get `CONNECT`.
+2. `PUBLIC` loses `CONNECT` and `TEMPORARY` on the database; only the nine roles (and the owner) get `CONNECT`.
 3. Passwords come from `THALAM_LOADER_PASSWORD`, `THALAM_READER_PASSWORD`, `THALAM_AGENT_PASSWORD`, `THALAM_APPROVER_PASSWORD`, `THALAM_EXECUTOR_PASSWORD`, `THALAM_CHECKER_PASSWORD`, `THALAM_NOTER_PASSWORD` and `THALAM_WATCHER_PASSWORD` (K3). The plaintext never
    leaves `db_roles.py`: a SCRAM-SHA-256 verifier is computed client-side and passed as a
    transaction-local setting. No statement text or password reaches an error or the server log.

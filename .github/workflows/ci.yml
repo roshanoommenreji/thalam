@@ -81,6 +81,7 @@ jobs:
       THALAM_CHECKER_PASSWORD: ci-only-checker
       THALAM_NOTER_PASSWORD: ci-only-noter
       THALAM_WATCHER_PASSWORD: ci-only-watcher
+      THALAM_PURGER_PASSWORD: ci-only-purger
       THALAM_REQUIRE_OPA: "1" # a policy test with no opa binary fails here, never skips (SPEC-007-R4)
       THALAM_REQUIRE_DB: "1" # a database test that cannot connect fails here, never skips (SPEC-002-R14)
     steps:

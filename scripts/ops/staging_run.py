@@ -21,7 +21,9 @@ from thalam_shared.proposals import COMPONENT, VERSION
 # job -> (module, secret)
 JOBS = {"check": ("thalam_checker", "thalam-checker"), "notes": ("thalam_noter", "thalam-noter"),
         "deploy": ("thalam_watcher.deploy", "thalam-deploy"),
-        "watch": ("thalam_watcher", "thalam-watcher")}
+        "watch": ("thalam_watcher", "thalam-watcher"),
+        "retention": ("thalam_shared.retention", "thalam-purger")}  # SPEC-019: the purge
+NO_RELEASE = ("retention",)  # jobs that are about no component and version
 
 # Wait for the pod to start, follow its log, then take its exit code.
 FOLLOW = """N={name}
@@ -57,7 +59,8 @@ def manifest(name: str, what: str, image: str, component: str, version: str,
              window: str) -> str:
     module, secret = JOBS[what]
     container = {"name": what, "image": image,
-                 "command": ["python", "-m", module, component, version],
+                 "command": (["python", "-m", module, "--apply"] if what in NO_RELEASE
+                             else ["python", "-m", module, component, version]),
                  "envFrom": [{"secretRef": {"name": secret}}],
                  "env": _environment(what, window),
                  "resources": {"limits": {"memory": "512Mi"}}}
@@ -102,7 +105,7 @@ def main(argv: list[str] | None = None, run: tf.Run = tf.real_run, ssh: Ssh = re
     parser.add_argument("version", nargs="?", default="")
     parser.add_argument("--window", default="", help="watch window in minutes")
     args = parser.parse_args(argv)
-    needs_release = args.what in JOBS
+    needs_release = args.what in JOBS and args.what not in NO_RELEASE
     good = (not args.window or args.window.isdigit()) and (
         bool(COMPONENT.fullmatch(args.component)) and bool(VERSION.fullmatch(args.version))
         if needs_release else

@@ -186,9 +186,11 @@ def test_k1_k2_and_k9_name_what_spec_010_added() -> None:
 
 
 def test_the_baseline_lock_is_arch_2_11_and_the_acrs_and_adrs_exist() -> None:
-    """SPEC-010-R16; ACR-018 moved the lock on to 2.15 (SPEC-013-R9 amended)."""
+    """SPEC-010-R16; ACR-019 moved the lock on to 2.16 (SPEC-013-R9 amended)."""
     lock = (ROOT / "blueprint" / "BASELINE.lock").read_text(encoding="utf-8")
-    assert lock.startswith('version = "ARCH-2.15"')
+    assert lock.startswith('version = "ARCH-2.16"')
+    assert (ROOT / "blueprint" / "changes"
+            / "ACR-019-phase-8-app-alerts-and-retention.md").is_file()
     assert (ROOT / "blueprint" / "changes" / "ACR-017-phase-7-restore-drill.md").is_file()
     assert (ROOT / "blueprint" / "changes"
             / "ACR-018-phase-7-watcher-reads-the-cluster-prometheus.md").is_file()

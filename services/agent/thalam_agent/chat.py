@@ -8,6 +8,7 @@ that cannot be written stops what it guards.
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -27,6 +28,7 @@ from thalam_agent.untrusted import flatten
 _THREAD = re.compile(r"[A-Za-z0-9_.-]{1,40}")
 _FACTS_SHOWN = "-"  # the first row's verdict: no summary has been judged yet
 _DOWN = "dropped: model unavailable"
+MS_PER_SECOND = 10**3
 
 
 @dataclass(frozen=True)
@@ -64,7 +66,9 @@ def _nobody(kind: str, payload: Any) -> None:
 def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str, thread: str,
         model_name: str, audit: Callable[[AuditRow], None],
         show: Callable[[str], None], screen: Checker,
-        observe: Callable[[str, Any], None] = _nobody) -> Reply:
+        observe: Callable[[str, Any], None] = _nobody,
+        clock: Callable[[], float] = time.monotonic) -> Reply:
+    began = clock()
     config: RunnableConfig = {"configurable": {"thread_id": thread_id(user, thread)}}
     # The screen runs here, before the graph: LangGraph checkpoints a turn's input before any
     # node runs, so a screen inside the graph would store the raw question (SPEC-005-R6, R10).
@@ -76,7 +80,8 @@ def ask(app: CompiledStateGraph[Any, Any, Any, Any], question: str, *, user: str
     def record(lookup: str, component: str, version: str, outcome: str, verdict: str) -> None:
         try:
             audit(AuditRow(user, thread, question, lookup, component, version, outcome, verdict,
-                           model_name, checked.line()))
+                           model_name, checked.line(),
+                           round((clock() - began) * MS_PER_SECOND)))
         except Exception as exc:  # fail closed whatever the cause
             raise AuditFailed(type(exc).__name__) from exc
 
