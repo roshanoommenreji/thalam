@@ -34,7 +34,8 @@ CHECKS = ("flux ready", "every step ran", "commit is on main", "chart is that co
 # quiet app, so an old or missing row fails the check. Run as the database's own admin.
 HEARTBEAT = (f"{KUBECTL} exec deploy/postgres -- sh -c 'psql -At -U \"$POSTGRES_USER\" "
              "-d \"$POSTGRES_DB\" -c \"SELECT count(*) FROM alert_state WHERE rule = "
-             "$$heartbeat$$ AND at > now() - interval $$15 minutes$$\"'")
+             # `\$\$` so the container's shell passes a literal `$$` quote to Postgres, not its PID
+             "\\$\\$heartbeat\\$\\$ AND at > now() - interval \\$\\$15 minutes\\$\\$\"'")
 HEALTH = ("python -c \"import urllib.request as u; "
           "u.urlopen('http://127.0.0.1:8000/healthz', timeout=10)\"")
 
