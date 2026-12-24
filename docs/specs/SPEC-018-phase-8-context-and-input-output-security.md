@@ -1,6 +1,6 @@
 # SPEC-018 — Context budget, and input and output security re-tested
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 8 (slice B of four) · Jira key to be created
 - **Approved by / date:** Roshan, 2026-12-24
 
