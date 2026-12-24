@@ -81,6 +81,18 @@ def create_app(settings: Settings, oidc: Oidc, sessions: Sessions, run_turn: Run
                read_notice: ReadNotice | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     limit = RateLimit(settings.per_minute)
+    daily = RateLimit(settings.per_day, window=86400)
+    sign_ins = RateLimit(settings.auth_per_minute)
+    sessions.on_drop = lambda reason, oid: log(f"session ended: reason={reason} oid={oid}")
+
+    def too_many(reason: str, who: str, wait: int, text: str) -> Response:
+        """One log line (reason and id, never a cookie or token) and a 429 (SPEC-017-R6, R7, R9)."""
+        log(f"refused: reason={reason} id={who}")
+        return PlainTextResponse(text, status_code=429, headers={"Retry-After": str(wait)})
+
+    def admitted(session: Session) -> bool:
+        who = session.identity
+        return who.login in settings.allowed or who.oid.lower() in settings.allowed
 
     @app.middleware("http")
     async def headers(request: Request, call_next: Callable[..., Any]) -> Response:
@@ -97,6 +109,9 @@ def create_app(settings: Settings, oidc: Oidc, sessions: Sessions, run_turn: Run
         found = sessions.get(request.cookies.get("sid"))
         if found is None:
             raise HTTPException(401, "sign in first")
+        if not admitted(found):  # SPEC-017-R3: the allow-list is read on every request
+            sessions.drop_user(found.identity.oid, "removed")
+            raise HTTPException(403, "this account is not allowed")
         return found
 
     def guarded(request: Request, session: Session) -> None:
@@ -110,11 +125,17 @@ def create_app(settings: Settings, oidc: Oidc, sessions: Sessions, run_turn: Run
         return {"ok": True}
 
     @app.get("/login")
-    def login() -> RedirectResponse:
+    def login(request: Request) -> Response:
+        address = request.client.host if request.client else "unknown"
+        if not sign_ins.allow(address):
+            return too_many("rate", address, sign_ins.retry_after(address), "Too many sign-ins.")
         return RedirectResponse(oidc.start(), status_code=302)
 
     @app.get("/auth/callback")
-    def callback(code: str = "", state: str = "") -> Response:
+    def callback(request: Request, code: str = "", state: str = "") -> Response:
+        address = request.client.host if request.client else "unknown"
+        if not sign_ins.allow(address):
+            return too_many("rate", address, sign_ins.retry_after(address), "Too many sign-ins.")
         try:
             who = oidc.finish(code, state)
         except SignInRefused as exc:
@@ -149,6 +170,9 @@ def create_app(settings: Settings, oidc: Oidc, sessions: Sessions, run_turn: Run
             return one_error(f"Questions are limited to {settings.max_question} characters.")
         if not limit.allow(user):
             return one_error("Too many questions: wait a moment.")
+        if not daily.allow(user):
+            return too_many("daily", user, daily.retry_after(user),
+                            "The daily question limit is reached. Try again later.")
         return StreamingResponse(events(run_turn, user, body, log), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 

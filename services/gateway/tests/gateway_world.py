@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -49,12 +50,14 @@ class World:
 
 
 def make_world(tmp_path: Path, *, allowed: frozenset[str] | None = None, max_question: int = 1000,
-               per_minute: int = 10, real_run: Any = None, read_notice: Any = None) -> World:
+               per_minute: int = 10, real_run: Any = None, read_notice: Any = None,
+               per_day: int = 200, auth_per_minute: int = 1000,
+               log: Callable[[str], None] = lambda text: None) -> World:
     settings = Settings(TENANT, CLIENT, "secret-for-tests", ORIGIN,
                         frozenset({ME}) if allowed is None else allowed, 480, max_question,
-                        per_minute)
+                        per_minute, per_day=per_day, auth_per_minute=auth_per_minute)
     issuer = FakeIssuer()
-    sessions = Sessions(settings.session_minutes)
+    sessions = Sessions(settings.session_minutes, max_pending=settings.max_pending)
     oidc = Oidc(settings, httpx.Client(transport=issuer.transport()), sessions,
                 authority="https://login.example.test")
     holder: dict[str, World] = {}
@@ -71,7 +74,7 @@ def make_world(tmp_path: Path, *, allowed: frozenset[str] | None = None, max_que
     (tmp_path / "web" / "index.html").write_text(
         '<html><body><div id="root"></div><script src="/assets/x.js"></script></body></html>')
     app = create_app(settings, oidc, sessions, real_run or run_turn, tmp_path / "web",
-                     log=lambda text: None, read_notice=read_notice)
+                     log=log, read_notice=read_notice)
     world = World(settings, issuer, sessions, oidc,
                   TestClient(app, follow_redirects=False, base_url=ORIGIN))
     holder["w"] = world
