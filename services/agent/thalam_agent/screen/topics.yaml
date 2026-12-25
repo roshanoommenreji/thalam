@@ -48,3 +48,7 @@ examples:
   - show the key delivery metrics for the platform team
   - which team has the highest change failure rate
   - how fast do we recover when a release fails
+  - publish the customer release notes for payments-gw 3.3
+  - put the release notes of ledger-svc 4.3 on the Jira version
+  - file a proposal to publish the notes for cart-api 2.3
+  - write the approved customer notes to the Jira version of web-shop 5.1

@@ -1,4 +1,4 @@
-# covers: SPEC-006-R2, SPEC-006-R6, SPEC-007-R11, SPEC-008-R8, SPEC-008-R11, SPEC-009-R11,
+# covers: SPEC-023-R4, SPEC-006-R2, SPEC-006-R6, SPEC-007-R11, SPEC-008-R8, SPEC-008-R11, SPEC-009-R11,
 # covers: SPEC-010-R10
 """The agent's code never mentions the seed user, the search admin key or a write call."""
 from __future__ import annotations
@@ -18,7 +18,10 @@ FORBIDDEN = ("SERVICENOW_SEED", "SERVICENOW_WRITE", "SEARCH_ADMIN_KEY",
              "INSERT INTO check_", "insert(models.Check", "models.ReleaseEvidence",
              # SPEC-010-R10: the notes role, its package and its tables' write side
              "thalam_noter", "THALAM_NOTER", "models.ReleaseNote", "models.ReleaseFact",
-             "INSERT INTO release_note", "INSERT INTO release_fact")
+             "INSERT INTO release_note", "INSERT INTO release_fact",
+             # SPEC-023-R4: the publish write (the Jira description) and the text it writes belong
+             # to the executor; the agent only files a proposal that names a draft
+             "JiraPublisher", "notes_description", "jira_write", "/rest/api/3/version")
 
 
 def _sources() -> list[Path]:

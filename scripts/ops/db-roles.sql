@@ -144,6 +144,8 @@ GRANT SELECT ON proposal, decision TO thalam_executor;
 GRANT SELECT ON component, dependency, release, release_need, release_event, release_item,
   calendar_window TO thalam_executor;
 GRANT SELECT, INSERT ON execution, outcome TO thalam_executor;
+-- It re-reads the notes draft a publish was approved for, at the moment of writing (SPEC-023-R2).
+GRANT SELECT ON release_notes, release_note_line TO thalam_executor;
 
 -- The readiness gate (SPEC-009-R2). Three more append-only tables, no UPDATE or DELETE for anyone.
 -- The checker reads the graph and the evidence and appends its own runs and results, and nothing

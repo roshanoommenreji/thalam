@@ -118,6 +118,9 @@ Added to existing roles by ACR-012:
 
 No role can `UPDATE`, `DELETE` or `TRUNCATE` `deployment`, `watch_run` or `watch_signal`.
 
+Added to an existing role by ACR-022 (SPEC-023):
+- `thalam_executor`: `SELECT` on `release_notes` and `release_note_line`. It reads the draft a publish was approved for again at the moment of writing, to check its hash and age before the one Jira write. It still cannot write either table.
+
 No role can `UPDATE`, `DELETE` or `TRUNCATE` any of the four proposal tables, `approval_notice`,
 `check_run`, `check_result`, `release_evidence`, `release_fact`, `release_notes`, `release_note_line` or
 `release_note_cite`, **except `thalam_purger`'s `DELETE` on the proposal chain after the retention period**

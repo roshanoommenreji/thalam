@@ -13,7 +13,7 @@ import re
 from datetime import date
 from urllib.request import Request
 
-from thalam_shared.proposals import CloseRelease, ReleaseRecords
+from thalam_shared.proposals import CloseRelease, PublishNotes, ReleaseRecords
 
 from thalam_executor.steps import Result, StepFailed
 from thalam_executor.transport import Send, call, send
@@ -77,5 +77,29 @@ class JiraReleaser(_Jira):
             raise StepFailed("bad_reply")
         body = {"released": True, "releaseDate": date.today().isoformat()}
         call(self._do, Request(f"{self._base}/version/{number}", data=json.dumps(body).encode(),
+                               method="PUT", headers=self._headers))
+        return "done", f"version {number}"
+
+
+class JiraPublisher(_Jira):
+    """Write the approved customer notes to the version's description, once (SPEC-023-R3).
+
+    The text is built by `notes_description` from stored lines, never from a request. A version that
+    already holds exactly this text is `already_done`; a missing version is rejected, because Thalam
+    never makes a version here: the create step did."""
+
+    def ensure(self, record: PublishNotes, description: str) -> tuple[Result, str]:
+        name = record.jira_version_name
+        found = next((v for v in self._versions()
+                      if isinstance(v, dict) and v.get("name") == name), None)
+        if found is None:
+            raise StepFailed("rejected")
+        if found.get("description") == description:
+            return "already_done", "notes already published"
+        number = str(found.get("id", ""))
+        if not _ID.fullmatch(number):
+            raise StepFailed("bad_reply")
+        call(self._do, Request(f"{self._base}/version/{number}",
+                               data=json.dumps({"description": description}).encode(),
                                method="PUT", headers=self._headers))
         return "done", f"version {number}"

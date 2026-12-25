@@ -273,7 +273,10 @@ def test_the_approver_and_the_executor_hold_exactly_their_grants(as_role: Switch
                                            "proposal": {"SELECT"}, "decision": {"SELECT"},
                                            "execution": {"SELECT", "INSERT"},
                                            "outcome": {"SELECT", "INSERT"},
-                                           "check_run": {"SELECT"}}  # the policy input (R9)
+                                           "check_run": {"SELECT"},  # the policy input (R9)
+                                           # SPEC-023-R2: the draft is read again at write time
+                                           "release_notes": {"SELECT"},
+                                           "release_note_line": {"SELECT"}}
     for role in (APPROVER, EXECUTOR):  # and nothing in the agent schema, nothing to create
         assert db.execute(text("SELECT count(*) FROM information_schema.role_table_grants"
                                " WHERE table_schema = 'agent' AND grantee = :r"),

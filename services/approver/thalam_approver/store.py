@@ -21,7 +21,8 @@ OPEN_WORK = text("""
            floor(extract(epoch FROM now() - p.at) / 60)::int AS age,
            d.verdict, d.decided_by, o.result, p.kind, p.check_run_id,
            floor(extract(epoch FROM p.at - coalesce(cr.at, w.at)) / 60)::int AS run_age,
-           p.watch_run_id,
+           p.watch_run_id, coalesce(p.notes_id, 0) AS notes_id,
+           coalesce(p.notes_hash, '') AS notes_hash,
            (SELECT count(*) FROM check_result x WHERE x.check_run_id = p.check_run_id
               AND x.severity = 'blocking' AND x.result <> 'pass') AS blocking,
            COALESCE(array_agg(n.kind) FILTER (WHERE n.kind IS NOT NULL), '{}') AS sent,
@@ -59,6 +60,8 @@ class Work:
     blocking: int = 0  # blocking checks that did not pass in that run
     watch_run_id: int | None = None
     signals: tuple[tuple[str, float | None, float | None, str], ...] = ()
+    notes_id: int = 0  # for a publish: the draft it was filed for (SPEC-023)
+    notes_hash: str = ""
 
 
 def _signals(connection: Connection,
@@ -75,7 +78,8 @@ def open_work(connection: Connection, expire_minutes: int) -> list[Work]:
     return [Work(r.id, r.component, r.version, r.policy_class, r.filed_by, r.age, r.verdict,
                  r.decided_by, r.result, frozenset(r.sent), r.card_ts, r.card_channel, r.kind,
                  r.check_run_id, r.run_age, int(r.blocking), r.watch_run_id,
-                 _signals(connection, r.watch_run_id) if r.watch_run_id else ())
+                 _signals(connection, r.watch_run_id) if r.watch_run_id else (),
+                 int(r.notes_id), r.notes_hash)
             for r in rows.all()]
 
 

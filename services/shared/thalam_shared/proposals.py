@@ -10,6 +10,7 @@ part of a record: untrusted text is data, never instructions (CLAUDE.md rule 4).
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
@@ -21,6 +22,7 @@ from thalam_shared.env import MissingSetting, setting
 # [0-9], not \d: \d also matches digits of other scripts, which the database check would refuse.
 COMPONENT = re.compile(r"[a-z0-9-]{1,40}")
 VERSION = re.compile(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}")
+HASH = re.compile(r"[0-9a-f]{64}")
 
 KIND = "release_records"
 KIND_GO, KIND_NO_GO = "release_go", "release_no_go"
@@ -55,6 +57,7 @@ class ReleaseRecords:
     check_run_id: ClassVar[int | None] = None  # release records rest on no readiness run
     watch_run_id: ClassVar[int | None] = None
     notes_id: ClassVar[int | None] = None
+    notes_hash: ClassVar[str | None] = None
 
     @property
     def idempotency_key(self) -> str:
@@ -94,6 +97,7 @@ class GoNoGo:
     check_run_id: int
     watch_run_id: ClassVar[int | None] = None
     notes_id: ClassVar[int | None] = None
+    notes_hash: ClassVar[str | None] = None
 
     def __post_init__(self) -> None:
         if not COMPONENT.fullmatch(self.component):
@@ -132,6 +136,7 @@ class CloseRelease:
 
     check_run_id: ClassVar[int | None] = None
     notes_id: ClassVar[int | None] = None
+    notes_hash: ClassVar[str | None] = None
 
     def __post_init__(self) -> None:
         if not COMPONENT.fullmatch(self.component):
@@ -181,6 +186,7 @@ class PublishNotes:
     component: str
     version: str
     notes_id: int
+    notes_hash: str  # sha256 of the customer lines it was filed for (notes_hash())
 
     kind: ClassVar[str] = KIND_PUBLISH
     check_run_id: ClassVar[int | None] = None
@@ -193,6 +199,8 @@ class PublishNotes:
             raise ValueError("a version is three numbers joined by dots")
         if self.notes_id < 1:
             raise ValueError("a notes draft is a positive number")
+        if not HASH.fullmatch(self.notes_hash):
+            raise ValueError("a notes hash is 64 lowercase hex digits")
 
     @property
     def idempotency_key(self) -> str:
@@ -204,12 +212,24 @@ class PublishNotes:
         return f"{self.component} {self.version}"
 
 
-def notes_description(lines: Sequence[str]) -> str:
+def notes_hash(lines: Sequence[str]) -> str:
+    """What the approver approved: a sha256 over the customer lines in order, each length-prefixed
+    so moving a word from one line to the next changes it. Filing and writing compute it the same
+    way, from the stored rows, so a draft that differs at write time is refused (SPEC-023-R2)."""
+    digest = hashlib.sha256()
+    for line in lines:
+        data = line.encode("utf-8")
+        digest.update(len(data).to_bytes(4, "big") + data)
+    return digest.hexdigest()
+
+
+def notes_description(lines: Sequence[str], template_used: bool = False) -> str:
     """The text written to the Jira version: one fixed header and one plain bullet per line.
 
     A line was written from Jira and pull-request text, so it is untrusted (rule 4): control and
     format characters are removed, a line break becomes a space, and a line is cut at 400. The whole
-    is held to MAX_DESCRIPTION_BYTES, dropping whole lines and saying how many."""
+    is held to MAX_DESCRIPTION_BYTES, dropping whole lines and saying how many. When any line fell
+    back to a template instead of the model's wording, one fixed line says so (SPEC-023-R2)."""
     bullets = []
     for raw in lines:
         plain = "".join(" " if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") else c
@@ -224,6 +244,8 @@ def notes_description(lines: Sequence[str]) -> str:
     while True:
         left_out = len(bullets) - len(kept)
         tail = [f"({left_out} more lines not shown)"] if left_out else []
+        if template_used:
+            tail.append("(some lines use template wording, not a model's)")
         text = "\n".join([header, *kept, *tail])
         if len(text.encode("utf-8")) <= MAX_DESCRIPTION_BYTES or not kept:
             return text

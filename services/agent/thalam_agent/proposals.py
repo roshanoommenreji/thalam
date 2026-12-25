@@ -68,6 +68,7 @@ class PostgresProposals:
                     idempotency_key=key, filed_by=filed_by, thread=thread,
                     check_run_id=record.check_run_id,
                     watch_run_id=record.watch_run_id, notes_id=record.notes_id,
+                    notes_hash=record.notes_hash,
                     policy_class=verdict.klass, reason=verdict.reason,
                     status="refused" if verdict.klass == "never" else "pending",
                 ).returning(models.Proposal.id)).scalar_one()

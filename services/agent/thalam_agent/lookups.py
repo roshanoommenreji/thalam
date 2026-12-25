@@ -23,6 +23,7 @@ from thalam_shared.proposals import (
     GoNoGo,
     PublishNotes,
     ReleaseRecords,
+    notes_hash,
 )
 
 from thalam_agent import notes as notes_store
@@ -366,7 +367,7 @@ def _propose_publish(g: Graph, pick: Pick, sink: ProposalSink | None, source: No
                      actor: tuple[str, str], classify: Classify) -> Facts:
     """File a publish-notes proposal for one release's latest stored draft (SPEC-023-R1). The draft
     is named by its number, read from the database; nothing the person or model wrote reaches it.
-    A missing, stale or customer-less draft files nothing: the executor re-checks all of it later."""
+    A missing, stale or customer-less draft files nothing; the executor re-checks it all later."""
     title = f"Publish-notes proposal for {pick.component} {pick.version}"
     try:
         found = release(g, pick.component, pick.version)
@@ -390,7 +391,8 @@ def _propose_publish(g: Graph, pick: Pick, sink: ProposalSink | None, source: No
     if not latest.lines.get("customer"):
         return Facts(title, (f"draft {latest.notes_id} has no customer lines to publish",
                              "nothing has been filed"), outcome="refused")
-    record = PublishNotes(found.component, found.version, latest.notes_id)
+    record = PublishNotes(found.component, found.version, latest.notes_id,
+                          notes_hash([line.text for line in latest.lines["customer"]]))
     verdict = classify(STEP_PUBLISH, found.state, in_freeze(g, found))
     filed = sink.file(record, verdict, *actor)
     label = f"{record.component} {record.version}"

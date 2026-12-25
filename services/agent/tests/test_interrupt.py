@@ -22,7 +22,7 @@ from thalam_agent.proposals import Filed
 from thalam_shared.graph import Component, Graph, Release, Window, make_graph
 from thalam_shared.outcomes import OUTCOME_WORDS, notice
 from thalam_shared.policy import Verdict
-from thalam_shared.proposals import GoNoGo, ReleaseRecords
+from thalam_shared.proposals import GoNoGo, PublishNotes, ReleaseRecords
 
 TODAY = date(2026, 12, 11)
 ASK = Verdict(klass="ask", reason="")
@@ -37,9 +37,11 @@ SUMMARY = json.dumps({"summary": "A proposal is filed."})
 
 @dataclass
 class Sink:
-    filed: list[tuple[ReleaseRecords | GoNoGo, str, str]] = field(default_factory=list)
+    filed: list[
+        tuple[ReleaseRecords | GoNoGo | PublishNotes, str, str]
+    ] = field(default_factory=list)
 
-    def file(self, record: ReleaseRecords | GoNoGo, verdict: Verdict, filed_by: str,
+    def file(self, record: ReleaseRecords | GoNoGo | PublishNotes, verdict: Verdict, filed_by: str,
              thread: str) -> Filed:
         for number, (earlier, _b, _t) in enumerate(self.filed, start=1):
             if earlier == record:

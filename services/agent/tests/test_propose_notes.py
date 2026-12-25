@@ -15,7 +15,7 @@ from thalam_agent.proposals import Filed
 from thalam_shared.graph import Component, Release, make_graph
 from thalam_shared.outcomes import notice, words_for
 from thalam_shared.policy import Verdict
-from thalam_shared.proposals import KIND_PUBLISH, STEP_PUBLISH, PublishNotes
+from thalam_shared.proposals import KIND_PUBLISH, STEP_PUBLISH, PublishNotes, notes_hash
 
 TODAY = date(2026, 12, 11)
 ASK = Verdict(klass="ask", reason="")
@@ -69,7 +69,8 @@ def test_the_chat_files_a_publish_proposal_and_publishes_nothing() -> None:
 
     sink = Sink()
     facts = ask(Notes(_latest()), sink, classify=classify)
-    assert sink.filed == [(PublishNotes("payments-gw", "3.3.0", 7), ASK)]
+    assert sink.filed == [(PublishNotes("payments-gw", "3.3.0", 7,
+                                        notes_hash(["Faster card capture."] * 2)), ASK)]
     assert seen == [STEP_PUBLISH]
     assert facts.proposal == 1 and facts.outcome == "answered"
     assert "draft 7" in facts.lines[0] and "nothing has been published" in " ".join(facts.lines)

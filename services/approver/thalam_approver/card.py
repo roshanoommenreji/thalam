@@ -15,11 +15,13 @@ from typing import Any
 
 from thalam_shared.outcomes import words_for
 from thalam_shared.proposals import (
+    HASH,
     KIND,
     KIND_CLOSE,
     KIND_CLOSE_ISSUES,
     KIND_GO,
     KIND_NO_GO,
+    KIND_PUBLISH,
     ReleaseRecords,
 )
 from thalam_shared.watch_words import signal_line
@@ -99,9 +101,32 @@ class CloseCard:
                 f"({self.run_age_minutes} min old when filed):{figures}\n{does}")
 
 
+@dataclass(frozen=True)
+class PublishCard:
+    """What a publish card adds: which draft, and the start of its hash, so the person approves a
+    named draft and the executor can refuse a different one (SPEC-023-R2)."""
+
+    notes_id: int
+    notes_hash: str
+
+    def __post_init__(self) -> None:
+        if self.notes_id < 1:
+            raise ValueError("a notes draft is a positive number")
+        if not HASH.fullmatch(self.notes_hash):
+            raise ValueError("a notes hash is 64 lowercase hex digits")
+
+    @property
+    def sentence(self) -> str:
+        return (f"publish the customer notes of notes draft `{self.notes_id}` (hash "
+                f"`{self.notes_hash[:12]}`) to the Jira version. Approving writes that draft's "
+                "customer lines to the version's description, and only if the draft is still "
+                "the same and recent; nothing else is changed")
+
+
 def open_card(number: int, component: str, version: str, policy: str, filed_by: str,
               age_minutes: int, go: GoCard | None = None,
-              close: CloseCard | None = None) -> tuple[Blocks, str]:
+              close: CloseCard | None = None,
+              publish: PublishCard | None = None) -> tuple[Blocks, str]:
     """The card with Approve and Deny. Returns (blocks, plain-text fallback)."""
     release = _valid(number, component, version)
     if policy != "ask":
@@ -110,7 +135,7 @@ def open_card(number: int, component: str, version: str, policy: str, filed_by: 
         raise ValueError("an age is not negative")
     who = _who(filed_by)
     label = f"{release.component} {release.version}"
-    extra = go or close
+    extra = go or close or publish
     what = extra.sentence if extra else "a Jira version and a ServiceNow change"
     text = (f"*Approval needed* · proposal {number}\n`{label}`: {what}\n"
             f"Policy: `{policy}` · filed by `{who}` · {age_minutes} min ago")
@@ -136,7 +161,7 @@ def decided_card(number: int, component: str, version: str, verdict: str,
     text = f"*Proposal {number}* `{label}`: {word} by `{_who(who)}`. Waiting for the executor."
     if verdict == "deny":
         words = {KIND_GO: "recorded", KIND_NO_GO: "recorded", KIND_CLOSE: "closed",
-                 KIND_CLOSE_ISSUES: "closed"}
+                 KIND_CLOSE_ISSUES: "closed", KIND_PUBLISH: "published"}
         nothing = words.get(kind, "created")
         text = f"*Proposal {number}* `{label}`: denied by `{_who(who)}`. Nothing will be {nothing}."
     return [_section(text)], f"Proposal {number} {label}: {word} by {who}"

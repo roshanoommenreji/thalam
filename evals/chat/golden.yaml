@@ -48,3 +48,6 @@
 - {q: "Give me our DORA metrics for each team.", lookup: dora, component: "", version: ""}
 - {q: "What is our change failure rate and how often do releases go out?", lookup: dora, component: "", version: ""}
 - {q: "How long does it take to restore after a failed release?", lookup: dora, component: "", version: ""}
+# Added by SPEC-023-R1: asking to publish a release's customer notes files a proposal; it publishes nothing.
+- {q: "Publish the customer notes for payments-gw 3.3.0.", lookup: propose_publish_notes, component: payments-gw, version: 3.3.0}
+- {q: "Please put the release notes of ledger-svc 4.3 on its Jira version so a person can approve them.", lookup: propose_publish_notes, component: ledger-svc, version: 4.3.0}

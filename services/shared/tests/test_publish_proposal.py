@@ -10,20 +10,25 @@ from thalam_shared.proposals import (
     STEP_PUBLISH,
     PublishNotes,
     notes_description,
+    notes_hash,
 )
+
+H = notes_hash(["a"])
 
 
 def test_a_publish_proposal_is_two_validated_fields_and_a_draft_number() -> None:
-    p = PublishNotes("payments-gw", "3.2.1", 7)
+    p = PublishNotes("payments-gw", "3.2.1", 7, H)
     assert p.kind == KIND_PUBLISH == "publish_notes" and STEP_PUBLISH == "jira.publish_notes"
     assert p.check_run_id is None and p.watch_run_id is None
     assert p.idempotency_key == "publish_notes:payments-gw@3.2.1:notes7"
     assert p.jira_version_name == "payments-gw 3.2.1"
 
 
-@pytest.mark.parametrize("bad", [("Bad Name", "3.2.1", 1), ("a", "3.2", 1), ("a", "3.2.1", 0),
-                                 ("a;drop", "3.2.1", 1), ("a", "3.2.1\n", 1)])
-def test_bad_fields_are_refused(bad: tuple[str, str, int]) -> None:
+@pytest.mark.parametrize("bad", [("Bad Name", "3.2.1", 1, H), ("a", "3.2", 1, H),
+                                 ("a", "3.2.1", 0, H), ("a;drop", "3.2.1", 1, H),
+                                 ("a", "3.2.1\n", 1, H), ("a", "3.2.1", 1, "xyz"),
+                                 ("a", "3.2.1", 1, H.upper())])
+def test_bad_fields_are_refused(bad: tuple[str, str, int, str]) -> None:
     with pytest.raises(ValueError):
         PublishNotes(*bad)
 
@@ -55,3 +60,14 @@ def test_no_customer_lines_is_an_error_not_an_empty_publish() -> None:
         notes_description([])
     with pytest.raises(ValueError):
         notes_description(["", "   "])
+
+
+def test_the_hash_changes_with_any_line_its_order_or_where_a_word_sits() -> None:
+    assert notes_hash(["a", "b"]) == notes_hash(["a", "b"])
+    assert len({notes_hash(["a", "b"]), notes_hash(["b", "a"]), notes_hash(["ab"]),
+                notes_hash(["a", "bc"]), notes_hash(["ab", "c"]), notes_hash([])}) == 6
+
+
+def test_a_template_fallback_is_said_in_the_description() -> None:
+    assert "template wording" in notes_description(["x"], template_used=True)
+    assert "template wording" not in notes_description(["x"])
