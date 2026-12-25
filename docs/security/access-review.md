@@ -35,22 +35,22 @@ name in `.env.example`. "Held by" is the pods that receive it on the VM; "laptop
 
 | Name | Kind | Held by | What it can do | Ends |
 |---|---|---|---|---|
-| `ANTHROPIC_FOUNDRY_API_KEY` | key | laptop | calls Claude on Foundry; spend held by the guardrails (ADR-0014) | unknown |
+| `ANTHROPIC_FOUNDRY_API_KEY` | key | laptop | calls Claude on Foundry; spend held by the guardrails (ADR-0014) | none, because an Azure resource key has no expiry; rotate by regenerating it |
 | `ENTRA_CLIENT_ID` | setting | gateway | names the sign-in app; an identifier, not a credential | none, because it is an identifier |
-| `ENTRA_CLIENT_SECRET` | secret | gateway | proves the gateway's identity to Entra so people can sign in | unknown |
+| `ENTRA_CLIENT_SECRET` | secret | gateway | proves the gateway's identity to Entra so people can sign in | 2027-12-13 |
 | `ENTRA_TENANT_ID` | setting | gateway | names the directory; an identifier | none, because it is an identifier |
 | `JIRA_READ_TOKEN` | token | gateway, checker, noter | read scopes on the sandbox site only | unknown |
 | `JIRA_SANDBOX_CLOUD_ID` | setting | gateway, executor, checker, noter | names the sandbox site | none, because it is an identifier |
 | `JIRA_SANDBOX_EMAIL` | setting | gateway, checker, noter | names the account the read token belongs to | none, because it is an identifier |
-| `JIRA_WRITE_TOKEN` | token | laptop; the executor only while staging is live | creates versions in one sandbox project; the previous one ended 2026-12-21 | unknown |
+| `JIRA_WRITE_TOKEN` | token | laptop; the executor only while staging is live | creates versions in one sandbox project; the previous one ended 2026-12-21 | 2027-01-17 |
 | `LANGFUSE_PUBLIC_KEY` | setting | laptop | identifies the trace project; public by design | none, because it is a public identifier |
 | `LANGFUSE_SECRET_KEY` | key | laptop | writes traces to Langfuse | unknown |
 | `LLM_MONTHLY_TOKEN_BUDGET_USD` | setting | laptop | a number, at most 10: the router's cap | none, because it is a number, not a credential |
 | `POSTGRES_DB` | setting | postgres, seed, gateway, approver, executor, checker, noter, watcher, purger, deploy | names the database | none, because it is a name |
 | `POSTGRES_PASSWORD` | password | postgres, seed | the database owner: everything | none, because the staging database is deleted after every session |
 | `POSTGRES_USER` | setting | postgres, seed | names the owner role | none, because it is a name |
-| `SEARCH_ADMIN_KEY` | key | laptop | manages a Foundry IQ search index (Phase 2, free tier) | unknown |
-| `SEARCH_QUERY_KEY` | key | laptop | reads a Foundry IQ search index | unknown |
+| `SEARCH_ADMIN_KEY` | key | laptop | manages a Foundry IQ search index (Phase 2, free tier) | none, because an Azure resource key has no expiry; rotate by regenerating it |
+| `SEARCH_QUERY_KEY` | key | laptop | reads a Foundry IQ search index | none, because an Azure resource key has no expiry; rotate by regenerating it |
 | `SERVICENOW_BASE_URL` | setting | executor, checker | names the sandbox instance; the value stays out of git | none, because it is an identifier |
 | `SERVICENOW_READ_PASSWORD` | password | checker | the read-only sandbox account | unknown |
 | `SERVICENOW_READ_USER` | setting | checker | names the read-only account | none, because it is a name |
