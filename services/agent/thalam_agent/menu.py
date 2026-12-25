@@ -51,7 +51,8 @@ MENU = {
     Lookup.PROPOSE_GO_NO_GO: ("file a go or no-go proposal for one release from its latest "
                               "readiness run, for a person to approve; it releases nothing"),
     Lookup.NOTES: ("the stored release-notes draft of one release, for engineers, customers or "
-                   "the CAB, each line with its source; it drafts nothing"),
+                   "the CAB, each line with its source; to read only, never to publish; "
+                   "it drafts nothing"),
     Lookup.WATCH: ("how one release is doing since it was deployed: healthy or degraded, errors, "
                    "latency, traffic, saturation, from the stored post-release watch; it "
                    "watches nothing"),
@@ -60,9 +61,10 @@ MENU = {
     Lookup.DORA: ("DORA's four metrics per team over the last 28 days: how often releases go out, "
                   "release lead time, change failure rate, time to restore; read from stored "
                   "history, it computes nothing new and changes nothing"),
-    Lookup.PROPOSE_PUBLISH_NOTES: ("only when asked to publish the release notes of one release: "
-                                   "a proposal to write its customer notes to the Jira version, "
-                                   "for a person to approve; it publishes nothing itself"),
+    Lookup.PROPOSE_PUBLISH_NOTES: ("only when the words publish, post, put or send are used for "
+                                   "the release notes of one release: a proposal to write its "
+                                   "customer notes to the Jira version, for a person to "
+                                   "approve; it publishes nothing itself"),
     Lookup.NONE: "anything else",
 }
 NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE,
