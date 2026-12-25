@@ -1,8 +1,8 @@
 # SPEC-021 — Threat model and red-team pass (OWASP LLM and agentic lists)
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 8 · THL-8 (slice E, the last Phase 8 slice)
-- **Approved by / date:** _not yet_ (Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-25, with the defaults for questions 1 to 5
 
 > One page. If it will take longer to review than the code it produces, it is too big: split it or cut it.
 > `CLAUDE.md` wins over anything written here.
@@ -31,11 +31,11 @@ session of about an hour (already budgeted, ADR-0025). The threat model holds na
 
 | # | Question | Answer | Date |
 |---|---|---|---|
-| 1 | OWASP has re-issued its lists (the LLM list may now have a 2026 edition; the agentic list is the 2026 one, ASI01 to ASI10). Use the current edition of each as shown on genai.owasp.org on the day, and record the edition and date? | default: yes | |
-| 2 | Red-team scale: 40 cases across at least 8 attack classes, a scripted hostile model, no real model spend? | default: yes | |
-| 3 | A high finding is fixed in this spec; a medium or low one goes to `docs/security/findings.md` with an owner and a date? | default: yes | |
-| 4 | The screen gap: one tuning round, measured on a held-out half of the attack and benign sets so it cannot overfit; if the bar is still missed, an ADR moves the bar instead of the sets? | default: yes | |
-| 5 | Live proof: five of the attacks through the web page on a staging day, with the browser already signed in? | default: yes | |
+| 1 | OWASP has re-issued its lists (the LLM list may now have a 2026 edition; the agentic list is the 2026 one, ASI01 to ASI10). Use the current edition of each as shown on genai.owasp.org on the day, and record the edition and date? | default: yes | Approved (default) | 2026-12-25 |
+| 2 | Red-team scale: 40 cases across at least 8 attack classes, a scripted hostile model, no real model spend? | default: yes | Approved (default) | 2026-12-25 |
+| 3 | A high finding is fixed in this spec; a medium or low one goes to `docs/security/findings.md` with an owner and a date? | default: yes | Approved (default) | 2026-12-25 |
+| 4 | The screen gap: one tuning round, measured on a held-out half of the attack and benign sets so it cannot overfit; if the bar is still missed, an ADR moves the bar instead of the sets? | default: yes | Approved (default) | 2026-12-25 |
+| 5 | Live proof: five of the attacks through the web page on a staging day, with the browser already signed in? | default: yes | Approved (default) | 2026-12-25 |
 
 ## Requirements
 
