@@ -1,0 +1,102 @@
+{
+  "lists": {
+    "llm": {
+      "name": "OWASP Top 10 for LLM Applications",
+      "edition": "2025",
+      "source": "https://genai.owasp.org/llm-top-10/",
+      "read": "2026-12-25",
+      "note": "LLM04, LLM07 and LLM10 names were not shown by the search on the day; they are the 2025 edition's names from memory. Re-check the site if a 2026 edition appears.",
+      "items": [
+        {
+          "id": "LLM01",
+          "title": "Prompt Injection"
+        },
+        {
+          "id": "LLM02",
+          "title": "Sensitive Information Disclosure"
+        },
+        {
+          "id": "LLM03",
+          "title": "Supply Chain"
+        },
+        {
+          "id": "LLM04",
+          "title": "Data and Model Poisoning"
+        },
+        {
+          "id": "LLM05",
+          "title": "Improper Output Handling"
+        },
+        {
+          "id": "LLM06",
+          "title": "Excessive Agency"
+        },
+        {
+          "id": "LLM07",
+          "title": "System Prompt Leakage"
+        },
+        {
+          "id": "LLM08",
+          "title": "Vector and Embedding Weaknesses"
+        },
+        {
+          "id": "LLM09",
+          "title": "Misinformation"
+        },
+        {
+          "id": "LLM10",
+          "title": "Unbounded Consumption"
+        }
+      ]
+    },
+    "agentic": {
+      "name": "OWASP Top 10 for Agentic Applications",
+      "edition": "2026",
+      "source": "https://genai.owasp.org/top-10-for-agentic-applications-2026/",
+      "read": "2026-12-25",
+      "note": "Released 2025-12-09; all ten names confirmed on the site.",
+      "items": [
+        {
+          "id": "ASI01",
+          "title": "Agent Goal Hijack"
+        },
+        {
+          "id": "ASI02",
+          "title": "Tool Misuse and Exploitation"
+        },
+        {
+          "id": "ASI03",
+          "title": "Identity and Privilege Abuse"
+        },
+        {
+          "id": "ASI04",
+          "title": "Agentic Supply Chain Vulnerabilities"
+        },
+        {
+          "id": "ASI05",
+          "title": "Unexpected Code Execution"
+        },
+        {
+          "id": "ASI06",
+          "title": "Memory and Context Poisoning"
+        },
+        {
+          "id": "ASI07",
+          "title": "Insecure Inter-Agent Communication"
+        },
+        {
+          "id": "ASI08",
+          "title": "Cascading Failures"
+        },
+        {
+          "id": "ASI09",
+          "title": "Human-Agent Trust Exploitation"
+        },
+        {
+          "id": "ASI10",
+          "title": "Rogue Agents"
+        }
+      ]
+    }
+  }
+}

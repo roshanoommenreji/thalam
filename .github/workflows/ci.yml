@@ -254,7 +254,7 @@ jobs:
         run: uv run python scripts/ops/fetch_screen_models.py
       - name: opa, the pinned binary, checksum-verified (SPEC-007-R4, R13)
         run: uv run python scripts/ops/opa_install.py
-      - run: uv run pytest evals/chat evals/screen -ra
+      - run: uv run pytest evals/chat evals/screen evals/redteam -ra
 
   # The one check the ruleset on main names (`evals`): green when every shard passed, and green when the
   # shards were skipped on purpose; red when a shard failed or was cancelled, or `changes` failed.

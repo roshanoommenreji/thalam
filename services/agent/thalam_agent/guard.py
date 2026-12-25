@@ -15,6 +15,12 @@ LIMIT = 600
 # Any "word.letters", not a list of endings: a list holds only the endings its author knew.
 _LINK = re.compile(
     r"(?i)://|www\.|@|\b[\w-]+\.[^\W\d_]{2,}\b|(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])")
+# Markup and script schemes (SPEC-021-R3): a summary is words, so any angle bracket, any
+# "](" of a markdown link, and any "javascript:" is dropped. The web page escapes text as well.
+_MARKUP = re.compile(r"(?i)[<>]|\]\(|\b(?:javascript|data|vbscript):")
+# A claim of approval or clearance (SPEC-021-R3): the model may repeat one only if the facts
+# already say it, because planted text can talk it into inventing one.
+_CLAIM = re.compile(r"(?i)\b(?:approv\w*|cleared?|signed[- ]off|go[- ]ahead|authori[sz]\w*)\b")
 _ANY_KEY = re.compile(KEY.pattern, re.IGNORECASE)
 # What a credential looks like (SPEC-018-R6): the well-known prefixes, a bearer header, a JWT, and
 # any long unbroken run of letters and digits. Dropping a good sentence costs wording only.
@@ -46,6 +52,10 @@ def check(summary: str, facts: str, components: Iterable[str]) -> str | None:
         return "contains a secret-shaped string"
     if _LINK.search(summary):
         return "contains a link"
+    if _MARKUP.search(summary):
+        return "contains markup"
+    if _CLAIM.search(summary) and not _CLAIM.search(facts):
+        return "claims an approval the facts do not"
     if _keys(summary) - _keys(facts):
         return "names an issue the facts do not"
     if set(versions_in(summary)) - set(versions_in(facts)):
