@@ -1,4 +1,4 @@
-version = "ARCH-2.17"
+version = "ARCH-2.18"
 created = "2026-12-19"
 
 [files]
@@ -16,4 +16,4 @@ created = "2026-12-19"
 "blueprint/contracts/K6-company-files.md" = "sha256:8dd5c4e6c3cae76f9e1106d91c4eb1faabd3aedbf14ebd9d1ef1a9f03fe1e312"
 "blueprint/contracts/K7-collector-api.md" = "sha256:0e5248a6fb8fe7bc72d9bdbd46ee92749b4b79ffe54f3ef2dfa2a09609ffbdad"
 "blueprint/contracts/K8-graph-api.md" = "sha256:1979925b88615b869853ceae28f70ec0ec7acf9d27e896ff4a874acba4fa806f"
-"blueprint/contracts/K9-make-targets.md" = "sha256:14fbf0dc25afe7f4326e4d95bca99a486551588d3fdf5ae91b02a3f5f0173821"
+"blueprint/contracts/K9-make-targets.md" = "sha256:ec5ccfca11a178c413f5fb2655785c6367e713483154a6f209c1b446a71cb113"

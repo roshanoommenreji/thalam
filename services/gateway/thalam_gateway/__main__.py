@@ -12,6 +12,7 @@ import uvicorn
 from sqlalchemy.exc import SQLAlchemyError
 from thalam_agent import store, tracing
 from thalam_agent.__main__ import build_models
+from thalam_agent.dora import PostgresDora
 from thalam_agent.flow import Deps, build
 from thalam_agent.jira import LiveJira
 from thalam_agent.model import ModelUnavailable, OllamaModel
@@ -63,7 +64,7 @@ def main() -> int:
                         proposals=PostgresProposals(expiry_minutes()),
                         readiness=PostgresReadiness(readiness_max_age_minutes()),
                         notes=PostgresNotes(notes_max_age_minutes()),
-                        watches=PostgresWatches())
+                        watches=PostgresWatches(), dora=PostgresDora())
             graph, lock = build(deps, saver), Lock()  # one lock: the checkpointer is one connection
             run = make_run_turn(graph, screen, store.write_audit, local.name, lock)
             app = create_app(settings, Oidc(settings, http, sessions), sessions, run, WEB_DIR,

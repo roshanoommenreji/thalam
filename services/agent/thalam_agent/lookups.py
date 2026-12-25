@@ -13,6 +13,7 @@ from datetime import date
 
 from thalam_shared import ask as graph_cli
 from thalam_shared import digest, policy
+from thalam_shared.dora import render as render_dora
 from thalam_shared.graph import Graph, UnknownName, in_freeze, release
 from thalam_shared.policy import CheckInput, Verdict
 from thalam_shared.proposals import STEP_GO, STEPS, GoNoGo, ReleaseRecords
@@ -21,6 +22,7 @@ from thalam_agent import notes as notes_store
 from thalam_agent import readiness as readiness_store
 from thalam_agent import watches as watch_store
 from thalam_agent.dates import find_range
+from thalam_agent.dora import DoraSource, DoraUnavailable
 from thalam_agent.jira import JiraSource, JiraUnavailable
 from thalam_agent.knowledge import KnowledgeSource, KnowledgeUnavailable
 from thalam_agent.menu import MENU, NEEDS_RELEASE, Lookup, Pick
@@ -305,6 +307,24 @@ def _watch(g: Graph, pick: Pick, source: WatchSource | None) -> Facts:
     return Facts(title, watch_store.lines(found.label, latest))
 
 
+def _dora(g: Graph, question: str, source: DoraSource | None) -> Facts:
+    """DORA's metrics from stored history, read and never run (SPEC-022-R7). A team named in the
+    question narrows the answer; nothing else from the question is used."""
+    title = "DORA metrics per team"
+    if source is None:
+        return _refused(title, "the DORA metrics are not configured here")
+    try:
+        rows = source.read()
+    except DoraUnavailable:
+        return Facts(title, ("the stored history could not be read",), outcome="unavailable")
+    owners = {c.owner for c in g.components.values()}
+    named = {o for o in owners
+             if re.search(rf"(?i)(?<![\w-]){re.escape(o)}(?![\w-])", question)}
+    if named:
+        rows = [r for r in rows if r.team in named]
+    return Facts(title, tuple(render_dora(rows)))
+
+
 def _propose_go(g: Graph, pick: Pick, question: str, sink: ProposalSink | None,
                 source: ReadinessSource | None, actor: tuple[str, str],
                 classify: Classify) -> Facts:
@@ -380,7 +400,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         actor: tuple[str, str] = ("", ""), classify: Classify = policy.classify,
         readiness: ReadinessSource | None = None,
         notes: NotesSource | None = None,
-        watches: WatchSource | None = None) -> Facts:
+        watches: WatchSource | None = None,
+        dora: DoraSource | None = None) -> Facts:
     name = pick.component
     if pick.lookup is Lookup.NONE:
         return _refused("I can answer these", *(
@@ -395,6 +416,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _policy(question, kb)
     if pick.lookup is Lookup.CALENDAR:
         return _calendar(g, question, today)
+    if pick.lookup is Lookup.DORA:
+        return _dora(g, question, dora)
     if not name:
         return _refused("Which component?", ", ".join(sorted(g.components)))
     if pick.lookup in NEEDS_RELEASE and not pick.version:

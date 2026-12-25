@@ -1,8 +1,8 @@
 # SPEC-022 — DORA's four key metrics, per team
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 7 (last open item) · THL-8
-- **Approved by / date:** (not yet)
+- **Approved by / date:** Roshan, 2026-12-25, with the defaults for questions 1 to 5
 
 > One page. If it will take longer to review than the code it produces, it is too big: split it or cut it.
 > `CLAUDE.md` wins over anything written here.
@@ -32,11 +32,11 @@ default; a team's figure needs at least 3 releases in the window, or it says "no
 
 | # | Question | Answer | Date |
 |---|---|---|---|
-| 1 | Lead time: with no merge times, use the release's own clock: from its `scoped` event (work fixed) to `released`, labelled "release lead time" and not the textbook "commit to production"? | default: yes | |
-| 2 | Change failure rate: a release counts as failed if it was later `rolled_back`, or its first post-release watch was `degraded`? | default: yes | |
-| 3 | Time to restore: from the first `degraded` watch (or the `rolled_back` event, whichever is first) to the next `healthy` watch or `released` of the same component; "still open" if none yet? | default: yes | |
-| 4 | Answer it in chat as a new lookup on the closed menu (with 3 new golden questions, the pass mark unchanged), and as `make dora`? | default: yes | |
-| 5 | A team is the component owner's team in the catalog; a release with no owner is listed under "unowned" and not dropped? | default: yes | |
+| 1 | Lead time: with no merge times, use the release's own clock: from its `scoped` event (work fixed) to `released`, labelled "release lead time" and not the textbook "commit to production"? | Approved (default) | 2026-12-25 |
+| 2 | Change failure rate: a release counts as failed if it was later `rolled_back`, or its first post-release watch was `degraded`? | Approved (default) | 2026-12-25 |
+| 3 | Time to restore: from the first `degraded` watch (or the `rolled_back` event, whichever is first) to the next `healthy` watch or `released` of the same component; "still open" if none yet? | Approved (default) | 2026-12-25 |
+| 4 | Answer it in chat as a new lookup on the closed menu (with 3 new golden questions, the pass mark unchanged), and as `make dora`? | Approved (default) | 2026-12-25 |
+| 5 | A team is the component owner's team in the catalog; a release with no owner is listed under "unowned" and not dropped? | Approved (default) | 2026-12-25 |
 
 ## Requirements
 

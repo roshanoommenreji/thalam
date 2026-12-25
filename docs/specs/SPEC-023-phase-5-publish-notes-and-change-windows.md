@@ -1,8 +1,8 @@
 # SPEC-023 — Publish release notes through the executor, and show ServiceNow change windows in the feed
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 5 (last open item) · THL-6
-- **Approved by / date:** (not yet)
+- **Approved by / date:** Roshan, 2026-12-25, with the defaults for questions 1 to 5
 
 > One page. If it will take longer to review than the code it produces, it is too big: split it or cut it.
 > `CLAUDE.md` wins over anything written here.
@@ -30,11 +30,11 @@ meant to leave the building; the engineering changelog and the CAB summary stay 
 
 | # | Question | Answer | Date |
 |---|---|---|---|
-| 1 | Publish to the Jira version's description field, because the executor already holds that write and no new credential is needed? | default: yes | |
-| 2 | Only the customer notes are published; the engineering changelog and the CAB summary stay in chat? | default: yes | |
-| 3 | A new proposal kind `publish_notes`, class `ask`, four-eyes applies, and the executor refuses if the stored draft changed or went stale (its hash and age are checked at the moment of writing, not only at approval)? | default: yes | |
-| 4 | The feed shows each change's planned start and end as an event named for the change, from the ServiceNow state the checker already stores; a change with no window is left out and listed in the digest? | default: yes | |
-| 5 | Live proof on the sandbox: one real publish to a sandbox Jira version, on a staging day? | default: yes | |
+| 1 | Publish to the Jira version's description field, because the executor already holds that write and no new credential is needed? | Approved (default) | 2026-12-25 |
+| 2 | Only the customer notes are published; the engineering changelog and the CAB summary stay in chat? | Approved (default) | 2026-12-25 |
+| 3 | A new proposal kind `publish_notes`, class `ask`, four-eyes applies, and the executor refuses if the stored draft changed or went stale (its hash and age are checked at the moment of writing, not only at approval)? | Approved (default) | 2026-12-25 |
+| 4 | The feed shows each change's planned start and end as an event named for the change, from the ServiceNow state the checker already stores; a change with no window is left out and listed in the digest? | Approved (default) | 2026-12-25 |
+| 5 | Live proof on the sandbox: one real publish to a sandbox Jira version, on a staging day? | Approved (default) | 2026-12-25 |
 
 ## Requirements
 

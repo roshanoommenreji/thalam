@@ -23,6 +23,7 @@ from thalam_agent import store, tracing
 from thalam_agent.calls import Recorded
 from thalam_agent.chat import AuditFailed, ask, thread_id
 from thalam_agent.cost import cost_usd, parse_budget
+from thalam_agent.dora import PostgresDora
 from thalam_agent.flow import Deps, build
 from thalam_agent.hosted import make_hosted
 from thalam_agent.jira import LiveJira
@@ -101,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
                         proposals=PostgresProposals(expiry_minutes()),
                         readiness=PostgresReadiness(readiness_max_age_minutes()),
                         notes=PostgresNotes(notes_max_age_minutes()),
-                        watches=PostgresWatches())
+                        watches=PostgresWatches(), dora=PostgresDora())
             app = build(deps, saver)
             screen = load_screen(setting, lambda: list(store.read_graph().components))
             if isinstance(screen, ClosedScreen):
