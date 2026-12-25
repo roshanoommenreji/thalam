@@ -1,0 +1,17 @@
+{
+  "digest": "sha256:f034ab11df0100c3d698ddf4fe0806c2e810c01062c51ebcf41e6e0fc6ebed98",
+  "commit": "d4cb0885a7bf0b4efc0515367557dc4259ea324d",
+  "checks": {
+    "flux ready": true,
+    "every step ran": true,
+    "commit is on main": true,
+    "chart is that commit": true,
+    "running the digest git names": true,
+    "deployments available": true,
+    "database seeded": true,
+    "signature rule installed": true,
+    "chat answers": true,
+    "signature verifies": true
+  },
+  "time": "2026-12-25T09:45:17Z"
+}
