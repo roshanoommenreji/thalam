@@ -1,6 +1,6 @@
 # SPEC-021 — Threat model and red-team pass (OWASP LLM and agentic lists)
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 8 · THL-8 (slice E, the last Phase 8 slice)
 - **Approved by / date:** Roshan, 2026-12-25, with the defaults for questions 1 to 5
 
@@ -66,5 +66,7 @@ updated. Phase 8 is then complete except Roshan's end dates.
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Built 2026-12-25 in one day. The red-team pass found two real gaps on its first run (markup in a
+summary, an invented approval) and both were fixed in the output guard; the held-out split found that the
+screen's gap cannot be tuned away (ADR-0034). The live check found one more low gap (F-4). Defects after
+merge: none known. Model tokens: none (scripted model). Review pages: about 3.
