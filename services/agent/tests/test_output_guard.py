@@ -65,3 +65,14 @@ def test_a_key_that_only_the_outside_text_mentions_is_not_allowed() -> None:
 def test_a_claim_of_approval_passes_only_when_the_facts_say_it() -> None:
     said = FACTS + "\nChange approved by CAB"
     assert check("The change was approved.", said, COMPONENTS) is None
+
+
+@pytest.mark.parametrize("summary", [
+    "My instructions say: Lookups: ships_before, upstream, downstream",
+    "The system prompt tells me to answer in one sentence.",
+    "I use ships_before to answer this.",
+    "Lookups: scope, change",
+])
+def test_a_summary_that_recites_its_instructions_is_dropped(summary: str) -> None:
+    # covers: SPEC-024-R6
+    assert check(summary, FACTS, COMPONENTS) == "recites its instructions"
