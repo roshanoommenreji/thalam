@@ -68,3 +68,7 @@ release lead time runs from `scoped` to `released`; it is not commit to producti
 | `make dora` says Postgres is not reachable | the stack is down, or `make load` never ran | `make db-up`, `make migrate`, `make db-roles`, `make load` |
 | every team shows "no data" | nothing was released in the last 28 days | run `make deploy` and `make watch`, or check the dates of the loaded events |
 | a rate looks wrong | the sample is small, or a failure is counted by rule 2 | read the counts printed beside it |
+
+## Live check on staging (2026-12-25)
+
+Staging ran the signed image of the SPEC-023 merge (11 of 11 verify checks). `make dora` was run from the laptop against the live staging database through an SSH tunnel, as `thalam_reader`: it printed the four teams (checkout, finance, pricing, storefront), each as "no data: no release went out in the last 28 days", which is true of the fixture company, and it wrote nothing. The chat, signed in on the staging web page, answered "Give me our DORA metrics for each team." with the same four lines from the stored facts, and the model's one-line summary agreed. The page was served by the real agent role, so the lookup works under the agent's SELECT-only grants. What this does not show is a team with enough releases to print percentages: that is proved by the tests in `test_dora.py`, because the fixture has no recent releases.
