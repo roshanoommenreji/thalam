@@ -32,4 +32,4 @@ spec:
   values:
     environment: staging
     image:
-      digest: sha256:42d487eec1671bee69961b61a8b9cca58e101e4322314ec80d15a76e9fdd6597
+      digest: sha256:f034ab11df0100c3d698ddf4fe0806c2e810c01062c51ebcf41e6e0fc6ebed98
