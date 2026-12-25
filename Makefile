@@ -75,6 +75,10 @@ approver: ## Run the Slack approver: cards, reminders, clicks. Ask Roshan first 
 retention: ## A dry run of the purge: what would go, nothing changed (SPEC-019-R8)
 	uv run python -m thalam_shared.retention
 
+.PHONY: access-review
+access-review: ## What ends soon and what has no end date, from docs/security/access-review.md (SPEC-020-R5)
+	uv run python scripts/ops/access_review.py
+
 .PHONY: opa-install
 opa-install: ## Fetch the pinned OPA binary into .tools/, checksum-verified (SPEC-007-R4)
 	uv run python scripts/ops/opa_install.py

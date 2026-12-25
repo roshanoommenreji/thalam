@@ -198,7 +198,7 @@ images); this phase checks it as a whole, closes the gaps below, and proves each
 2026-12-21 (Roshan asked what was planned for security, sessions, context and similar).
 
 - [ ] Threat model, then a red-team pass against OWASP's LLM and agentic top-10 lists
-- [ ] Final access review: every role, token and service account, what it can do and when it expires (SPEC-020, Draft)
+- [ ] Final access review: every role, token and service account, what it can do and when it expires (SPEC-020, Built 2026-12-25; 12 end dates still unknown)
 - [ ] **Session management** (SPEC-017, Built 2026-12-24, proved on Azure)**:** an idle and an absolute timeout on the signed-in session, sign-out
       that really ends it on the server, a limit on sessions per user, and what happens when a
       person is removed from the allow-list mid-session
