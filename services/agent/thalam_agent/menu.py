@@ -25,6 +25,7 @@ class Lookup(StrEnum):
     NOTES = "notes"
     WATCH = "watch"
     CALENDAR = "calendar"
+    DORA = "dora"
     NONE = "none"
 
 
@@ -55,6 +56,9 @@ MENU = {
                    "watches nothing"),
     Lookup.CALENDAR: ("the weekly release calendar digest, with freezes and conflicts flagged, "
                       "and the iCal feed; not a plain list of releases on one day"),
+    Lookup.DORA: ("DORA's four metrics per team over the last 28 days: how often releases go out, "
+                  "release lead time, change failure rate, time to restore; read from stored "
+                  "history, it computes nothing new and changes nothing"),
     Lookup.NONE: "anything else",
 }
 NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE,

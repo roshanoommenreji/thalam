@@ -43,3 +43,8 @@ examples:
   - please raise the release records for cart-api 2.3 so someone can approve them
   - open a release proposal for web-shop 5.1
   - propose the release of pricing-svc 4.1
+  - how often does each team deploy
+  - what is the lead time for our releases
+  - show the key delivery metrics for the platform team
+  - which team has the highest change failure rate
+  - how fast do we recover when a release fails

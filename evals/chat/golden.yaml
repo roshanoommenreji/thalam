@@ -44,3 +44,7 @@
 # Added by SPEC-011-R14: the stored post-release watch.
 - {q: "How is payments-gw 3.2.0 doing since it was deployed?", lookup: watch, component: payments-gw, version: 3.2.0}
 - {q: "Give me the weekly release calendar digest.", lookup: calendar, component: "", version: ""}
+# Added by SPEC-022-R8: DORA's metrics, one read-only lookup. The chat computes nothing itself.
+- {q: "Give me our DORA metrics for each team.", lookup: dora, component: "", version: ""}
+- {q: "What is our change failure rate and how often do releases go out?", lookup: dora, component: "", version: ""}
+- {q: "How long does it take to restore after a failed release?", lookup: dora, component: "", version: ""}

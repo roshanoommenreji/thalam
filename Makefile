@@ -75,6 +75,10 @@ approver: ## Run the Slack approver: cards, reminders, clicks. Ask Roshan first 
 retention: ## A dry run of the purge: what would go, nothing changed (SPEC-019-R8)
 	uv run python -m thalam_shared.retention
 
+.PHONY: dora
+dora: ## DORA's four metrics per team over the last 28 days, read-only (SPEC-022-R6)
+	uv run python -m thalam_shared.dora
+
 .PHONY: access-review
 access-review: ## What ends soon and what has no end date, from docs/security/access-review.md (SPEC-020-R5)
 	uv run python scripts/ops/access_review.py

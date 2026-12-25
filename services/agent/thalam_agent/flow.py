@@ -16,6 +16,7 @@ from thalam_shared.outcomes import OUTCOME_WORDS, notice
 from thalam_shared.proposals import KIND, KIND_GO
 
 from thalam_agent import tracing
+from thalam_agent.dora import DoraSource
 from thalam_agent.jira import JiraSource
 from thalam_agent.knowledge import KnowledgeSource
 from thalam_agent.lookups import Facts, KeysOf, run
@@ -58,6 +59,7 @@ class Deps:
     readiness: ReadinessSource | None = None  # None: the readiness lookups are off (SPEC-009)
     notes: NotesSource | None = None  # None: the release-notes lookup is off (SPEC-010)
     watches: WatchSource | None = None  # None: the watch lookup is off (SPEC-011)
+    dora: DoraSource | None = None  # None: the DORA lookup is off (SPEC-022)
 
 
 def facts_from(data: dict[str, Any]) -> Facts:
@@ -81,7 +83,7 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
                         deps.today, deps.release_keys, deps.jira, deps.snow, deps.kb,
                         deps.proposals, (state.get("user", ""), state.get("thread", "")),
                         readiness=deps.readiness, notes=deps.notes,
-                        watches=deps.watches)
+                        watches=deps.watches, dora=deps.dora)
             current.set_attribute("thalam.lookup", wanted["lookup"])
             current.set_attribute("thalam.lines", len(facts.lines))
         # The history is kept here, not after wording: a model that goes down while wording

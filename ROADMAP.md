@@ -188,7 +188,7 @@ the other services ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.m
 Then, before Phase 8:
 
 - [ ] DORA's key metrics per team (deployment frequency, lead time, change failure rate, time to
-      restore) (spec not written yet)
+      restore) (SPEC-022, built 2026-12-25; live check on a staging day still to run)
 
 ## Phase 8 — Harden and publish · `[x]`
 
