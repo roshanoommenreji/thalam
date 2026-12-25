@@ -33,7 +33,7 @@ meant to leave the building; the engineering changelog and the CAB summary stay 
 | 1 | Publish to the Jira version's description field, because the executor already holds that write and no new credential is needed? | Approved (default) | 2026-12-25 |
 | 2 | Only the customer notes are published; the engineering changelog and the CAB summary stay in chat? | Approved (default) | 2026-12-25 |
 | 3 | A new proposal kind `publish_notes`, class `ask`, four-eyes applies, and the executor refuses if the stored draft changed or went stale (its hash and age are checked at the moment of writing, not only at approval)? | Approved (default) | 2026-12-25 |
-| 4 | The feed shows each change's planned start and end as an event named for the change, from the ServiceNow state the checker already stores; a change with no window is left out and listed in the digest? | Approved (default) | 2026-12-25 |
+| 4 | The feed shows each change's planned start and end as an event named for the change; a change with no window is left out and listed in the digest? **Amended at build:** the checker does not store the window (it only judges it), so the feed reads it with the read-only ServiceNow account when `make calendar CHANGES=1` is run, and says so if ServiceNow is not set up |  Approved (default) | 2026-12-25 |
 | 5 | Live proof on the sandbox: one real publish to a sandbox Jira version, on a staging day? | Approved (default) | 2026-12-25 |
 
 ## Requirements

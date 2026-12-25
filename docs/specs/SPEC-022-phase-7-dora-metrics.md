@@ -1,6 +1,6 @@
 # SPEC-022 — DORA's four key metrics, per team
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 7 (last open item) · THL-8
 - **Approved by / date:** Roshan, 2026-12-25, with the defaults for questions 1 to 5
 
@@ -67,5 +67,7 @@ The four metrics are computed, tested, and answered in chat; ROADMAP's DORA box 
 
 ## Measured (filled in at the end)
 
-Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
-would have missed?
+Built 2026-12-25. CI's evals passed on all four shards at the unchanged pick mark, with the three golden DORA
+questions. The first CI run caught a real gap: the input screen's topic rail refused "Give me our DORA metrics"
+as off-topic, so five on-topic DORA examples were added. Live check on a staging day is shared with SPEC-023's.
+Defects after merge: none known. Model tokens: none for the figures.
