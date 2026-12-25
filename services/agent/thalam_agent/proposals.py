@@ -17,7 +17,7 @@ from sqlalchemy import Connection, insert, select, text
 from thalam_shared import models
 from thalam_shared.db import engine
 from thalam_shared.policy import Verdict
-from thalam_shared.proposals import CloseRelease, GoNoGo, ReleaseRecords
+from thalam_shared.proposals import CloseRelease, GoNoGo, PublishNotes, ReleaseRecords
 
 
 @dataclass(frozen=True)
@@ -28,8 +28,8 @@ class Filed:
 
 
 class ProposalSink(Protocol):
-    def file(self, record: ReleaseRecords | GoNoGo, verdict: Verdict, filed_by: str,
-             thread: str) -> Filed: ...
+    def file(self, record: ReleaseRecords | GoNoGo | PublishNotes, verdict: Verdict,
+             filed_by: str, thread: str) -> Filed: ...
 
 
 def _agent_transaction() -> AbstractContextManager[Connection]:
@@ -46,7 +46,8 @@ class PostgresProposals:
         self._minutes = expiry_minutes
         self._transaction = transaction
 
-    def file(self, record: ReleaseRecords | GoNoGo | CloseRelease, verdict: Verdict,
+    def file(self, record: ReleaseRecords | GoNoGo | CloseRelease | PublishNotes,
+             verdict: Verdict,
              filed_by: str, thread: str) -> Filed:
         key = record.idempotency_key
         with self._transaction() as connection:
@@ -66,7 +67,8 @@ class PostgresProposals:
                     kind=record.kind, component=record.component, version=record.version,
                     idempotency_key=key, filed_by=filed_by, thread=thread,
                     check_run_id=record.check_run_id,
-                    watch_run_id=record.watch_run_id,
+                    watch_run_id=record.watch_run_id, notes_id=record.notes_id,
+                    notes_hash=record.notes_hash,
                     policy_class=verdict.klass, reason=verdict.reason,
                     status="refused" if verdict.klass == "never" else "pending",
                 ).returning(models.Proposal.id)).scalar_one()

@@ -33,7 +33,7 @@ meant to leave the building; the engineering changelog and the CAB summary stay 
 | 1 | Publish to the Jira version's description field, because the executor already holds that write and no new credential is needed? | Approved (default) | 2026-12-25 |
 | 2 | Only the customer notes are published; the engineering changelog and the CAB summary stay in chat? | Approved (default) | 2026-12-25 |
 | 3 | A new proposal kind `publish_notes`, class `ask`, four-eyes applies, and the executor refuses if the stored draft changed or went stale (its hash and age are checked at the moment of writing, not only at approval)? | Approved (default) | 2026-12-25 |
-| 4 | The feed shows each change's planned start and end as an event named for the change, from the ServiceNow state the checker already stores; a change with no window is left out and listed in the digest? | Approved (default) | 2026-12-25 |
+| 4 | The feed shows each change's planned start and end as an event named for the change; a change with no window is left out and listed in the digest? **Amended at build:** the checker does not store the window (it only judges it), so the feed reads it with the read-only ServiceNow account when `make calendar CHANGES=1` is run, and says so if ServiceNow is not set up |  Approved (default) | 2026-12-25 |
 | 5 | Live proof on the sandbox: one real publish to a sandbox Jira version, on a staging day? | Approved (default) | 2026-12-25 |
 
 ## Requirements
@@ -66,3 +66,8 @@ ROADMAP's Phase 5 line is ticked; README, journal, vault and dashboard are updat
 
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?
+
+## Amended at build (2026-12-25)
+
+- **R1, how the chat picks it.** The real small pick model confused a new menu entry with `notes` and made two older lookups worse in CI (5 wrong of 41, allowed 2). So the model is not offered `propose_publish_notes`: a fixed rule in `pick.py` routes a question that *starts* with publish, post, put or send and names notes, and the release must still be spelled out. A question such as "what notes were published?" stays a read. Roshan approved this, 2026-12-25.
+- **R2, the hash.** The proposal carries a sha256 of the draft's customer lines (`proposal.notes_hash`), as written in R2.

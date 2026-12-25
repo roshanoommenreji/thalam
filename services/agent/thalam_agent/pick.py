@@ -23,6 +23,18 @@ SYSTEM = (
 )
 
 
+# "Publish the notes of payments-gw 3.3.0": an imperative that starts the question (after a polite
+# word) and names notes. A question such as "what notes were published?" does not match, so it
+# stays a read. The release still has to be spelled out (_spelled_out), and a person must approve.
+_PUBLISH = re.compile(r"(?i)^\W*(?:(?:please|kindly|can you|could you|will you)\s+)*"
+                      r"(?:publish|post|put|send)\b")
+_NOTES = re.compile(r"(?i)\bnotes?\b")
+
+
+def publish_request(question: str) -> bool:
+    return bool(_PUBLISH.match(question[:MAX_QUESTION]) and _NOTES.search(question[:MAX_QUESTION]))
+
+
 class Turn(TypedDict):
     question: str
     lookup: str
@@ -94,6 +106,8 @@ def _check(raw: str, question: str, history: Sequence[Turn],
 
 def pick(model: Model, question: str, history: Sequence[Turn],
          components: Sequence[str]) -> Pick:
+    if publish_request(question):  # a fixed rule, not the model's choice (SPEC-023-R1)
+        return _spelled_out(question, components, Lookup.PROPOSE_PUBLISH_NOTES)
     user = _user(question, history, components)
     for _ in range(2):  # R2: retried once
         found = _check(model.complete(SYSTEM, user, schema(components)),

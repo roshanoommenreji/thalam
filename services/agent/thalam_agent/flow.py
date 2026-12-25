@@ -13,7 +13,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
 from thalam_shared.graph import Graph
 from thalam_shared.outcomes import OUTCOME_WORDS, notice
-from thalam_shared.proposals import KIND, KIND_GO
+from thalam_shared.proposals import KIND, KIND_GO, KIND_PUBLISH
 
 from thalam_agent import tracing
 from thalam_agent.dora import DoraSource
@@ -112,7 +112,8 @@ def build(deps: Deps, saver: BaseCheckpointSaver[Any]) -> CompiledStateGraph[Any
         if not isinstance(result, str) or result not in OUTCOME_WORDS:
             raise ValueError("unknown outcome")
         wanted = state["pick"]
-        kind = KIND_GO if wanted["lookup"] == "propose_go_no_go" else KIND
+        kind = {"propose_go_no_go": KIND_GO,
+                "propose_publish_notes": KIND_PUBLISH}.get(wanted["lookup"], KIND)
         return {"notice": notice(result, wanted["component"], wanted["version"], number, kind)}
 
     def after_word(state: ChatState) -> str:

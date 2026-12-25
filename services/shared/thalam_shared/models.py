@@ -217,7 +217,7 @@ class Proposal(Base):
     __tablename__ = "proposal"
     __table_args__ = (
         CheckConstraint("kind IN ('release_records', 'release_go', 'release_no_go',"
-                        " 'release_close', 'release_close_issues')", name="kind"),
+                        " 'release_close', 'release_close_issues', 'publish_notes')", name="kind"),
         CheckConstraint(COMPONENT_CHECK, name="component"),
         CheckConstraint(VERSION_CHECK, name="version"),
         CheckConstraint("policy_class IN ('ask', 'never')", name="policy_class"),
@@ -230,6 +230,11 @@ class Proposal(Base):
         # a close cites the watch run it rests on, and nothing else does (SPEC-011-R7)
         CheckConstraint("(kind IN ('release_close', 'release_close_issues'))"
                         " = (watch_run_id IS NOT NULL)", name="watch_run_id"),
+        # a publish names the notes draft it rests on, and nothing else does (SPEC-023-R1)
+        CheckConstraint("(kind = 'publish_notes') = (notes_id IS NOT NULL)", name="notes_id"),
+        CheckConstraint("(kind = 'publish_notes') = (notes_hash IS NOT NULL)", name="notes_hash"),
+        CheckConstraint("notes_hash IS NULL OR notes_hash ~ '^[0-9a-f]{64}$'",
+                        name="notes_hash_shape"),
         Index("ix_proposal_idempotency_key", "idempotency_key", "at"),
     )
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
@@ -245,6 +250,8 @@ class Proposal(Base):
     status: Mapped[str] = mapped_column(Text)  # pending | refused
     check_run_id: Mapped[int | None] = mapped_column(ForeignKey("check_run.id"))
     watch_run_id: Mapped[int | None] = mapped_column(ForeignKey("watch_run.id"))
+    notes_id: Mapped[int | None] = mapped_column(ForeignKey("release_notes.id"))
+    notes_hash: Mapped[str | None] = mapped_column(Text)
 
 
 class Decision(Base):
@@ -270,7 +277,8 @@ class Execution(Base):
     __table_args__ = (
         CheckConstraint(
             "step IN ('jira.create_version', 'servicenow.create_change', 'go.record',"
-            " 'jira.release_version', 'servicenow.close_change', 'rollback.recommend')",
+            " 'jira.release_version', 'servicenow.close_change', 'rollback.recommend',"
+            " 'jira.publish_notes')",
             name="step"),
         CheckConstraint("result IN ('done', 'already_done', 'would_do', 'failed')",
                         name="result"),

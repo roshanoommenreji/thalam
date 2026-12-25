@@ -6,7 +6,8 @@
 # input shape:
 #   {
 #     "step":    "jira.create_version" | "servicenow.create_change" | "servicenow.close_change"
-#                | "go.record" | "jira.release_version" | "rollback.recommend",
+#                | "go.record" | "jira.release_version" | "rollback.recommend"
+#                | "jira.publish_notes",
 #     "release": {"state": "<lifecycle state>", "in_freeze": true | false},
 #     "outcome": "successful" | "successful_issues"   (close_change only)
 #     "post_release_check": true | false   (close_change only)
@@ -32,8 +33,13 @@ import rego.v1
 
 known_steps := {
 	"jira.create_version", "servicenow.create_change", "servicenow.close_change",
-	"go.record", "jira.release_version", "rollback.recommend",
+	"go.record", "jira.release_version", "rollback.recommend", "jira.publish_notes",
 }
+
+# Publishing a stored draft's customer notes (SPEC-023). It writes words about a release and
+# releases nothing, so a freeze or a final state does not stop it; the executor still re-checks the
+# draft's hash and age at write time (R2). It is `ask` like every other step: a person approves it.
+publish_steps := {"jira.publish_notes"}
 
 # The steps that close the records of a release that is already out (SPEC-011). A freeze stops
 # releasing; it does not stop writing down how a release went (SPEC-011-R9).
@@ -129,9 +135,11 @@ never_reason := "unknown" if {
 } else := "freeze" if {
 	not no_go
 	not input.step in close_steps
+	not input.step in publish_steps
 	input.release.in_freeze == true
 } else := "state_final" if {
 	not no_go
+	not input.step in publish_steps
 	input.release.state in final_states
 } else := "no_post_release_check" if {
 	input.step == "servicenow.close_change"

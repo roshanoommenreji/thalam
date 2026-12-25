@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal, Protocol
 
-from thalam_shared.proposals import CloseRelease, ReleaseRecords
+from thalam_shared.proposals import CloseRelease, PublishNotes, ReleaseRecords
 
 Result = Literal["done", "already_done"]
 
@@ -38,4 +38,10 @@ class Writer(Protocol):
 class Closer(Protocol):
     def ensure(self, record: CloseRelease) -> tuple[Result, str]:
         """The same contract as Writer, for the steps that close a release (SPEC-011-R10)."""
+        ...
+
+
+class Publisher(Protocol):
+    def ensure(self, record: PublishNotes, description: str) -> tuple[Result, str]:
+        """Write one description, safe to run twice (SPEC-023-R3)."""
         ...

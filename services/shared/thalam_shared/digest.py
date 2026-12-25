@@ -8,6 +8,7 @@ the day. Names are the graph's own and never carry a Jira summary or any free te
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, timedelta
 
 from thalam_shared.graph import Graph, in_freeze
@@ -23,7 +24,7 @@ def _touches(first: date, last: date, a: date, b: date) -> bool:
     return first <= b and last >= a
 
 
-def week(g: Graph, start: date) -> list[str]:
+def week(g: Graph, start: date, no_window: Sequence[str] = ()) -> list[str]:
     end = start + timedelta(days=DAYS - 1)
     flying = [r for r in g.releases if r.in_flight]
     out = [f"Release calendar, {start} to {end}"]
@@ -44,4 +45,6 @@ def week(g: Graph, start: date) -> list[str]:
             hit = ", ".join(w.name for w in g.windows
                             if _touches(w.starts, w.ends, r.window[0], r.window[1]))
             out.append(f"Conflict: {r.label}, {r.window[0]} to {r.window[1]}, touches {hit}")
+    if no_window:
+        out.append("No change window found for: " + ", ".join(no_window))
     return out

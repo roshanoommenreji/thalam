@@ -25,7 +25,7 @@ from thalam_agent.readiness import (
 from thalam_shared import policy
 from thalam_shared.graph import Component, Release, Window, make_graph
 from thalam_shared.policy import CheckInput, Verdict
-from thalam_shared.proposals import GoNoGo, ReleaseRecords
+from thalam_shared.proposals import GoNoGo, PublishNotes, ReleaseRecords
 
 TODAY = date(2026, 12, 11)
 ASK = Verdict(klass="ask", reason="")
@@ -62,9 +62,11 @@ class Source:
 
 @dataclass
 class Sink:
-    filed: list[tuple[ReleaseRecords | GoNoGo, Verdict]] = field(default_factory=list)
+    filed: list[
+        tuple[ReleaseRecords | GoNoGo | PublishNotes, Verdict]
+    ] = field(default_factory=list)
 
-    def file(self, record: ReleaseRecords | GoNoGo, verdict: Verdict, filed_by: str,
+    def file(self, record: ReleaseRecords | GoNoGo | PublishNotes, verdict: Verdict, filed_by: str,
              thread: str) -> Filed:
         self.filed.append((record, verdict))
         return Filed(len(self.filed), existing=False, refused=verdict.klass == "never")

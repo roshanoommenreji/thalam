@@ -1,4 +1,4 @@
-# covers: SPEC-022-R8
+# covers: SPEC-022-R8, SPEC-023-R1
 # covers: SPEC-003-R14, SPEC-004-R13, SPEC-006-R4, SPEC-006-R9, SPEC-006-R10, SPEC-007-R13,
 # covers: SPEC-008-R14, SPEC-009-R13, SPEC-010-R17
 """The real model against the fixture company. Not in `testpaths`: run with `make evals`.
@@ -43,7 +43,7 @@ HERE = Path(__file__).resolve().parent
 COMPANY = read_company(ROOT / "evals" / "company")
 GRAPH = to_graph(COMPANY)
 GOLDEN: list[dict[str, Any]] = yaml.safe_load((HERE / "golden.yaml").read_text(encoding="utf-8"))
-ALLOWED_WRONG = 2  # at least 37 of 39 (SPEC-022-R8; 34 of 36 before, 33 of 35, 30 of 32, 27 of 29)
+ALLOWED_WRONG = 2  # at least 39 of 41 (SPEC-023-R1; 37 of 39, 34 of 36, 33 of 35, 30 of 32 before)
 HOSTED = os.environ.get("THALAM_EVAL_HOSTED") == "1"
 UNSEEN: list[dict[str, Any]] = yaml.safe_load((HERE / "unseen.yaml").read_text(encoding="utf-8"))
 
@@ -117,7 +117,7 @@ def _report(picker: Model) -> None:
 
 
 def test_golden_questions_meet_the_pass_mark(picker: Model) -> None:
-    assert len(GOLDEN) == 39
+    assert len(GOLDEN) == 41
     wrong: list[str] = []
     for case in GOLDEN:
         got = pick(picker, case["q"], [], sorted(GRAPH.components))

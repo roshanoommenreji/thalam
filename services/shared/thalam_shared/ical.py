@@ -7,14 +7,16 @@ people chose, so it is cleaned of control characters and escaped the way RFC 554
 says; a newline in a name becomes the two characters `\\n` and can never start a new property.
 Lines are folded at 75 octets (section 3.1), never inside a UTF-8 character.
 
-Not in this feed: ServiceNow change windows. They are read by the readiness gate, not stored in the
-graph, so a feed built from Postgres alone cannot know them (SPEC-010 amended at build).
+ServiceNow change windows (SPEC-023-R5) are not stored in the graph, so the caller reads them
+(with the read-only ServiceNow account) and passes them to `change_events`. A change whose number
+is not plain, or whose window does not parse, is a gap named in the weekly digest, never an event.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -38,13 +40,52 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9.]+", "-", text.lower()).strip("-")
 
 
-def events(g: Graph) -> list[Event]:
+@dataclass(frozen=True)
+class ChangeWindow:
+    """One change request's planned window, as ServiceNow displays it: `YYYY-MM-DD HH:MM:SS`."""
+
+    number: str
+    start: str
+    end: str
+
+
+_NUMBER = re.compile(r"[A-Z]{3}[0-9]{5,10}")
+_STAMP = "%Y-%m-%d %H:%M:%S"
+
+
+def change_events(g: Graph, changes: Mapping[str, ChangeWindow | None]
+                  ) -> tuple[list[Event], list[str]]:
+    """(events, gaps) for the releases in flight. `changes` is keyed by the release label,
+    `component version`. A gap is a release with no usable window, named for the digest."""
+    found: list[Event] = []
+    gaps: list[str] = []
+    for r in g.releases:
+        if not r.in_flight:
+            continue
+        w = changes.get(r.label)
+        try:
+            if w is None or not _NUMBER.fullmatch(w.number):
+                raise ValueError("no plain change number")
+            start, end = datetime.strptime(w.start, _STAMP), datetime.strptime(w.end, _STAMP)
+            if end < start:
+                raise ValueError("ends before it starts")
+        except ValueError:
+            gaps.append(r.label)
+            continue
+        found.append(Event(f"change-{_slug(w.number)}-{start:%Y%m%d}@{DOMAIN}",
+                           f"Change {w.number} for {r.label}, {start:%H:%M} to {end:%H:%M}",
+                           start.date(), end.date(), "CHANGE"))
+    return found, sorted(gaps)
+
+
+def events(g: Graph, extra: Sequence[Event] = ()) -> list[Event]:
     out = [Event(f"release-{_slug(r.component)}-{_slug(r.version)}@{DOMAIN}",
                  f"Release {r.label} ({r.state})", r.window[0], r.window[1], "RELEASE")
            for r in g.releases if r.in_flight]
     out += [Event(f"{w.kind}-{_slug(w.name)}-{w.starts:%Y%m%d}@{DOMAIN}",
                   f"{w.kind.capitalize()}: {w.name}", w.starts, w.ends, w.kind.upper())
             for w in g.windows]
+    out += list(extra)
     return sorted(out, key=lambda e: (e.first, e.uid))
 
 

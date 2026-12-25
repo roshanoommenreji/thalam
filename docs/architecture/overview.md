@@ -298,8 +298,14 @@ draft says so. Nothing is published: a draft is a stored row.
   "what is going out this week?" runs the digest function `make calendar` prints.
 - **Cost:** ₹0. The local model words the lines; no hosted model is used (its routes allow only the pick).
 
-Not built yet: publishing notes (Confluence, Slack) or the feed through the executor; real Git
-adapters; ServiceNow change windows in the feed (the checker reads them, the graph does not store them).
+Publishing the notes (SPEC-023, built 2026-12-25): the chat files a `publish_notes` proposal naming the
+latest stored draft and a sha256 of its customer lines; a person approves; the executor re-reads the draft,
+refuses it if the hash or the age changed, and writes the customer lines to the Jira version's description
+(`jira.publish_notes`, the executor's existing token, nothing else). `make calendar CHANGES=1` adds each
+release's ServiceNow change window to the feed, read with the read-only account; a release with no usable
+window is named in the digest.
+
+Not built yet: publishing notes to Confluence or Slack; real Git adapters.
 
 ## Built today: Phase 6, the post-release watch
 

@@ -36,6 +36,8 @@ class Candidate:
     watch_run_id: int = 0  # for a close: the watch run it cites, 0 otherwise
     watch_verdict: str = ""
     watch_fresh: bool = False  # the watch was young enough when the proposal was filed
+    notes_id: int = 0  # for a publish: the notes draft it was filed for, 0 otherwise
+    notes_hash: str = ""  # and the hash of that draft's customer lines (SPEC-023-R2)
 
     def done(self, step: str) -> bool:
         return any(s == step and r in ("done", "already_done") for s, r in self.steps)
@@ -65,7 +67,8 @@ CANDIDATES = text("""
            p.kind, coalesce(cr.verdict, ''),
            coalesce(p.at - cr.at <= make_interval(mins => :max_age), false) AS fresh,
            coalesce(p.watch_run_id, 0), coalesce(w.verdict, ''),
-           coalesce(p.at - w.at <= make_interval(mins => :watch_age), false) AS watch_fresh
+           coalesce(p.at - w.at <= make_interval(mins => :watch_age), false) AS watch_fresh,
+           coalesce(p.notes_id, 0), coalesce(p.notes_hash, '')
     FROM proposal p
     LEFT JOIN decision d ON d.proposal_id = p.id
     LEFT JOIN check_run cr ON cr.id = p.check_run_id
@@ -98,7 +101,7 @@ def candidates(connection: Connection, minutes: int, max_age: int = 60) -> list[
                 failed.pop(number, None)
     return [Candidate(row[0], row[1], row[2], row[3], row[4], bool(row[5]),
                       tuple(steps[row[0]]), failed.get(row[0]), row[6], row[7], bool(row[8]),
-                      row[9], row[10], bool(row[11]))
+                      row[9], row[10], bool(row[11]), row[12], row[13])
             for row in rows]
 
 
@@ -123,3 +126,38 @@ def record_released(connection: Connection, component: str, version: str) -> Non
 def record_outcome(connection: Connection, number: int, result: str) -> None:
     connection.execute(text("INSERT INTO outcome (proposal_id, result) VALUES (:id, :result)"),
                        {"id": number, "result": result})
+
+
+@dataclass(frozen=True)
+class Draft:
+    """A stored notes draft as the executor sees it at the moment of writing (SPEC-023-R2)."""
+
+    customer: tuple[str, ...]  # the customer lines, in order
+    template_used: bool  # the model did not write the draft, or a customer line is a template
+    fresh: bool  # young enough, by the database's clock
+    same_release: bool  # the draft belongs to the proposal's own release
+
+
+DRAFT = text("""
+    SELECT n.drafted_by, (n.at > now() - make_interval(mins => :max)) AS fresh,
+           (k.name = :c AND r.version = :v) AS same
+    FROM release_notes n JOIN release r ON r.id = n.release_id
+    JOIN component k ON k.id = r.component_id WHERE n.id = :i
+""")
+DRAFT_LINES = text("""
+    SELECT text, fallback FROM release_note_line
+    WHERE notes_id = :i AND audience = 'customer' ORDER BY position
+""")
+
+
+def read_draft(connection: Connection, notes_id: int, component: str, version: str,
+               max_age: int) -> Draft | None:
+    """The draft's customer lines as they are now, or None when there is no such draft."""
+    head = connection.execute(DRAFT, {"i": notes_id, "c": component, "v": version,
+                                      "max": max_age}).first()
+    if head is None:
+        return None
+    lines = connection.execute(DRAFT_LINES, {"i": notes_id}).all()
+    return Draft(tuple(str(row[0]) for row in lines),
+                 head[0] == "template" or any(bool(row[1]) for row in lines),
+                 bool(head[1]), bool(head[2]))

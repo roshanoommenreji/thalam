@@ -1,4 +1,4 @@
-# K1: release-graph schema (Postgres, migrations 0001 to 0009)
+# K1: release-graph schema (Postgres, migrations 0001 to 0011)
 
 > **Live: frozen from day one.** Approved at G-truth (PR #26); extended by ACR-004 (ARCH-2.1), ACR-005 (ARCH-2.2), ACR-006 (ARCH-2.3), ACR-008 (ARCH-2.5), ACR-009 (ARCH-2.6), ACR-010 (ARCH-2.7) and ACR-011 (ARCH-2.8). Provider:
 > C02 `release-store`. Source of truth is `migrations/versions/0001_release_graph.py`,
@@ -97,3 +97,8 @@ Revision `0009` (`down_revision = '0008'`, ACR-012, SPEC-011):
   `check_run_id` is now set exactly for `release_go` and `release_no_go`.
 - `execution.step` also accepts `jira.release_version`, `servicenow.close_change` and
   `rollback.recommend`. Twenty-four tables.
+
+Revision `0011` (`down_revision = '0010'`, ACR-022, SPEC-023):
+
+- `proposal.notes_id` fk `release_notes` `?` and `proposal.notes_hash` text `?` (64 lowercase hex, check `notes_hash_shape`), both set exactly for the kind `publish_notes` (checks `notes_id` and `notes_hash`). The hash is of the draft's customer lines, so the executor can refuse a draft that changed after approval.
+- `proposal.kind` also accepts `publish_notes`; `execution.step` also accepts `jira.publish_notes`. No new table: twenty-five tables, as before.

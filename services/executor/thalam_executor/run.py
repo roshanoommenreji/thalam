@@ -24,11 +24,16 @@ from thalam_shared.proposals import (
     KIND_CLOSE_ISSUES,
     KIND_GO,
     KIND_NO_GO,
+    KIND_PUBLISH,
     STEP_GO,
+    STEP_PUBLISH,
     STEP_ROLLBACK,
     STEPS,
     CloseRelease,
+    PublishNotes,
     ReleaseRecords,
+    notes_description,
+    notes_hash,
 )
 
 from thalam_executor import gate, store
@@ -43,7 +48,7 @@ MODES = (DRY_RUN, LIVE)
 
 def run_once(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Any] | None,
              mode: str, minutes: int, classify: Classify = policy.classify,
-             max_age: int = 60) -> list[str]:
+             max_age: int = 60, notes_max_age: int = 60) -> list[str]:
     """Process every proposal that needs it. Returns plain report lines."""
     if mode not in MODES:
         raise ValueError(f"EXECUTOR_MODE must be {DRY_RUN} or {LIVE}")
@@ -62,12 +67,13 @@ def run_once(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Any] | N
                 store.record_outcome(connection, candidate.number, verdict.outcome)
             report.append(f"{label}: {verdict.outcome}")
             continue
-        report.append(f"{label}: {_act(begin, read_graph, writers, mode, candidate, classify)}")
+        done = _act(begin, read_graph, writers, mode, candidate, classify, notes_max_age)
+        report.append(f"{label}: {done}")
     return report
 
 
 def _act(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Any] | None, mode: str,
-         c: store.Candidate, classify: Classify) -> str:
+         c: store.Candidate, classify: Classify, notes_max_age: int = 60) -> str:
     record = ReleaseRecords(c.component, c.version)  # validated again, from the database
     with read_graph() as graph:
         try:
@@ -77,6 +83,8 @@ def _act(begin: Begin, read_graph: ReadGraph, writers: Mapping[str, Any] | None,
             state, frozen = "unknown", False  # the policy turns this into never/unknown
     if c.kind in (KIND_GO, KIND_NO_GO):
         return _record_go(begin, mode, c, state, frozen, classify)
+    if c.kind == KIND_PUBLISH:
+        return _publish(begin, writers, mode, c, state, frozen, classify, notes_max_age)
     if c.kind in (KIND_CLOSE, KIND_CLOSE_ISSUES):
         return _close(begin, writers, mode, c, state, frozen, classify)
     taken: list[str] = []
@@ -189,3 +197,54 @@ def _close(begin: Begin, writers: Mapping[str, Any] | None, mode: str, c: store.
             store.record_outcome(connection, c.number, "done")
         taken.append("done")
     return "; ".join(taken) or "nothing to do"
+
+
+def _publish(begin: Begin, writers: Mapping[str, Any] | None, mode: str, c: store.Candidate,
+             state: str, frozen: bool, classify: Classify, notes_max_age: int) -> str:
+    """Write the approved customer notes to the Jira version (SPEC-023-R2, R3).
+
+    Approval is not the last word: at the moment of writing the policy is asked again, and the
+    draft is read again and must still be the one approved (same hash), young enough, and from the
+    same release. Any failing ends the proposal as `refused` and calls nothing."""
+    record = PublishNotes(c.component, c.version, c.notes_id, c.notes_hash)  # validated again
+    said = classify(STEP_PUBLISH, state, frozen)
+    if said.klass != "ask":
+        with begin() as connection:
+            store.record_outcome(connection, c.number, "refused")
+        return f"refused by policy before {STEP_PUBLISH}: {said.reason}"
+    if not c.done(STEP_PUBLISH):
+        with begin() as connection:
+            draft = store.read_draft(connection, record.notes_id, c.component, c.version,
+                                     notes_max_age)
+        why = ("draft_missing" if draft is None else "other_release" if not draft.same_release
+               else "draft_stale" if not draft.fresh
+               else "no_customer_lines" if not draft.customer
+               else "draft_changed" if notes_hash(draft.customer) != record.notes_hash else "")
+        if draft is None or why:
+            with begin() as connection:
+                store.record_outcome(connection, c.number, "refused")
+            return f"refused before {STEP_PUBLISH}: {why}"
+        if mode == DRY_RUN:
+            if c.has(STEP_PUBLISH, "would_do"):
+                return "nothing to do"
+            with begin() as connection:
+                store.record_execution(connection, c.number, STEP_PUBLISH, "would_do", "dry-run")
+            return f"would do {STEP_PUBLISH}"
+        assert writers is not None  # run_once checked
+        description = notes_description(draft.customer, draft.template_used)
+        try:
+            result, detail = writers[STEP_PUBLISH].ensure(record, description)
+        except StepFailed as exc:
+            with begin() as connection:
+                store.record_execution(connection, c.number, STEP_PUBLISH, "failed", exc.detail)
+            return f"{STEP_PUBLISH} failed ({exc.detail}); it will be tried again"
+        with begin() as connection:
+            store.record_execution(connection, c.number, STEP_PUBLISH, result, detail)
+        step_text = f"{STEP_PUBLISH} {result}"
+    else:
+        step_text = f"{STEP_PUBLISH} already recorded"
+    if mode == LIVE:
+        with begin() as connection:
+            store.record_outcome(connection, c.number, "done")
+        return f"{step_text}; done"
+    return step_text

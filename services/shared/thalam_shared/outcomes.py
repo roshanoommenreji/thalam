@@ -13,6 +13,7 @@ from thalam_shared.proposals import (
     KIND_CLOSE_ISSUES,
     KIND_GO,
     KIND_NO_GO,
+    KIND_PUBLISH,
     ReleaseRecords,
 )
 
@@ -52,11 +53,22 @@ ISSUES_WORDS = CLOSE_WORDS | {
 }
 
 
+# Publishing a stored draft's customer notes (SPEC-023): it writes one Jira field and nothing else.
+PUBLISH_WORDS = {
+    "done": "approved and done: the customer notes were written to the Jira version",
+    "denied": "denied: nothing was published",
+    "expired": "expired: nobody decided in time, so nothing was published",
+    "partial": "approved, but only part was done: see make proposals",
+    "failed": "approved, but it failed: see make proposals",
+    "refused": "refused: the draft changed or went stale, or policy said no; nothing was published",
+}
+
+
 def words_for(kind: str) -> dict[str, str]:
     """The outcome words for a proposal kind. A kind with no table of its own gets the release
     records words, which is what every proposal before SPEC-009 was."""
     tables = {KIND_GO: GO_WORDS, KIND_NO_GO: GO_WORDS, KIND_CLOSE: CLOSE_WORDS,
-              KIND_CLOSE_ISSUES: ISSUES_WORDS}
+              KIND_CLOSE_ISSUES: ISSUES_WORDS, KIND_PUBLISH: PUBLISH_WORDS}
     return tables.get(kind, OUTCOME_WORDS)
 
 

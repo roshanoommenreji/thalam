@@ -379,3 +379,20 @@ test_the_freeze_exemption_is_only_for_the_close_steps if {
 		}
 	}
 }
+
+test_publishing_notes_is_ask_even_in_a_freeze_or_for_a_released_release if {
+	every state in ["planned", "verifying", "released"] {
+		policy.decision == {"class": "ask", "reason": ""} with input as {
+			"step": "jira.publish_notes",
+			"release": {"state": state, "in_freeze": true},
+		}
+	}
+}
+
+test_publishing_notes_with_an_unreadable_release_is_never_unknown if {
+	policy.decision == {"class": "never", "reason": "unknown"} with input as {"step": "jira.publish_notes"}
+	policy.decision == {"class": "never", "reason": "unknown"} with input as {
+		"step": "jira.publish_notes",
+		"release": {"state": "nonsense", "in_freeze": false},
+	}
+}

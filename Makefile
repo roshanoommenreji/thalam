@@ -65,7 +65,7 @@ notes: ## Draft a release's notes, stored with cites: make notes COMPONENT=payme
 
 .PHONY: calendar
 calendar: ## Write thalam-calendar.ics (iCal) and print this week's digest (SPEC-010-R11)
-	uv run python -m thalam_noter.feed
+	uv run python -m thalam_noter.feed $(if $(CHANGES),--change-windows)
 
 .PHONY: approver
 approver: ## Run the Slack approver: cards, reminders, clicks. Ask Roshan first (SPEC-008-R1)

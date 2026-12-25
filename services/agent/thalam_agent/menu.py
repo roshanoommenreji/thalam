@@ -26,6 +26,7 @@ class Lookup(StrEnum):
     WATCH = "watch"
     CALENDAR = "calendar"
     DORA = "dora"
+    PROPOSE_PUBLISH_NOTES = "propose_publish_notes"
     NONE = "none"
 
 
@@ -61,11 +62,20 @@ MENU = {
                   "history, it computes nothing new and changes nothing"),
     Lookup.NONE: "anything else",
 }
+# A lookup chosen by a fixed rule in pick.py, never by the model: the model's menu stays short
+# (a small model confuses a 15th choice with the others), and a request to publish is an imperative
+# the rule can read exactly. It is not in MENU, so the model is not offered it (SPEC-023-R1).
+RULE_ONLY = {
+    Lookup.PROPOSE_PUBLISH_NOTES: (
+        "publish, post, put or send the release notes of one release: a proposal to write its "
+        "customer notes to the Jira version, for a person to approve; it publishes nothing itself"),
+}
 NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE,
                            Lookup.PROPOSE_RELEASE, Lookup.READINESS, Lookup.PROPOSE_GO_NO_GO,
-                           Lookup.NOTES, Lookup.WATCH})
+                           Lookup.NOTES, Lookup.WATCH, Lookup.PROPOSE_PUBLISH_NOTES})
 # These act on one release, so the person must have written which one in this very question.
-PROPOSALS = frozenset({Lookup.PROPOSE_RELEASE, Lookup.PROPOSE_GO_NO_GO})
+PROPOSALS = frozenset({Lookup.PROPOSE_RELEASE, Lookup.PROPOSE_GO_NO_GO,
+                       Lookup.PROPOSE_PUBLISH_NOTES})
 TAKES_COMPONENT = NEEDS_RELEASE | {Lookup.UPSTREAM, Lookup.DOWNSTREAM, Lookup.RELEASES}
 
 
@@ -81,7 +91,8 @@ def schema(components: Sequence[str]) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": {
-            "lookup": {"type": "string", "enum": [lookup.value for lookup in Lookup]},
+            "lookup": {"type": "string", "enum": [lookup.value for lookup in Lookup
+                                       if lookup not in RULE_ONLY]},
             "component": {"type": "string", "enum": ["", *components]},
             "version": {"type": "string"},
         },

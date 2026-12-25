@@ -21,9 +21,11 @@ import psycopg
 from sqlalchemy.exc import SQLAlchemyError
 from thalam_shared.console import utf8_output
 from thalam_shared.env import MissingSetting, setting
+from thalam_shared.notes_age import notes_max_age_minutes
 from thalam_shared.proposals import (
     STEP_CLOSE,
     STEP_JIRA,
+    STEP_PUBLISH,
     STEP_RELEASE,
     STEP_SNOW,
     expiry_minutes,
@@ -31,7 +33,7 @@ from thalam_shared.proposals import (
 )
 
 from thalam_executor import run, store
-from thalam_executor.jira_write import JiraReleaser, JiraWriter
+from thalam_executor.jira_write import JiraPublisher, JiraReleaser, JiraWriter
 from thalam_executor.snow_write import SnowCloser, SnowWriter
 
 PAUSE_SECONDS = 10
@@ -65,7 +67,8 @@ def writers_from() -> Mapping[str, Any]:
     snow = (_real("SERVICENOW_BASE_URL"), _real("SERVICENOW_WRITE_USER"),
             _real("SERVICENOW_WRITE_PASSWORD"))
     return {STEP_JIRA: JiraWriter(*jira), STEP_SNOW: SnowWriter(*snow),
-            STEP_RELEASE: JiraReleaser(*jira), STEP_CLOSE: SnowCloser(*snow)}
+            STEP_RELEASE: JiraReleaser(*jira), STEP_CLOSE: SnowCloser(*snow),
+            STEP_PUBLISH: JiraPublisher(*jira)}
 
 
 def watch_seconds() -> int:
@@ -99,7 +102,8 @@ def main(argv: list[str] | None = None) -> int:
               + (" (nothing is sent anywhere)" if mode == run.DRY_RUN else ""), flush=True)
         while True:
             for line in run.run_once(store.begin_executor, store.read_graph, writers, mode,
-                                     minutes, max_age=readiness_max_age_minutes()):
+                                     minutes, max_age=readiness_max_age_minutes(),
+                                     notes_max_age=notes_max_age_minutes()):
                 print(line, flush=True)
             if not (args.loop or args.watch):
                 return 0
