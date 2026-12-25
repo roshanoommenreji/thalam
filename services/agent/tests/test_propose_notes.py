@@ -9,7 +9,14 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from thalam_agent.lookups import Facts, run
-from thalam_agent.menu import MENU, NEEDS_RELEASE, PROPOSALS, Lookup, Pick
+from thalam_agent.menu import (
+    MENU,
+    NEEDS_RELEASE,
+    PROPOSALS,
+    RULE_ONLY,
+    Lookup,
+    Pick,
+)
 from thalam_agent.notes import LatestNotes, NotesUnavailable, StoredLine
 from thalam_agent.proposals import Filed
 from thalam_shared.graph import Component, Release, make_graph
@@ -76,10 +83,10 @@ def test_the_chat_files_a_publish_proposal_and_publishes_nothing() -> None:
     assert "draft 7" in facts.lines[0] and "nothing has been published" in " ".join(facts.lines)
 
 
-def test_the_menu_says_it_publishes_nothing_and_needs_the_release_spelled_out() -> None:
+def test_it_is_rule_chosen_says_it_publishes_nothing_and_needs_the_release_spelled_out() -> None:
     assert Lookup.PROPOSE_PUBLISH_NOTES in PROPOSALS | NEEDS_RELEASE
-    assert Lookup.PROPOSE_PUBLISH_NOTES in PROPOSALS and "publishes nothing" in MENU[
-        Lookup.PROPOSE_PUBLISH_NOTES]
+    assert "publishes nothing" in RULE_ONLY[Lookup.PROPOSE_PUBLISH_NOTES]
+    assert Lookup.PROPOSE_PUBLISH_NOTES not in MENU
 
 
 def test_no_draft_a_stale_draft_or_no_customer_line_files_nothing() -> None:

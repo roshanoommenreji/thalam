@@ -66,3 +66,8 @@ ROADMAP's Phase 5 line is ticked; README, journal, vault and dashboard are updat
 
 Hours · pages reviewed · defects after merge · tokens used · did the spec catch anything the old way
 would have missed?
+
+## Amended at build (2026-12-25)
+
+- **R1, how the chat picks it.** The real small pick model confused a new menu entry with `notes` and made two older lookups worse in CI (5 wrong of 41, allowed 2). So the model is not offered `propose_publish_notes`: a fixed rule in `pick.py` routes a question that *starts* with publish, post, put or send and names notes, and the release must still be spelled out. A question such as "what notes were published?" stays a read. Roshan approved this, 2026-12-25.
+- **R2, the hash.** The proposal carries a sha256 of the draft's customer lines (`proposal.notes_hash`), as written in R2.

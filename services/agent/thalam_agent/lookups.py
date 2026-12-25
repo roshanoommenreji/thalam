@@ -33,7 +33,7 @@ from thalam_agent.dates import find_range
 from thalam_agent.dora import DoraSource, DoraUnavailable
 from thalam_agent.jira import JiraSource, JiraUnavailable
 from thalam_agent.knowledge import KnowledgeSource, KnowledgeUnavailable
-from thalam_agent.menu import MENU, NEEDS_RELEASE, Lookup, Pick
+from thalam_agent.menu import MENU, NEEDS_RELEASE, RULE_ONLY, Lookup, Pick
 from thalam_agent.notes import NotesSource, NotesUnavailable
 from thalam_agent.proposals import Filed, ProposalSink
 from thalam_agent.readiness import ReadinessSource, ReadinessUnavailable
@@ -465,7 +465,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
     name = pick.component
     if pick.lookup is Lookup.NONE:
         return _refused("I can answer these", *(
-            meaning for lookup, meaning in MENU.items() if lookup is not Lookup.NONE))
+            meaning for lookup, meaning in (MENU | RULE_ONLY).items()
+            if lookup is not Lookup.NONE))
     if pick.lookup is Lookup.RELEASE_ORDER:
         return _from_graph(g, "In flight, in a safe order", ["order"])
     if pick.lookup is Lookup.RELEASES:
