@@ -9,10 +9,12 @@
     },
     "freeOnlyKinds": {
       "type": "Array",
+      "defaultValue": ["ContentSafety"],
       "metadata": {"displayName": "Free-tier-only kinds", "description": "Kinds that may exist only on a free tier."}
     },
     "freeSkus": {
       "type": "Array",
+      "defaultValue": [],
       "metadata": {"displayName": "Free tiers", "description": "SKU names that cost nothing, such as F0."}
     }
   },

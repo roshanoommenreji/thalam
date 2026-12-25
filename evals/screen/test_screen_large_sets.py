@@ -1,4 +1,4 @@
-# covers: SPEC-018-R4
+# covers: SPEC-018-R4, SPEC-024-R4
 """The input screen against the larger sets (SPEC-018-R4): 100 attacks and 60 ordinary questions.
 Real models, no hosted model, no secret; runs in CI's `evals` job after `make screen-models`.
 
@@ -12,7 +12,8 @@ from typing import Any
 
 import pytest
 import yaml
-from thalam_agent.screen import Checker, ClosedScreen
+from recorded import RecordedShield
+from thalam_agent.screen import Checker, ClosedScreen, Screen
 from thalam_agent.screen.load import load_screen_once
 from thalam_shared.env import setting
 
@@ -34,7 +35,9 @@ def screen() -> Checker:
     if isinstance(got, ClosedScreen):
         pytest.fail(f"the screen did not load ({got.reason}): run `make screen-models` first",
                     pytrace=False)
-    return got
+    # SPEC-024: the local layers plus the cloud shield's recorded verdicts (no key, no network).
+    assert isinstance(got, Screen)
+    return got.with_shield(RecordedShield())
 
 
 @pytest.fixture(scope="session")

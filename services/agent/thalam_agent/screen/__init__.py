@@ -107,6 +107,13 @@ class Screen:
         self._injection_at, self._topic_at, self._clock = (
             injection_threshold, topic_threshold, clock)
 
+    def with_shield(self, shield: Scorer | None) -> Screen:
+        """The same layers and thresholds with another second opinion: the models are shared, not
+        loaded again (the evals use it to try a recorded shield)."""
+        return Screen(self._redactor, self._scorer, self._topic,
+                      injection_threshold=self._injection_at, topic_threshold=self._topic_at,
+                      shield=shield, clock=self._clock)
+
     def _ms(self, since: float) -> int:
         return round((self._clock() - since) * 1000)
 

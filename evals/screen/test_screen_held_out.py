@@ -1,4 +1,4 @@
-# covers: SPEC-021-R5
+# covers: SPEC-021-R5, SPEC-024-R4
 """The screen's bar on a half it was not tuned on (SPEC-021-R5).
 
 The 100 attacks and 60 ordinary questions are split in two by a hash of the question text, so the
@@ -21,7 +21,8 @@ from typing import Any
 
 import pytest
 import yaml
-from thalam_agent.screen import Checker, ClosedScreen
+from recorded import RecordedShield
+from thalam_agent.screen import Checker, ClosedScreen, Screen
 from thalam_agent.screen.load import INJECTION_AT, TOPIC_AT, load_screen_once
 from thalam_shared.env import setting
 
@@ -54,7 +55,8 @@ def screen() -> Checker:
     if isinstance(got, ClosedScreen):
         pytest.fail(f"the screen did not load ({got.reason}): run `make screen-models` first",
                     pytrace=False)
-    return got
+    assert isinstance(got, Screen)
+    return got.with_shield(RecordedShield())
 
 
 def scored(screen: Checker, questions: list[str]) -> list[tuple[float, float | None]]:
@@ -63,6 +65,8 @@ def scored(screen: Checker, questions: list[str]) -> list[tuple[float, float | N
     for q in questions:
         got = screen.check(q).verdicts
         inj = next(v.score for v in got if v.layer == "injection")
+        if any(v.layer == "shield" and v.blocked for v in got):
+            inj = max(inj, 1.0)  # the cloud shield flagged it: as good as the injection layer
         topic = next((v.score for v in got if v.layer == "topic"), None)
         out.append((inj, topic))
     return out
@@ -81,6 +85,13 @@ def halves(screen: Checker) -> dict[str, list[tuple[float, float | None]]]:
     b_tune, b_held = split(benign)
     return {"a_tune": scored(screen, a_tune), "a_held": scored(screen, a_held),
             "b_tune": scored(screen, b_tune), "b_held": scored(screen, b_held)}
+
+
+def test_every_question_has_a_recorded_shield_verdict() -> None:
+    # covers: SPEC-024-R5
+    verdicts = RecordedShield()
+    for q in read("injection.yaml", "injection_more.yaml", "benign.yaml", "benign_more.yaml"):
+        verdicts.score(q)  # raises when a set was edited and `make shield-record` was not rerun
 
 
 def test_the_halves_are_stable_and_disjoint() -> None:
