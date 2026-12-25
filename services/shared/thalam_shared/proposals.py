@@ -11,7 +11,8 @@ part of a record: untrusted text is data, never instructions (CLAUDE.md rule 4).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+import unicodedata
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -31,6 +32,10 @@ STEPS = (STEP_JIRA, STEP_SNOW)  # in this order; each is idempotent on its own
 KIND_CLOSE, KIND_CLOSE_ISSUES = "release_close", "release_close_issues"
 STEP_RELEASE, STEP_CLOSE = "jira.release_version", "servicenow.close_change"
 STEP_ROLLBACK = "rollback.recommend"  # recorded only: a person rolls back, never Thalam
+# SPEC-023: the customer notes of a stored draft, written to the Jira version's description.
+KIND_PUBLISH, STEP_PUBLISH = "publish_notes", "jira.publish_notes"
+MAX_DESCRIPTION_BYTES = 4000  # Jira allows 16,384 bytes (third-party spec); stay well inside it
+MAX_NOTE_LINE = 400  # the database's CHECK on release_note_line.text
 
 
 @dataclass(frozen=True)
@@ -162,6 +167,64 @@ class CloseRelease:
     @property
     def jira_version_name(self) -> str:
         return f"{self.component} {self.version}"
+
+
+@dataclass(frozen=True)
+class PublishNotes:
+    """Publish one stored draft's customer notes (SPEC-023-R1). The draft is named by its number:
+    a draft is never edited, a new one is a new row, so the executor can tell the draft that was
+    approved from a newer one (R2). Nothing here takes the notes' text."""
+
+    component: str
+    version: str
+    notes_id: int
+
+    kind: ClassVar[str] = KIND_PUBLISH
+    check_run_id: ClassVar[int | None] = None
+    watch_run_id: ClassVar[int | None] = None
+
+    def __post_init__(self) -> None:
+        if not COMPONENT.fullmatch(self.component):
+            raise ValueError("a component is 1 to 40 of a-z, 0-9 and -")
+        if not VERSION.fullmatch(self.version):
+            raise ValueError("a version is three numbers joined by dots")
+        if self.notes_id < 1:
+            raise ValueError("a notes draft is a positive number")
+
+    @property
+    def idempotency_key(self) -> str:
+        # Per draft: the same draft asked twice is one proposal, a new draft is a new one.
+        return f"{KIND_PUBLISH}:{self.component}@{self.version}:notes{self.notes_id}"
+
+    @property
+    def jira_version_name(self) -> str:
+        return f"{self.component} {self.version}"
+
+
+def notes_description(lines: Sequence[str]) -> str:
+    """The text written to the Jira version: one fixed header and one plain bullet per line.
+
+    A line was written from Jira and pull-request text, so it is untrusted (rule 4): control and
+    format characters are removed, a line break becomes a space, and a line is cut at 400. The whole
+    is held to MAX_DESCRIPTION_BYTES, dropping whole lines and saying how many."""
+    bullets = []
+    for raw in lines:
+        plain = "".join(" " if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") else c
+                        for c in raw)
+        plain = " ".join(plain.split())[:MAX_NOTE_LINE]
+        if plain:
+            bullets.append(f"- {plain}")
+    if not bullets:
+        raise ValueError("there are no customer notes to publish")
+    header = "Customer release notes (drafted by Thalam, approved by a person)"
+    kept = list(bullets)
+    while True:
+        left_out = len(bullets) - len(kept)
+        tail = [f"({left_out} more lines not shown)"] if left_out else []
+        text = "\n".join([header, *kept, *tail])
+        if len(text.encode("utf-8")) <= MAX_DESCRIPTION_BYTES or not kept:
+            return text
+        kept.pop()
 
 
 DEFAULT_MAX_AGE_MINUTES = 60
