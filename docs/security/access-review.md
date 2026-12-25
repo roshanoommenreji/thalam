@@ -39,12 +39,12 @@ name in `.env.example`. "Held by" is the pods that receive it on the VM; "laptop
 | `ENTRA_CLIENT_ID` | setting | gateway | names the sign-in app; an identifier, not a credential | none, because it is an identifier |
 | `ENTRA_CLIENT_SECRET` | secret | gateway | proves the gateway's identity to Entra so people can sign in | 2027-12-13 |
 | `ENTRA_TENANT_ID` | setting | gateway | names the directory; an identifier | none, because it is an identifier |
-| `JIRA_READ_TOKEN` | token | gateway, checker, noter | read scopes on the sandbox site only | unknown |
+| `JIRA_READ_TOKEN` | token | gateway, checker, noter | read scopes on the sandbox site only | 2027-01-31 |
 | `JIRA_SANDBOX_CLOUD_ID` | setting | gateway, executor, checker, noter | names the sandbox site | none, because it is an identifier |
 | `JIRA_SANDBOX_EMAIL` | setting | gateway, checker, noter | names the account the read token belongs to | none, because it is an identifier |
 | `JIRA_WRITE_TOKEN` | token | laptop; the executor only while staging is live | creates versions in one sandbox project; the previous one ended 2026-12-21 | 2027-01-17 |
 | `LANGFUSE_PUBLIC_KEY` | setting | laptop | identifies the trace project; public by design | none, because it is a public identifier |
-| `LANGFUSE_SECRET_KEY` | key | laptop | writes traces to Langfuse | unknown |
+| `LANGFUSE_SECRET_KEY` | key | laptop | writes traces to Langfuse | 2027-01-31 |
 | `LLM_MONTHLY_TOKEN_BUDGET_USD` | setting | laptop | a number, at most 10: the router's cap | none, because it is a number, not a credential |
 | `POSTGRES_DB` | setting | postgres, seed, gateway, approver, executor, checker, noter, watcher, purger, deploy | names the database | none, because it is a name |
 | `POSTGRES_PASSWORD` | password | postgres, seed | the database owner: everything | none, because the staging database is deleted after every session |
@@ -52,13 +52,13 @@ name in `.env.example`. "Held by" is the pods that receive it on the VM; "laptop
 | `SEARCH_ADMIN_KEY` | key | laptop | manages a Foundry IQ search index (Phase 2, free tier) | none, because an Azure resource key has no expiry; rotate by regenerating it |
 | `SEARCH_QUERY_KEY` | key | laptop | reads a Foundry IQ search index | none, because an Azure resource key has no expiry; rotate by regenerating it |
 | `SERVICENOW_BASE_URL` | setting | executor, checker | names the sandbox instance; the value stays out of git | none, because it is an identifier |
-| `SERVICENOW_READ_PASSWORD` | password | checker | the read-only sandbox account | unknown |
+| `SERVICENOW_READ_PASSWORD` | password | checker | the read-only sandbox account | 2027-01-31 |
 | `SERVICENOW_READ_USER` | setting | checker | names the read-only account | none, because it is a name |
-| `SERVICENOW_SEED_PASSWORD` | password | laptop | seeds the sandbox once | unknown |
-| `SERVICENOW_WRITE_PASSWORD` | password | laptop; the executor only while staging is live | writes change requests in the sandbox | unknown |
+| `SERVICENOW_SEED_PASSWORD` | password | laptop | seeds the sandbox once | 2027-01-31 |
+| `SERVICENOW_WRITE_PASSWORD` | password | laptop; the executor only while staging is live | writes change requests in the sandbox | 2027-01-31 |
 | `SLACK_APPROVERS` | setting | approver | the allow-list of people who may approve | none, because it is a list, not a credential |
-| `SLACK_APP_TOKEN` | token | approver | Socket Mode connection, outbound only | unknown |
-| `SLACK_BOT_TOKEN` | token | approver | posts approval cards and app alerts | unknown |
+| `SLACK_APP_TOKEN` | token | approver | Socket Mode connection, outbound only | 2027-01-31 |
+| `SLACK_BOT_TOKEN` | token | approver | posts approval cards and app alerts | 2027-01-31 |
 | `SLACK_CHANNEL_ID` | setting | approver | names the channel it posts to | none, because it is an identifier |
 | `STAGING_SSH_KEY` | key | laptop | the path to the private key of the VM's one SSH user; the key stays in `~/.ssh` | none, because it is a path |
 | `THALAM_AGENT_PASSWORD` | password | seed, gateway | logs in as `thalam_agent` | none, because the staging database is deleted after every session |
@@ -71,6 +71,8 @@ name in `.env.example`. "Held by" is the pods that receive it on the VM; "laptop
 | `THALAM_READER_PASSWORD` | password | seed | logs in as `thalam_reader` | none, because the staging database is deleted after every session |
 | `THALAM_WATCHER_PASSWORD` | password | seed, watcher | logs in as `thalam_watcher` | none, because the staging database is deleted after every session |
 | `WEB_ALLOWED_USERS` | setting | gateway | who may sign in | none, because it is a list, not a credential |
+
+**Placeholder dates (2026-12-25).** Seven rows above end on 2027-01-31. That is a date to look again, not an expiry: nobody has read the real end date from the provider yet (the Jira read token, the Langfuse key, two Slack tokens, three ServiceNow passwords). On that day `make access-review` names them; read the real date, write it here, and delete this note.
 
 ## Azure role assignments
 
