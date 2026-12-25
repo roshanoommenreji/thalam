@@ -1,6 +1,6 @@
 # SPEC-023 — Publish release notes through the executor, and show ServiceNow change windows in the feed
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 5 (last open item) · THL-6
 - **Approved by / date:** Roshan, 2026-12-25, with the defaults for questions 1 to 5
 

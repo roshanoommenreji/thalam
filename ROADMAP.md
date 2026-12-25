@@ -153,7 +153,7 @@ sandboxes; a denied proposal changes nothing.
 - [x] Notes drafted from Jira + merged PRs; **every line cites its source** (grounding check in code, template fallback)
 - [x] Audiences: engineering changelog, customer notes, CAB summary
 - [x] Release calendar with freeze windows; iCal (RFC 5545) feed; weekly digest
-- [ ] Publishing the notes and the feed through the executor (later slice); ServiceNow change windows in the feed
+- [x] Publishing the notes through the executor; ServiceNow change windows in the feed (SPEC-023, built and live-checked 2026-12-25, [Lab 22](docs/labs/22-publishing-notes.md))
 
 ## Phase 6 — Post-release verification · `[x]`
 
@@ -163,7 +163,7 @@ sandboxes; a denied proposal changes nothing.
       rollback and "close change with issues" (SPEC-011; rollback is recorded, never carried out)
 - DORA's metrics moved after Phase 7 (Roshan, 2026-12-18); see below
 
-## Phase 7 — Kubernetes and Azure · `[~]`
+## Phase 7 — Kubernetes and Azure · `[x]`
 
 Kaval's path, moved to Azure ([ADR-0012](docs/adr/0012-microsoft-foundry-and-azure.md)):
 
@@ -187,8 +187,8 @@ the other services ([SPEC-013](docs/specs/SPEC-013-phase-7-full-loop-on-the-vm.m
 
 Then, before Phase 8:
 
-- [ ] DORA's key metrics per team (deployment frequency, lead time, change failure rate, time to
-      restore) (SPEC-022, built 2026-12-25; live check on a staging day still to run)
+- [x] DORA's key metrics per team (deployment frequency, lead time, change failure rate, time to
+      restore) (SPEC-022, built and live-checked on staging 2026-12-25, [Lab 21](docs/labs/21-dora-metrics.md))
 
 ## Phase 8 — Harden and publish · `[x]`
 

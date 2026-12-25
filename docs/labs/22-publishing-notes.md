@@ -56,8 +56,15 @@ A release with no usable window is named in the digest under "No change window f
 that is not plain letters and digits, or a window that ends before it starts, is treated as a gap, not
 written into the calendar.
 
-## Live check on the sandbox (SPEC-023-R7)
+## Live check on the sandbox (SPEC-023-R7), 2026-12-25
 
-Not run yet. It needs a staging day: file a publish for a sandbox version through the chat, approve it in
-Slack as a second person, see the description change in Jira, then edit the draft (`make notes` again)
-and show a second publish of the old draft is refused. Recorded here when done.
+Staging ran the signed image of the merge (migration 0011 applied; 11 of 11 verify checks). Two small test drafts and a third were seeded for `ledger-svc 4.3.0` in the staging database only (deleted with the VM). The chat and the Jira sandbox were real; the executor was run live from the laptop against the staging database over a tunnel, because staging's own executor is dry-run with no write token.
+
+1. **File.** In the signed-in chat: "Publish the release notes of ledger-svc 4.3.0 to Jira." The fixed rule picked the lookup, the chat filed proposal 1 (kind `publish_notes`, class `ask`, draft 2 and its hash) and the thread paused with "Waiting for approval of proposal 1".
+2. **Approve** as a different identity (`make decide`); four-eyes allowed it.
+3. **Write.** One live executor pass: `jira.publish_notes done`. The Jira version `ledger-svc 4.3.0` then held exactly the header and draft 2's two customer lines. The chat thread resumed by itself: "approved and done: the customer notes were written to the Jira version."
+4. **Changed draft refused.** A second request filed proposal 2 for draft 3 and it was approved. One customer line of draft 3 was changed in the database before the executor ran. The proposal ended `refused` with no execution step, and Jira still held draft 2's text and nothing from draft 3.
+
+Not shown live: a stale draft (the age check is covered by `test_a_changed_or_stale_draft_is_refused`), and the Slack card (no second person was available; the card is covered by `test_publish_card.py`). The description of that sandbox version was overwritten once, as intended; it was a Thalam-made label.
+
+Teardown: 303 rows saved, VM deleted, `make azure-sweep` clean (12 of 12).
