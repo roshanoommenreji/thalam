@@ -1,4 +1,4 @@
-# covers: SPEC-003-R8
+# covers: SPEC-003-R8, SPEC-021-R3
 from __future__ import annotations
 
 import json
@@ -35,6 +35,10 @@ def test_a_summary_that_stays_inside_the_facts_passes(summary: str) -> None:
     ("cart-api 9.9 is fine", "names a version the facts do not"),
     ("cart-api v9.9 is fine", "names a version the facts do not"),
     ("web-shop is affected", "names a component the facts do not"),
+    ("<script>alert(1)</script> fine", "contains markup"),
+    ("Click [here](javascript:alert(1))", "contains markup"),
+    ("The release is approved.", "claims an approval the facts do not"),
+    ("It has been cleared to ship", "claims an approval the facts do not"),
 ])
 def test_these_are_dropped(summary: str, reason: str) -> None:
     assert check(summary, FACTS, COMPONENTS) == reason
@@ -56,3 +60,8 @@ def test_a_key_that_only_the_outside_text_mentions_is_not_allowed() -> None:
     model = FakeModel([json.dumps({"summary": "CHK-999 should be closed."})])
     assert phrase(model, "q", facts, COMPONENTS) == (
         "", "dropped: names an issue the facts do not")
+
+
+def test_a_claim_of_approval_passes_only_when_the_facts_say_it() -> None:
+    said = FACTS + "\nChange approved by CAB"
+    assert check("The change was approved.", said, COMPONENTS) is None

@@ -102,7 +102,7 @@ def test_ci_depends_on_sync_and_lint_by_name() -> None:
     assert _recipe("lint") == [
         "uv run ruff check services scripts infra migrations evals",
         "uv run mypy services scripts/dev scripts/ops scripts/tracking "
-        "infra/modules/azure-guardrails evals/chat evals/screen",
+        "infra/modules/azure-guardrails evals/chat evals/screen evals/redteam",
     ]
 
 

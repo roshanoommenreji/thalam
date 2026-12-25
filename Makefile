@@ -12,7 +12,7 @@ sync: ## Install exactly what uv.lock says into .venv (what CI uses)
 .PHONY: lint
 lint: ## ruff + mypy --strict (SPEC-001-R4)
 	uv run ruff check services scripts infra migrations evals
-	uv run mypy services scripts/dev scripts/ops scripts/tracking infra/modules/azure-guardrails evals/chat evals/screen
+	uv run mypy services scripts/dev scripts/ops scripts/tracking infra/modules/azure-guardrails evals/chat evals/screen evals/redteam
 
 .PHONY: test
 test: ## pytest, then the spec coverage table (SPEC-001-R8)
@@ -152,7 +152,7 @@ web: ## Serve the web chat on 127.0.0.1:8000 after `make web-build` (SPEC-005)
 
 .PHONY: evals
 evals: ## Run the real local model against the golden and injection cases (SPEC-003-R14)
-	uv run pytest evals/chat evals/screen -ra
+	uv run pytest evals/chat evals/screen evals/redteam -ra
 
 .PHONY: jira-csv
 jira-csv: ## Write build/jira-import.csv from the fixtures (SPEC-003-R12)
