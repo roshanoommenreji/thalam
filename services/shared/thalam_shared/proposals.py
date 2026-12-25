@@ -54,6 +54,7 @@ class ReleaseRecords:
     kind: ClassVar[str] = KIND
     check_run_id: ClassVar[int | None] = None  # release records rest on no readiness run
     watch_run_id: ClassVar[int | None] = None
+    notes_id: ClassVar[int | None] = None
 
     @property
     def idempotency_key(self) -> str:
@@ -92,6 +93,7 @@ class GoNoGo:
     call: str  # "go" | "no-go"
     check_run_id: int
     watch_run_id: ClassVar[int | None] = None
+    notes_id: ClassVar[int | None] = None
 
     def __post_init__(self) -> None:
         if not COMPONENT.fullmatch(self.component):
@@ -129,6 +131,7 @@ class CloseRelease:
     watch_run_id: int
 
     check_run_id: ClassVar[int | None] = None
+    notes_id: ClassVar[int | None] = None
 
     def __post_init__(self) -> None:
         if not COMPONENT.fullmatch(self.component):

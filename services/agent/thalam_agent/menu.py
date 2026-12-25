@@ -26,6 +26,7 @@ class Lookup(StrEnum):
     WATCH = "watch"
     CALENDAR = "calendar"
     DORA = "dora"
+    PROPOSE_PUBLISH_NOTES = "propose_publish_notes"
     NONE = "none"
 
 
@@ -59,13 +60,17 @@ MENU = {
     Lookup.DORA: ("DORA's four metrics per team over the last 28 days: how often releases go out, "
                   "release lead time, change failure rate, time to restore; read from stored "
                   "history, it computes nothing new and changes nothing"),
+    Lookup.PROPOSE_PUBLISH_NOTES: ("only when asked to publish the release notes of one release: "
+                                   "a proposal to write its customer notes to the Jira version, "
+                                   "for a person to approve; it publishes nothing itself"),
     Lookup.NONE: "anything else",
 }
 NEEDS_RELEASE = frozenset({Lookup.SHIPS_BEFORE, Lookup.SCOPE, Lookup.CHANGE,
                            Lookup.PROPOSE_RELEASE, Lookup.READINESS, Lookup.PROPOSE_GO_NO_GO,
-                           Lookup.NOTES, Lookup.WATCH})
+                           Lookup.NOTES, Lookup.WATCH, Lookup.PROPOSE_PUBLISH_NOTES})
 # These act on one release, so the person must have written which one in this very question.
-PROPOSALS = frozenset({Lookup.PROPOSE_RELEASE, Lookup.PROPOSE_GO_NO_GO})
+PROPOSALS = frozenset({Lookup.PROPOSE_RELEASE, Lookup.PROPOSE_GO_NO_GO,
+                       Lookup.PROPOSE_PUBLISH_NOTES})
 TAKES_COMPONENT = NEEDS_RELEASE | {Lookup.UPSTREAM, Lookup.DOWNSTREAM, Lookup.RELEASES}
 
 

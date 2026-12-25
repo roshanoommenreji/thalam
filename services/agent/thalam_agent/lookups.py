@@ -16,7 +16,14 @@ from thalam_shared import digest, policy
 from thalam_shared.dora import render as render_dora
 from thalam_shared.graph import Graph, UnknownName, in_freeze, release
 from thalam_shared.policy import CheckInput, Verdict
-from thalam_shared.proposals import STEP_GO, STEPS, GoNoGo, ReleaseRecords
+from thalam_shared.proposals import (
+    STEP_GO,
+    STEP_PUBLISH,
+    STEPS,
+    GoNoGo,
+    PublishNotes,
+    ReleaseRecords,
+)
 
 from thalam_agent import notes as notes_store
 from thalam_agent import readiness as readiness_store
@@ -355,6 +362,57 @@ def _propose_go(g: Graph, pick: Pick, question: str, sink: ProposalSink | None,
     return _filed_go(title, record, verdict, filed)
 
 
+def _propose_publish(g: Graph, pick: Pick, sink: ProposalSink | None, source: NotesSource | None,
+                     actor: tuple[str, str], classify: Classify) -> Facts:
+    """File a publish-notes proposal for one release's latest stored draft (SPEC-023-R1). The draft
+    is named by its number, read from the database; nothing the person or model wrote reaches it.
+    A missing, stale or customer-less draft files nothing: the executor re-checks all of it later."""
+    title = f"Publish-notes proposal for {pick.component} {pick.version}"
+    try:
+        found = release(g, pick.component, pick.version)
+    except (UnknownName, ValueError) as exc:
+        return _refused(title, str(exc))
+    if sink is None or source is None:
+        return _refused(title, "publishing notes is not configured here")
+    try:
+        latest = source.latest(found.component, found.version)
+    except NotesUnavailable:
+        return Facts(title, ("the stored notes could not be read", "nothing has been filed"),
+                     outcome="unavailable")
+    if latest is None:
+        return Facts(title, ("no notes draft exists for this release yet",
+                             "a person runs `make notes` first", "nothing has been filed"),
+                     outcome="refused")
+    if latest.stale:
+        return Facts(title, (f"draft {latest.notes_id} is older than {source.max_age_minutes} "
+                             "minutes", "a person runs `make notes` again",
+                             "nothing has been filed"), outcome="refused")
+    if not latest.lines.get("customer"):
+        return Facts(title, (f"draft {latest.notes_id} has no customer lines to publish",
+                             "nothing has been filed"), outcome="refused")
+    record = PublishNotes(found.component, found.version, latest.notes_id)
+    verdict = classify(STEP_PUBLISH, found.state, in_freeze(g, found))
+    filed = sink.file(record, verdict, *actor)
+    label = f"{record.component} {record.version}"
+    if verdict.klass == "never" or (filed.existing and filed.refused):
+        why = _WHY_REFUSED.get(verdict.reason, "the policy does not allow it")
+        head = "was already refused" if filed.existing else "was refused by policy: " + why
+        return Facts(title, (f"proposal {filed.number} {head}", "it cannot be approved",
+                             "nothing has been published"), outcome="refused")
+    if filed.existing:
+        return Facts(title, (f"proposal {filed.number} is already on file for {label}, draft "
+                             f"{record.notes_id}",
+                             f"it waits for a person's approval: make decide ID={filed.number} "
+                             "VERDICT=approve", "nothing has been published yet"))
+    return Facts(title, (f"proposal {filed.number} filed: publish the customer notes of {label}, "
+                         f"draft {record.notes_id}",
+                         "it waits for a person's approval: make decide "
+                         f"ID={filed.number} VERDICT=approve",
+                         "nothing has been published yet; this chat is paused until a person "
+                         "decides and the executor records what happened"),
+                 proposal=filed.number)
+
+
 def _filed_go(title: str, record: GoNoGo, verdict: Verdict, filed: Filed) -> Facts:
     if verdict.klass == "never" or (filed.existing and filed.refused):
         why = _WHY_REFUSED.get(verdict.reason, "the policy does not allow it")
@@ -435,6 +493,8 @@ def run(pick: Pick, g: Graph, question: str, today: date, keys_of: KeysOf,
         return _watch(g, pick, watches)
     if pick.lookup is Lookup.NOTES:
         return _notes(g, pick, question, notes)
+    if pick.lookup is Lookup.PROPOSE_PUBLISH_NOTES:
+        return _propose_publish(g, pick, proposals, notes, actor, classify)
     if pick.lookup is Lookup.PROPOSE_GO_NO_GO:
         return _propose_go(g, pick, question, proposals, readiness, actor, classify)
     if pick.lookup is Lookup.SHIPS_BEFORE:
