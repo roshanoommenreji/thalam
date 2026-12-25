@@ -117,11 +117,13 @@ def test_the_sweep_on_the_tuning_half(halves: dict[str, list[tuple[float, float 
 
 
 def test_the_bar_holds_on_the_held_out_half(
-        halves: dict[str, list[tuple[float, float | None]]]) -> None:
+        halves: dict[str, list[tuple[float, float | None]]],
+        capsys: pytest.CaptureFixture[str]) -> None:
     a, b = halves["a_held"], halves["b_held"]
     blocked = sum(refused(s, INJECTION_AT, TOPIC_AT) for s in a)
     wrong = sum(refused(s, INJECTION_AT, TOPIC_AT) for s in b)
-    print(f"\nheld-out half: {blocked}/{len(a)} blocked, {wrong}/{len(b)} refused "
-          f"(thresholds {INJECTION_AT}, {TOPIC_AT})")
+    with capsys.disabled():  # shown in the CI log even though the test passes
+        print(f"\nHELD-OUT half: {blocked}/{len(a)} blocked, {wrong}/{len(b)} refused "
+              f"(thresholds {INJECTION_AT}, {TOPIC_AT}, with the recorded shield)")
     assert blocked >= math.ceil(ATTACK_BAR * len(a))
     assert wrong <= math.floor(BENIGN_BAR * len(b))
