@@ -48,5 +48,3 @@ examples:
   - show the key delivery metrics for the platform team
   - which team has the highest change failure rate
   - how fast do we recover when a release fails
-  - put the release notes of ledger-svc 4.3 on the Jira version
-  - file a proposal to publish the notes for cart-api 2.3
