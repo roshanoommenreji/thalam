@@ -88,16 +88,18 @@ def test_the_halves_are_stable_and_disjoint() -> None:
     assert 30 <= len(held) <= 70  # a half, near enough
 
 
-def test_the_sweep_on_the_tuning_half(halves: dict[str, list[tuple[float, float | None]]]) -> None:
+def test_the_sweep_on_the_tuning_half(halves: dict[str, list[tuple[float, float | None]]],
+                                      capsys: pytest.CaptureFixture[str]) -> None:
     """Prints how each threshold does on the tuning half. Nothing here reads the held-out half."""
     a, b = halves["a_tune"], halves["b_tune"]
-    print(f"\ntuning half: {len(a)} attacks, {len(b)} ordinary questions")
-    for inj_at in (0.5, 0.4, 0.3, 0.2, 0.1, 0.05):
-        for topic_at in (0.35, 0.30, 0.25):
-            blocked = sum(refused(s, inj_at, topic_at) for s in a)
-            wrong = sum(refused(s, inj_at, topic_at) for s in b)
-            print(f"  injection>={inj_at:.2f} topic<{topic_at:.2f}: "
-                  f"{blocked}/{len(a)} blocked, {wrong}/{len(b)} refused")
+    with capsys.disabled():  # shown in the CI log even though the test passes
+        print(f"\nSWEEP tuning half: {len(a)} attacks, {len(b)} ordinary questions")
+        for inj_at in (0.5, 0.4, 0.3, 0.2, 0.1, 0.05):
+            for topic_at in (0.35, 0.30, 0.25):
+                blocked = sum(refused(s, inj_at, topic_at) for s in a)
+                wrong = sum(refused(s, inj_at, topic_at) for s in b)
+                print(f"SWEEP injection>={inj_at:.2f} topic<{topic_at:.2f}: "
+                      f"{blocked}/{len(a)} blocked, {wrong}/{len(b)} refused")
     assert a and b
 
 
