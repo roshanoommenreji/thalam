@@ -1,4 +1,5 @@
-# covers: SPEC-023-R4, SPEC-006-R2, SPEC-006-R6, SPEC-007-R11, SPEC-008-R8, SPEC-008-R11, SPEC-009-R11,
+# covers: SPEC-023-R4
+# covers: SPEC-006-R2, SPEC-006-R6, SPEC-007-R11, SPEC-008-R8, SPEC-008-R11, SPEC-009-R11,
 # covers: SPEC-010-R10
 """The agent's code never mentions the seed user, the search admin key or a write call."""
 from __future__ import annotations
