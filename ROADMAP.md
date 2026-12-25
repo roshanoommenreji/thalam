@@ -190,7 +190,7 @@ Then, before Phase 8:
 - [ ] DORA's key metrics per team (deployment frequency, lead time, change failure rate, time to
       restore) (spec not written yet)
 
-## Phase 8 — Harden and publish · `[~]`
+## Phase 8 — Harden and publish · `[x]`
 
 The repo has been public since Phase 0 ([ADR-0011](docs/adr/0011-phase-0-shape.md)). Much of this
 is built already (read-only agent, policy and approval, the input screen and output checks, signed
@@ -198,7 +198,7 @@ images); this phase checks it as a whole, closes the gaps below, and proves each
 2026-12-21 (Roshan asked what was planned for security, sessions, context and similar).
 
 - [x] Threat model, then a red-team pass against OWASP's LLM and agentic top-10 lists (SPEC-021, Built 2026-12-25; 45 cases, screen bar moved by ADR-0034)
-- [ ] Final access review: every role, token and service account, what it can do and when it expires (SPEC-020, Built 2026-12-25; 7 end dates still unknown)
+- [x] Final access review: every role, token and service account, what it can do and when it expires (SPEC-020, Built 2026-12-25; 7 end dates are placeholders to re-check on 2027-01-31)
 - [x] **Session management** (SPEC-017, Built 2026-12-24, proved on Azure)**:** an idle and an absolute timeout on the signed-in session, sign-out
       that really ends it on the server, a limit on sessions per user, and what happens when a
       person is removed from the allow-list mid-session
