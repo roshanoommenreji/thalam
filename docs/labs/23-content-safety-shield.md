@@ -1,0 +1,41 @@
+# Lab 23: a second opinion on injection (Azure AI Content Safety, Prompt Shields)
+
+> **Status 2026-12-26:** SPEC-024 R1, R2, R5, R6 and R7 are proved by tests that make no network call.
+> R3 (the Azure account) and R4 (the held-out numbers) are written at the end, once the account exists
+> and one measurement has run in CI.
+
+What this proves: the input screen asks a cloud service for a second opinion on every question, and a
+question is blocked if either the local DeBERTa model or the cloud shield flags it. If the shield is down,
+slow or over its monthly limit, the screen carries on with DeBERTa alone and says so in its verdict.
+[SPEC-024](../specs/SPEC-024-phase-8-screen-gap-and-findings.md),
+[ADR-0035](../adr/0035-phase-8-content-safety-free-tier-allowed.md).
+
+## The path
+
+```
+question -> redact PII and secrets -> DeBERTa -> shield (one HTTPS call) -> topic rail -> the model
+                                       block      block, or "unavailable:<why>" and carry on
+```
+
+## Setup (once)
+
+1. `make azure-plan` style review, then the account is created by Terraform on the free tier F0. Policy
+   refuses any other tier (ADR-0035).
+2. Put the endpoint and key in `.env` as `SHIELD_ENDPOINT` and `SHIELD_KEY` (names only here, never
+   values). Both empty turns the shield off.
+3. For the CI measurement, store the same two values as GitHub Actions secrets.
+
+## Check it
+
+- `uv run pytest services/agent/tests/test_shield_scorer.py` : block on either; fallback on any failure;
+  the record counter stops at its limit; the key and the question never appear in a verdict.
+- Policy: `uv run pytest infra/modules/azure-guardrails/tests/test_azure_policy.py` : a Content Safety
+  account is allowed on F0 and refused on any other tier or with no tier.
+
+## What it costs and how it is capped
+
+Free tier: 5,000 text records a month, no overage. The app stops at 1,500. A record is 1,000 characters.
+
+## Result (filled in after the live measurement)
+
+Held-out half, blocked of 53 attacks and refused of 32 ordinary questions: _pending_.

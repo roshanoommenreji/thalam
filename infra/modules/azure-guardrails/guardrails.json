@@ -45,7 +45,9 @@
   "policy": {
     "assignment": "thalam-guardrails",
     "allowed_locations": ["eastus2", "centralindia", "global"],
-    "allowed_account_kinds": ["AIServices"],
+    "allowed_account_kinds": ["AIServices", "ContentSafety"],
+    "free_only_kinds": ["ContentSafety"],
+    "free_account_skus": ["F0"],
     "allowed_search_skus": ["free"],
     "not_allowed_types": [
       "Microsoft.Compute/virtualMachineScaleSets",

@@ -30,6 +30,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "Microsoft.CognitiveServices/accounts/deployments/sku.name": ("sku", "name"),
     "Microsoft.CognitiveServices/accounts/deployments/sku.capacity": ("sku", "capacity"),
     "Microsoft.Search/searchServices/sku.name": ("sku", "name"),
+    "Microsoft.CognitiveServices/accounts/sku.name": ("sku", "name"),
     "name": ("name",),
     "location": ("location",),
     "Microsoft.Compute/virtualMachines/sku.name": ("properties", "hardwareProfile", "vmSize"),
@@ -52,7 +53,11 @@ PARAMS: dict[str, dict[str, Any]] = {
         "allowedSkus": [NUMBERS["model"]["sku"]],
         "maxCapacity": NUMBERS["model"]["capacity_cap"],
     },
-    "accounts": {"allowedKinds": NUMBERS["policy"]["allowed_account_kinds"]},
+    "accounts": {
+        "allowedKinds": NUMBERS["policy"]["allowed_account_kinds"],
+        "freeOnlyKinds": NUMBERS["policy"]["free_only_kinds"],
+        "freeSkus": NUMBERS["policy"]["free_account_skus"],
+    },
     "search": {"allowedSkus": NUMBERS["policy"]["allowed_search_skus"]},
     "vm": {
         "vmName": NUMBERS["hosting"]["vm_name"],
@@ -282,6 +287,20 @@ def test_only_a_foundry_account_is_allowed() -> None:
     assert not denied("accounts", {**account, "kind": "AIServices"})
     assert denied("accounts", {**account, "kind": "OpenAI"})
     assert denied("accounts", {**account, "kind": "CognitiveServices"})
+
+
+def test_content_safety_is_allowed_on_the_free_tier_only() -> None:
+    # covers: SPEC-024-R3
+    account = {"type": "Microsoft.CognitiveServices/accounts", "kind": "ContentSafety"}
+    assert not denied("accounts", {**account, "sku": {"name": "F0"}})
+    assert denied("accounts", {**account, "sku": {"name": "S0"}})
+    assert denied("accounts", account)  # no tier stated: refused, never assumed free
+
+
+def test_the_foundry_account_is_still_paid_s0_and_allowed() -> None:
+    # covers: SPEC-024-R3
+    account = {"type": "Microsoft.CognitiveServices/accounts", "kind": "AIServices"}
+    assert not denied("accounts", {**account, "sku": {"name": "S0"}})
 
 
 def test_ai_search_is_free_tier_only() -> None:

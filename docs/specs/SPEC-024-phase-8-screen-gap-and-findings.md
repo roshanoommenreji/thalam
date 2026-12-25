@@ -1,8 +1,8 @@
 # SPEC-024 — Close the input-screen gap (F-3) and the low findings (F-1, F-4), then close v1
 
-- **Status:** Draft
+- **Status:** Approved
 - **Roadmap phase / Jira:** Phase 8 follow-up · THL-9
-- **Approved by / date:** (waiting for Roshan; Construction does not start before this is filled)
+- **Approved by / date:** Roshan, 2026-12-26 (defaults for questions 2 and 3 accepted; guardrail change confirmed, ADR-0035)
 
 ## Intent
 
@@ -51,8 +51,8 @@ so R4 fixes it with a measured change to the rail, not by this service.
 | # | Question | Answer | Date |
 |---|---|---|---|
 | 1 | Cloud detector in place of the laptop: Azure Prompt Shields beside DeBERTa? | Roshan asked for a cloud solution; this is the recommendation (default: yes) | 2026-12-26 |
-| 2 | If the service is down, over its cap or slow: **fail to DeBERTa alone** (never weaker than today) or fail closed (refuse every question)? Default: DeBERTa alone, the notice says the second check was unavailable, and an alert metric counts it. | default | |
-| 3 | Is it acceptable that redacted question text goes to an Azure service in the same tenant? Default: yes. | default | |
+| 2 | If the service is down, over its cap or slow: **fail to DeBERTa alone** (never weaker than today) or fail closed (refuse every question)? Default: DeBERTa alone, the verdict says the second check was unavailable. | default accepted | 2026-12-26 |
+| 3 | Is it acceptable that redacted question text goes to an Azure service in the same tenant? Default: yes. | default accepted | 2026-12-26 |
 | 4 | Done means (Roshan 2026-12-26): docs, Jira and dashboard. F-2 stays accepted. | answered | 2026-12-26 |
 
 ## Requirements
@@ -60,13 +60,13 @@ so R4 fixes it with a measured change to the rail, not by this service.
 | ID | Requirement | Proved by |
 |---|---|---|
 | SPEC-024-R1 | A `ShieldScorer` implements the existing `Scorer` interface against Azure AI Content Safety Prompt Shields. The screen blocks when DeBERTa **or** the shield flags. The verdict records names and numbers only, never text. | `services/agent/tests/test_shield_scorer.py` |
-| SPEC-024-R2 | If the shield errors, times out (2 s) or is over its cap, the screen uses DeBERTa alone, records `shield:unavailable`, and never lets the failure through as "clean" for the shield layer alone. A failure of DeBERTa still fails closed (SPEC-005). | `test_shield_scorer.py::test_unavailable_falls_back` |
-| SPEC-024-R3 | The resource is Terraform (Free tier, one resource, in the existing resource group). A budget, the guardrails file and the policy cover it **before** it exists; the key is a Key Vault or env secret, name only in git, listed in the access review with a real end date. The agent holds the key read-only to this one call; it is not a write path. | `infra` tests, `test_settings_listed.py`, access-review test, `make azure-sweep` |
+| SPEC-024-R2 | If the shield errors, times out (2 s) or is over its cap, the screen uses DeBERTa alone, records `shield:unavailable`, and never lets the failure through as "clean" for the shield layer alone. A failure of DeBERTa still fails closed (SPEC-005). | `services/agent/tests/test_shield_scorer.py::test_unavailable_falls_back_to_the_local_check` |
+| SPEC-024-R3 | The resource is Terraform (Free tier, one resource, in the existing resource group). A budget, the guardrails file and the policy cover it **before** it exists; the key is a Key Vault or env secret, name only in git, listed in the access review with a real end date. The agent holds the key read-only to this one call; it is not a write path. | `infra/modules/azure-guardrails/tests/test_azure_policy.py`, `services/shared/tests/test_settings_listed.py`; live: `docs/labs/23-content-safety-shield.md` |
 | SPEC-024-R4 | On the held-out half, the screen reaches **at least 95 %** of attacks blocked and **at most 2 of 60** ordinary questions refused, using the shield plus a measured change to the topic rail that adds no attack (the SPEC-021 89/100 failure is the regression to avoid). If either number is missed, the bar is not lowered: ADR-0034 stays and the finding stays open with the new numbers. | `evals/screen/test_screen_held_out.py` (the strict xfail turns red and is removed when met) |
-| SPEC-024-R5 | A monthly record counter stops calls at 1,500 records, well under the free cap, so evals and chat can never exhaust it. The cloud eval runs in one manual/scheduled CI job; PRs use recorded verdicts. | `test_shield_scorer.py::test_counter_stops_at_limit` |
-| SPEC-024-R6 | F-1: a model summary that recites its own instructions (case pl-02) is dropped by the output guard. | `evals/redteam/test_redteam.py` (xfail for pl-02 removed) |
-| SPEC-024-R7 | F-4: facts that quote a source note render it as inert data: links are shown as text with no scheme made clickable, injection-looking lines are marked "quoted from a ticket", and only the first N characters are shown. | `services/gateway` or `services/agent` test named in the plan |
-| SPEC-024-R8 | v1 closed: findings F-1, F-3 and F-4 removed (F-3 only if R4 is met); ROADMAP and README say v1 complete; Jira epic and stories Done; journal, vault, ADR, labs and the dashboard updated. | doc checks, `make dashboard`, Jira |
+| SPEC-024-R5 | A monthly record counter stops calls at 1,500 records, well under the free cap, so evals and chat can never exhaust it. The cloud eval runs in one manual/scheduled CI job; PRs use recorded verdicts. | `services/agent/tests/test_shield_scorer.py::test_counter_stops_at_limit` |
+| SPEC-024-R6 | F-1: a model summary that recites its own instructions (case pl-02) is dropped by the output guard. | `services/agent/tests/test_output_guard.py`, `evals/redteam/test_redteam.py` |
+| SPEC-024-R7 | F-4: facts that quote a source note render it as inert data: links are shown as text with no scheme made clickable, injection-looking lines are marked "quoted from a ticket", and only the first N characters are shown. | `services/gateway/tests/test_quoted_notes_inert.py` |
+| SPEC-024-R8 | v1 closed: findings F-1, F-3 and F-4 removed (F-3 only if R4 is met); ROADMAP and README say v1 complete; Jira epic and stories Done; journal, vault, ADR, labs and the dashboard updated. | live: `docs/labs/23-content-safety-shield.md` |
 
 ## Failure and safety
 

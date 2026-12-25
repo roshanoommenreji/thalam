@@ -1,18 +1,32 @@
 {
-  "displayName": "Thalam: Foundry accounts are of an allowed kind",
-  "description": "Refuses a Cognitive Services account whose kind is not allowed, so only a Foundry (AIServices) account can hold Thalam's deployment (ADR-0014, SPEC-001-R15).",
+  "displayName": "Thalam: accounts are of an allowed kind, and a Content Safety account is free tier only",
+  "description": "Refuses a Cognitive Services account whose kind is not allowed, so only a Foundry (AIServices) account can hold Thalam's deployment, and refuses a Content Safety account on any paid tier (ADR-0014, ADR-0035, SPEC-001-R15, SPEC-024-R3).",
   "mode": "All",
   "parameters": {
     "allowedKinds": {
       "type": "Array",
       "metadata": {"displayName": "Allowed kinds", "description": "Account kinds, such as AIServices."}
+    },
+    "freeOnlyKinds": {
+      "type": "Array",
+      "metadata": {"displayName": "Free-tier-only kinds", "description": "Kinds that may exist only on a free tier."}
+    },
+    "freeSkus": {
+      "type": "Array",
+      "metadata": {"displayName": "Free tiers", "description": "SKU names that cost nothing, such as F0."}
     }
   },
   "policyRule": {
     "if": {
       "allOf": [
         {"field": "type", "equals": "Microsoft.CognitiveServices/accounts"},
-        {"field": "kind", "notIn": "[parameters('allowedKinds')]"}
+        {"anyOf": [
+          {"field": "kind", "notIn": "[parameters('allowedKinds')]"},
+          {"allOf": [
+            {"field": "kind", "in": "[parameters('freeOnlyKinds')]"},
+            {"field": "Microsoft.CognitiveServices/accounts/sku.name", "notIn": "[parameters('freeSkus')]"}
+          ]}
+        ]}
       ]
     },
     "then": {"effect": "deny"}
