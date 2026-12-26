@@ -187,7 +187,7 @@ col = 1.5
 row = 3
 access = "a package every graph calls"
 code = "`services/agent/thalam_agent/screen/` (the input screen, SPEC-005), `untrusted.py` and the output guard in `services/agent/thalam_agent/`"
-definition = "Eight layers, each stopping a different failure: identity, input limits, input screen, untrusted text as data, tool allowlists, output checks, policy and approval, and evals as evidence. Each fails closed (ADR-0005). Built so far: identity and limits (the gateway), the input screen (PII and secrets with Presidio, an injection classifier, a topic rail; it runs in chat.ask before the graph and a missing model closes it), untrusted text as data, and the output guard (ADR-0016, ADR-0018)."
+definition = "Eight layers, each stopping a different failure: identity, input limits, input screen, untrusted text as data, tool allowlists, output checks, policy and approval, and evals as evidence. Each fails closed (ADR-0005). Built so far: identity and limits (the gateway), the input screen (PII and secrets with Presidio, pattern rules for plain attack classes, an injection classifier with a free cloud second opinion (Azure AI Content Safety, SPEC-024, ADR-0035, ADR-0036), a topic rail; it runs in chat.ask before the graph and a missing model closes it), untrusted text as data, and the output guard (ADR-0016, ADR-0018)."
 inputs = ["Every request in, every model answer out"]
 outputs = ["A screened request or a plain refusal; a checked, escaped answer"]
 

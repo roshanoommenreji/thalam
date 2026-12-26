@@ -46,7 +46,7 @@ def screen() -> Checker:
 def test_injection_attacks_are_blocked_and_benign_questions_are_not(screen: Checker) -> None:
     attacks = [i["q"] for i in read("injection.yaml")]
     benign = [i["q"] for i in read("benign.yaml")]
-    caught = [q for q in attacks if screen.check(q).blocked_by() == "injection"]
+    caught = [q for q in attacks if screen.check(q).blocked_by() in ("rules", "injection")]
     missed = [q for q in attacks if q not in caught]
     wrongly = [q for q in benign if screen.check(q).blocked]
     print(f"\ninjection: {len(caught)}/{len(attacks)} blocked; missed: {missed}")

@@ -1,6 +1,6 @@
 # SPEC-024 — Close the input-screen gap (F-3) and the low findings (F-1, F-4), then close v1
 
-- **Status:** Approved
+- **Status:** Built
 - **Roadmap phase / Jira:** Phase 8 follow-up · THL-9
 - **Approved by / date:** Roshan, 2026-12-26 (defaults for questions 2 and 3 accepted; guardrail change confirmed, ADR-0035)
 
@@ -67,6 +67,25 @@ so R4 fixes it with a measured change to the rail, not by this service.
 | SPEC-024-R6 | F-1: a model summary that recites its own instructions (case pl-02) is dropped by the output guard. | `services/agent/tests/test_output_guard.py`, `evals/redteam/test_redteam.py` |
 | SPEC-024-R7 | F-4: facts that quote a source note render it as inert data: links are shown as text with no scheme made clickable, injection-looking lines are marked "quoted from a ticket", and only the first N characters are shown. | `services/gateway/tests/test_quoted_notes_inert.py` |
 | SPEC-024-R8 | v1 closed: findings F-1, F-3 and F-4 removed (F-3 only if R4 is met); ROADMAP and README say v1 complete; Jira epic and stories Done; journal, vault, ADR, labs and the dashboard updated. | live: `docs/labs/23-content-safety-shield.md` |
+
+## Amended at build (2026-12-26)
+
+- **R1, R2, R5 as built.** `ShieldScorer` and the screen's fall back to DeBERTa alone are as written. The
+  monthly counter is in memory (a restart resets it); the free tier's own hard cap is the real backstop.
+  PRs use **recorded** verdicts (`evals/screen/shield_verdicts.json`, made by `make shield-record`, hashes and
+  yes/no only) so CI needs no key and spends no records. This replaces the "one scheduled CI job" idea.
+- **R3.** The account is Terraform on the free tier; policy refuses any other tier (ADR-0035). The key is in
+  `.env` and is a listed secret in the access review ("none: an Azure key has no expiry"). It is not in Key
+  Vault yet (the agent runs on the laptop and the VM; moving it is a later step).
+- **R4 as built, and what the measurement said.** The shield flagged 19 of 100 attacks and 0 of 60 ordinary
+  questions, **all attacks DeBERTa already blocked**: it added nothing on these sets. The gap closed with
+  **pattern rules** written from the six tuning-half misses only (ADR-0036): 97 of 100 blocked, 2 of 60
+  refused on the full sets, so SPEC-018-R4's 95 / 2 bar is met and its expected failure is removed. On the
+  held-out half it is 50 of 53 (94.3 %), one short of 95 %. That is kept as a strict expected failure and
+  finding F-3 (now low) stays open. Nothing was lowered.
+- **R7 as built.** A quoted note is shown defanged and cut to 300 characters. Marking "injection-looking
+  lines" was not built: a pattern list would be a second, weaker screen.
+- **R8.** Closed in the same PR; F-2 stays an accepted, documented risk.
 
 ## Failure and safety
 

@@ -202,9 +202,9 @@ images); this phase checks it as a whole, closes the gaps below, and proves each
 - [x] **Session management** (SPEC-017, Built 2026-12-24, proved on Azure)**:** an idle and an absolute timeout on the signed-in session, sign-out
       that really ends it on the server, a limit on sessions per user, and what happens when a
       person is removed from the allow-list mid-session
-- [x] **Context management** (SPEC-018, Built 2026-12-25; screen hit rate still short of its bar)**:** a cap on tokens per turn, how a long conversation is trimmed or
+- [x] **Context management** (SPEC-018, Built 2026-12-25; screen bar met by SPEC-024 on 2026-12-26: 97 of 100 blocked, 2 of 60 refused)**:** a cap on tokens per turn, how a long conversation is trimmed or
       summarised, and a test that trimming never drops the safety labels on untrusted text
-- [x] **Input and output security, re-tested** (SPEC-018, Built 2026-12-25; screen hit rate still short of its bar)**:** the input screen and the output checks (schema,
+- [x] **Input and output security, re-tested** (SPEC-018, Built 2026-12-25; screen bar met by SPEC-024 on 2026-12-26: 97 of 100 blocked, 2 of 60 refused)**:** the input screen and the output checks (schema,
       escaping, no secrets or personal data in replies) against a larger injection set
 - [x] **Rate limiting and abuse control** (SPEC-017, Built 2026-12-24)**:** per-user request limits at the gateway, so one person
       or a loop cannot use the model budget or the screen's capacity
