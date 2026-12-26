@@ -6,6 +6,8 @@ demonstrable, and every phase can be paused without lost state.
 This file is the record. The Jira board (`THL`) and any planning board follow it; when they
 disagree, update this file.
 
+**Status 2026-12-26: v1 is complete.** Phases 0 to 8 are built and proved; every THL story is Done. Two findings stay open on purpose in `docs/security/findings.md` (F-2 placeholder end dates, F-3 held-out screen half 50 of 53). What comes next is "Beyond v1" below.
+
 Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` retired
 
 ---
