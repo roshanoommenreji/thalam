@@ -111,7 +111,7 @@ is [Lab 04](../labs/04-web-chat-and-input-screen.md).
     gateway:  Entra ID sign-in (OIDC code + PKCE; ID token checked once, then dropped)
               allow-list ─▶ Origin + CSRF header ─▶ size cap ─▶ rate limit
     ▼
- chat.ask  SCREEN (thalam_agent.screen, before the graph, fails closed)
+ chat.ask  SCREEN (thalam_agent.screen, before the graph, fails closed; PII, rules, DeBERTa + cloud shield, topic)
               1 PII and secrets  Presidio + spaCy   ─▶ redacted, and the user is told
               2 injection        DeBERTa base       ─▶ blocked at 0.5: plain reply, no model call
               3 topic rail       MiniLM similarity  ─▶ blocked below 0.35: plain reply, no model call

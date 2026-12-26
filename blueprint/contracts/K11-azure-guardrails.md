@@ -14,7 +14,7 @@ Keys: `currency` (INR), `ceiling` 1500, `plan` 750, `region`, `search_region` (w
 50 / 80 / 100, brake at 100), `model` (Claude Haiku 5.5, format Anthropic, SKU GlobalStandard,
 capacity 1, `capacity_cap` 3), `runaway` (tokens per minute per unit 1000, prices, `lag_days` 3),
 `brake` (automation account, runbook, action group, a nightly schedule at 02:00 Asia/Kolkata,
-`webhook_valid_days` 365), `policy` (assignment, allowed locations (the model's region, the search region and `global`), allowed account kinds, allowed
+`webhook_valid_days` 365), `policy` (assignment, allowed locations (the model's region, the search region and `global`), allowed account kinds (Foundry, and Content Safety on the free tier only: ADR-0035), allowed
 search SKUs, `not_allowed_types`), `sweep` (`allowed_types`, and more). `scripts/dev/test_budget_wiring.py`
 (SPEC-001-R18) fails unless ADR-0013, ADR-0014, CLAUDE.md, ROADMAP and the specs quote the same
 numbers, and no code repeats them.

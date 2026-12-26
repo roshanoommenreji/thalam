@@ -138,6 +138,10 @@ ask: ## Ask the release graph, e.g. make ask Q="before cart-api 2.3" (SPEC-002-R
 chat: ## Chat with the read-only agent, e.g. make chat Q="what is going out next week?" (SPEC-003-R1)
 	@uv run python -m thalam_agent "$$Q"
 
+.PHONY: shield-record
+shield-record: ## Record the cloud shield's verdict for each screen-eval question (SPEC-024-R5); about 160 free-tier records
+	uv run python scripts/ops/record_shield_verdicts.py
+
 .PHONY: screen-models
 screen-models: ## Download the input screen's two models at their pinned revisions (SPEC-005-R9)
 	uv run python scripts/ops/fetch_screen_models.py

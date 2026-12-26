@@ -20,6 +20,7 @@ checked on the day they are used. The ones below were checked on **2026-11-22**.
 |---|---|---|
 | Azure resources (Phase 7 hosting, Foundry IQ) | the Azure invoice, Cost analysis on `rg-thalam` | budget `thalam-total`: ₹1,500 a month, alerts at 70 / 85 / 95 % |
 | Claude tokens (Claude Consumption Units, through Azure Marketplace) | the same invoice | budget `thalam-model`: ₹1,000 a month, alerts at 50 / 80 / 100 %; the guardrails below; the router's $10 cap from Phase 2 |
+| Azure AI Content Safety (the input screen's second opinion, SPEC-024) | Cost analysis on `rg-thalam` (shows ₹0) | free tier F0 only: 5,000 text records a month and no overage; Azure Policy refuses any other tier (ADR-0035); the app stops well under the cap. Checked 2026-12-26 |
 | SaaS tiers | each vendor | none yet: every one is on a free plan |
 
 **Azure pay-as-you-go has no hard spending limit.** A budget only sends alerts, and its data can lag

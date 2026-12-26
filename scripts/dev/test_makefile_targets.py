@@ -20,7 +20,8 @@ K9_TARGETS = (
     "help", "sync", "lint", "test", "hooks", "secrets-scan", "sandboxes", "db-up", "db-down",
     "migrate", "db-roles", "load", "ask", "chat", "evals", "guardrails-plan",
     "guardrails-apply", "foundry-up", "foundry-down", "foundry-status", "azure-sweep",
-    "dashboard", "dashboard-azure", "jira-csv", "jira-check", "screen-models", "web",
+    "dashboard", "dashboard-azure", "jira-csv", "jira-check", "screen-models",
+    "shield-record", "web",
     "web-build", "web-test", "snow-seed", "snow-check",
     "kb-load", "kb-check",
     "proposals", "decide", "executor", "executor-live", "executor-watch", "approver",
@@ -78,8 +79,8 @@ def test_phony_targets_match_the_documented_list() -> None:
     assert unexpected == set(), f"new target(s) {sorted(unexpected)}: add to K9 and K9_TARGETS"
 
 
-def test_k9_lists_sixty_six_distinct_targets() -> None:
-    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 66
+def test_k9_lists_sixty_seven_distinct_targets() -> None:
+    assert len(K9_TARGETS) == len(set(K9_TARGETS)) == 67
 
 
 def test_every_phony_target_has_a_rule_and_every_rule_is_phony() -> None:

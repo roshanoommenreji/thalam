@@ -36,6 +36,7 @@ name in `.env.example`. "Held by" is the pods that receive it on the VM; "laptop
 | Name | Kind | Held by | What it can do | Ends |
 |---|---|---|---|---|
 | `ANTHROPIC_FOUNDRY_API_KEY` | key | laptop | calls Claude on Foundry; spend held by the guardrails (ADR-0014) | none, because an Azure resource key has no expiry; rotate by regenerating it |
+| `SHIELD_KEY` | key | laptop | asks the free Content Safety account whether a question is an attack (SPEC-024); a classification call, no write path; the free tier stops itself at its cap | none, because an Azure resource key has no expiry; rotate by regenerating it |
 | `ENTRA_CLIENT_ID` | setting | gateway | names the sign-in app; an identifier, not a credential | none, because it is an identifier |
 | `ENTRA_CLIENT_SECRET` | secret | gateway | proves the gateway's identity to Entra so people can sign in | 2027-12-13 |
 | `ENTRA_TENANT_ID` | setting | gateway | names the directory; an identifier | none, because it is an identifier |

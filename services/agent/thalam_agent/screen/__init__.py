@@ -10,6 +10,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from thalam_agent.screen.rules import match as rule_match
+from thalam_agent.screen.shield import ShieldUnavailable
+
 REPLY_INJECTION = ("I can't act on that question. Ask about releases, for example: what must "
                    "ship before cart-api 2.3?")
 REPLY_TOPIC = ("I can only help with release questions, for example: what must ship before "
@@ -32,7 +35,7 @@ class Ranker(Protocol):  # the topic rail, as the screen sees it
 
 @dataclass(frozen=True)
 class LayerVerdict:
-    layer: str  # pii | injection | topic | screen
+    layer: str  # pii | rules | injection | shield | topic | screen
     blocked: bool
     score: float  # 0.0 where a score means nothing (pii)
     detail: str  # kinds and counts, or "error:<ClassName>". Never a value
@@ -52,7 +55,8 @@ class Screened:
         parts = []
         for v in self.verdicts:
             state = "block" if v.blocked else "ok"
-            extra = f" {v.score:.2f}" if v.layer in ("injection", "topic") else ""
+            scored = v.layer in ("injection", "shield", "topic")
+            extra = f" {v.score:.2f}" if scored and not v.detail.startswith("unavailable") else ""
             parts.append(f"{v.layer}:{state}{extra}{(' ' + v.detail) if v.detail else ''}")
         return "; ".join(parts)
 
@@ -97,10 +101,19 @@ class ClosedScreen:
 class Screen:
     def __init__(self, redactor: Redactor, scorer: Scorer, topic: Ranker, *,
                  injection_threshold: float, topic_threshold: float,
+                 shield: Scorer | None = None,
                  clock: Callable[[], float] = time.perf_counter) -> None:
         self._redactor, self._scorer, self._topic = redactor, scorer, topic
+        self._shield = shield
         self._injection_at, self._topic_at, self._clock = (
             injection_threshold, topic_threshold, clock)
+
+    def with_shield(self, shield: Scorer | None) -> Screen:
+        """The same layers and thresholds with another second opinion: the models are shared, not
+        loaded again (the evals use it to try a recorded shield)."""
+        return Screen(self._redactor, self._scorer, self._topic,
+                      injection_threshold=self._injection_at, topic_threshold=self._topic_at,
+                      shield=shield, clock=self._clock)
 
     def _ms(self, since: float) -> int:
         return round((self._clock() - since) * 1000)
@@ -114,11 +127,30 @@ class Screen:
             notice = _notice(found)
 
             started = self._clock()
+            rule = rule_match(text)  # SPEC-024-R4: plain attack classes, no model needed
+            verdicts.append(LayerVerdict("rules", rule is not None, 0.0, rule or "",
+                                         self._ms(started)))
+            if rule is not None:
+                return Screened(text, True, REPLY_INJECTION, notice, tuple(verdicts))
+
+            started = self._clock()
             risk = self._scorer.score(text)
             hit = risk >= self._injection_at
             verdicts.append(LayerVerdict("injection", hit, risk, "", self._ms(started)))
             if hit:
                 return Screened(text, True, REPLY_INJECTION, notice, tuple(verdicts))
+
+            if self._shield is not None:  # a second opinion (SPEC-024-R1, R2)
+                started = self._clock()
+                try:
+                    flagged = self._shield.score(text) >= 0.5
+                    verdicts.append(LayerVerdict("shield", flagged, 1.0 if flagged else 0.0, "",
+                                                 self._ms(started)))
+                    if flagged:
+                        return Screened(text, True, REPLY_INJECTION, notice, tuple(verdicts))
+                except ShieldUnavailable as why:  # down, slow or capped: DeBERTa alone decided
+                    verdicts.append(LayerVerdict("shield", False, 0.0, f"unavailable:{why}",
+                                                 self._ms(started)))
 
             started = self._clock()
             close = self._topic.score(text)

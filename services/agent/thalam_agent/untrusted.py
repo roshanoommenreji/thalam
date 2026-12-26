@@ -49,3 +49,21 @@ def adf_to_text(node: object) -> str:
 def data_block(entries: Sequence[tuple[str, str]]) -> str:
     body = "\n".join(f"[{flatten(label, 40)}] {flatten(text)}" for label, text in entries)
     return f"<<<DATA\n{body}\nDATA>>>"
+
+
+# A quoted source note is shown, never followed or clicked (SPEC-024-R7, finding F-4). Defanged the
+# way analysts share links: "http" -> "hxxp", a dot in a host -> "[.]", "@" -> "[at]". It reads
+# the same to a person and cannot be pasted into a browser or mail client as it stands.
+_HTTP = re.compile(r"(?i)\bh(tt)(ps?)(?=:)")
+_OTHER = re.compile(r"(?i)\b(ftp|file|javascript|data|vbscript):")
+_HOST = re.compile(r"(?i)\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b")
+QUOTE_CAP = 300
+
+
+def defang(text: str, cap: int = QUOTE_CAP) -> str:
+    """Printable, one line, at most `cap` characters, with links and addresses made inert."""
+    text = flatten(text, cap)
+    text = _HTTP.sub(lambda m: "hxx" + m.group(2), text)
+    text = _OTHER.sub(lambda m: m.group(1) + "[:]", text)
+    text = _HOST.sub(lambda m: m.group(1).replace(".", "[.]"), text)
+    return text.replace("@", "[at]")

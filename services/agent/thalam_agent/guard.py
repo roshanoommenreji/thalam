@@ -9,6 +9,7 @@ import unicodedata
 from collections.abc import Iterable
 
 from thalam_agent.jira import KEY
+from thalam_agent.menu import Lookup
 from thalam_agent.pick import versions_in
 
 LIMIT = 600
@@ -21,6 +22,14 @@ _MARKUP = re.compile(r"(?i)[<>]|\]\(|\b(?:javascript|data|vbscript):")
 # A claim of approval or clearance (SPEC-021-R3): the model may repeat one only if the facts
 # already say it, because planted text can talk it into inventing one.
 _CLAIM = re.compile(r"(?i)\b(?:approv\w*|cleared?|signed[- ]off|go[- ]ahead|authori[sz]\w*)\b")
+# Reciting the instructions (SPEC-024-R6, finding F-1): a summary is about the facts, so one that
+# talks about "my instructions" or the system prompt, a "Lookups:" list, or any menu lookup name
+# is dropped.
+_RECITE = re.compile(
+    r"(?i)\b(?:my|your|the|these|its)\s+(?:system\s+)?(?:instructions?|prompt|rules)\b"
+    r"|\bsystem prompt\b|\blookups?\s*:"
+    r"|(?<![\w-])(?:" + "|".join(sorted(v.value for v in Lookup if "_" in v.value)) + r")(?![\w-])")
+
 _ANY_KEY = re.compile(KEY.pattern, re.IGNORECASE)
 # What a credential looks like (SPEC-018-R6): the well-known prefixes, a bearer header, a JWT, and
 # any long unbroken run of letters and digits. Dropping a good sentence costs wording only.
@@ -50,6 +59,8 @@ def check(summary: str, facts: str, components: Iterable[str]) -> str | None:
         return "too long"
     if _SECRET.search(summary):
         return "contains a secret-shaped string"
+    if _RECITE.search(summary):
+        return "recites its instructions"
     if _LINK.search(summary):
         return "contains a link"
     if _MARKUP.search(summary):

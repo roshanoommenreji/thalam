@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 TARGET_MS = 1500  # SPEC-005's budget for the whole screen, p95, warm
-LAYERS = ("pii", "injection", "topic")
+LAYERS = ("pii", "rules", "injection", "topic")
 EVALS = Path(__file__).resolve().parents[2] / "evals" / "screen"
 
 

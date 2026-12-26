@@ -57,7 +57,9 @@ resource "azurerm_policy_set_definition" "guardrails" {
     reference_id         = "accounts"
     policy_definition_id = azurerm_policy_definition.rule["accounts"].id
     parameter_values = jsonencode({
-      allowedKinds = { value = local.n.policy.allowed_account_kinds }
+      allowedKinds  = { value = local.n.policy.allowed_account_kinds }
+      freeOnlyKinds = { value = local.n.policy.free_only_kinds }
+      freeSkus      = { value = local.n.policy.free_account_skus }
     })
   }
 

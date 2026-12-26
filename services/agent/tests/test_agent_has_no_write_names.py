@@ -48,10 +48,19 @@ def test_no_agent_or_gateway_file_makes_a_write_request() -> None:
     assert hits == []
 
 
-def test_the_only_post_is_the_knowledge_retrieve() -> None:
+def test_the_only_posts_are_the_knowledge_retrieve_and_the_shield_check() -> None:
+    # Both POSTs only ask a question and read the answer: the AI Search query (knowledge.py) and
+    # the Content Safety classification (screen/shield.py, SPEC-024). Neither changes anything.
     posting = {path.name for path in _sources()
                if 'method="POST"' in path.read_text(encoding="utf-8")}
-    assert posting <= {"knowledge.py"}
+    assert posting <= {"knowledge.py", "shield.py"}
+
+
+def test_the_shield_posts_to_one_classification_path_only() -> None:
+    # covers: SPEC-024-R1
+    text = next(p for p in _sources() if p.name == "shield.py").read_text(encoding="utf-8")
+    assert text.count("API = ") == 1 and "text:shieldPrompt" in text
+    assert "urlopen" in text and text.count("method=") == 1
 
 
 def test_no_agent_or_gateway_file_imports_the_executor() -> None:
