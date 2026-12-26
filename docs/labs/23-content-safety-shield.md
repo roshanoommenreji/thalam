@@ -53,3 +53,9 @@ question; `make azure-sweep` was CLEAN (12 of 12) with the account present.
 ## Run it yourself
 
 `make shield-record` (needs `SHIELD_ENDPOINT` and `SHIELD_KEY`), then `make evals`.
+
+## Closing v1 (SPEC-024-R8)
+
+When this lab passes, the project is closed: findings F-1 and F-4 are removed, F-3 is rewritten with the new
+numbers (low), F-2 stays as an accepted risk, and ROADMAP, README, the journal, the vault, Jira (THL-9) and
+the dashboard say v1 is complete. The proof is `docs/security/findings.md` and the README's phase row.
