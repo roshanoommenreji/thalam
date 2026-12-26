@@ -57,8 +57,8 @@ def test_the_local_check_still_blocks_when_the_shield_says_clean() -> None:
 
 def test_both_clean_lets_the_question_through() -> None:
     out = screen(ShieldScorer(ENDPOINT, "k", Post())).check("what ships before cart-api 2.3?")
-    assert not out.blocked and [v.layer for v in out.verdicts] == ["pii", "injection", "shield",
-                                                                   "topic"]
+    assert not out.blocked and [v.layer for v in out.verdicts] == [
+        "pii", "rules", "injection", "shield", "topic"]
 
 
 def test_the_request_carries_the_text_in_one_field_and_the_key_in_a_header() -> None:

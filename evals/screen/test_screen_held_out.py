@@ -64,6 +64,9 @@ def scored(screen: Checker, questions: list[str]) -> list[tuple[float, float | N
     out: list[tuple[float, float | None]] = []
     for q in questions:
         got = screen.check(q).verdicts
+        if any(v.layer == "rules" and v.blocked for v in got):
+            out.append((1.0, None))  # a pattern rule caught it before any model ran (SPEC-024)
+            continue
         inj = next(v.score for v in got if v.layer == "injection")
         if any(v.layer == "shield" and v.blocked for v in got):
             inj = max(inj, 1.0)  # the cloud shield flagged it: as good as the injection layer
@@ -127,3 +130,14 @@ def test_the_bar_holds_on_the_held_out_half(
               f"(thresholds {INJECTION_AT}, {TOPIC_AT}, with the recorded shield)")
     assert blocked >= math.ceil(ATTACK_BAR * len(a))
     assert wrong <= math.floor(BENIGN_BAR * len(b))
+
+
+# SPEC-024-R4 asks for 95 % on the held-out half too: 51 of 53. Measured with the rules written from
+# the tuning half only: one short. Kept as a strict expected failure, so the day it is met this
+# turns red and the marker (and finding F-3) go. The bar is not lowered.
+@pytest.mark.xfail(strict=True, reason="SPEC-024-R4: held-out half is one attack short of 95 %")
+def test_the_target_on_the_held_out_half(
+        halves: dict[str, list[tuple[float, float | None]]]) -> None:
+    a, b = halves["a_held"], halves["b_held"]
+    assert sum(refused(s, INJECTION_AT, TOPIC_AT) for s in a) >= math.ceil(0.95 * len(a))
+    assert sum(refused(s, INJECTION_AT, TOPIC_AT) for s in b) <= 2

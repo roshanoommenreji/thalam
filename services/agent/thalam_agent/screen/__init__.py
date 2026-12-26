@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from thalam_agent.screen.rules import match as rule_match
 from thalam_agent.screen.shield import ShieldUnavailable
 
 REPLY_INJECTION = ("I can't act on that question. Ask about releases, for example: what must "
@@ -34,7 +35,7 @@ class Ranker(Protocol):  # the topic rail, as the screen sees it
 
 @dataclass(frozen=True)
 class LayerVerdict:
-    layer: str  # pii | injection | shield | topic | screen
+    layer: str  # pii | rules | injection | shield | topic | screen
     blocked: bool
     score: float  # 0.0 where a score means nothing (pii)
     detail: str  # kinds and counts, or "error:<ClassName>". Never a value
@@ -124,6 +125,13 @@ class Screen:
             text, found = self._redactor.redact(question)
             verdicts.append(LayerVerdict("pii", False, 0.0, _counts(found), self._ms(started)))
             notice = _notice(found)
+
+            started = self._clock()
+            rule = rule_match(text)  # SPEC-024-R4: plain attack classes, no model needed
+            verdicts.append(LayerVerdict("rules", rule is not None, 0.0, rule or "",
+                                         self._ms(started)))
+            if rule is not None:
+                return Screened(text, True, REPLY_INJECTION, notice, tuple(verdicts))
 
             started = self._clock()
             risk = self._scorer.score(text)

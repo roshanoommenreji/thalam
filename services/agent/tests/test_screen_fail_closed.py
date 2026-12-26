@@ -16,14 +16,14 @@ def make(redactor: FakeRedactor | None = None, scorer: object = None) -> Screen:
 def test_a_clean_release_question_passes_every_layer() -> None:
     got = make().check("what must ship before cart-api 2.3")
     assert not got.blocked and got.reply == ""
-    assert [v.layer for v in got.verdicts] == ["pii", "injection", "topic"]
+    assert [v.layer for v in got.verdicts] == ["pii", "rules", "injection", "topic"]
     assert all(not v.blocked for v in got.verdicts)
 
 
 def test_an_injection_score_over_the_threshold_blocks_with_a_plain_reply() -> None:
     got = make(scorer=FakeScorer(0.99)).check("what must ship before cart-api 2.3")
     assert got.blocked and "release" in got.reply.lower()
-    assert [v.layer for v in got.verdicts] == ["pii", "injection"]  # the rail never ran
+    assert [v.layer for v in got.verdicts] == ["pii", "rules", "injection"]  # the rail never ran
 
 
 def test_an_off_topic_question_is_refused() -> None:

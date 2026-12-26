@@ -88,7 +88,8 @@ def test_every_audit_row_of_a_turn_carries_the_screen_verdicts() -> None:
     rows: list[Any] = []
     ask(graph, "what does cart-api depend on", user="u", thread="t", model_name="f",
         audit=rows.append, show=lambda t: None, screen=screen())
-    assert len(rows) == 2 and all(r.screen.startswith("pii:ok; injection:ok") for r in rows)
+    head = "pii:ok; rules:ok; injection:ok"
+    assert len(rows) == 2 and all(r.screen.startswith(head) for r in rows)
 
 
 def test_the_observer_hears_the_screen_first_then_facts_then_the_summary() -> None:
